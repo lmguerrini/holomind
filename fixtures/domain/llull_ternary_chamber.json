@@ -1,0 +1,41 @@
+{
+  "aliases": ["synthetic-ternary-chamber"],
+  "axes": {
+    "creative_potential": "UNKNOWN",
+    "historical_evidence": "UNKNOWN",
+    "lens_relevance": "UNKNOWN",
+    "noetic_authority": "UNKNOWN",
+    "perennial_resonance": "UNKNOWN",
+    "symbolic_resonance": "UNKNOWN"
+  },
+  "claim_type": "UNKNOWN",
+  "configuration_kind": "ternary_chamber",
+  "evidence": [],
+  "grounding_mode": "UNKNOWN",
+  "id": "hm.configuration.llull-ternary-01",
+  "operators": ["Figure-A", "Figure-T", "combine"],
+  "interpretation_boundary": "Configuration records an ordered arrangement.",
+  "noetic_facet": "NOT_APPLICABLE",
+  "positions": [
+    {"entity_id": "hm.term.goodness", "position": 0, "role": "subject"},
+    {"entity_id": "hm.term.greatness", "position": 1, "role": "object"},
+    {"entity_id": "hm.term.concordance", "position": 2, "role": "term"}
+  ],
+  "provenance": {
+    "defaulted_at_import": [],
+    "derivation_key": null,
+    "distillation_run_id": null,
+    "model_fingerprint": null,
+    "prompt_fingerprint": null,
+    "reviewer_id": "hm.reviewer.synthetic"
+  },
+  "predicate": {"historical_operator": null, "normalized_operator": "configures", "relation_family": "UNKNOWN"},
+  "public_export_allowed": false,
+  "recorded_at": "2026-01-01T00:00:00Z",
+  "reading_layer": "UNKNOWN",
+  "rights_class": "ORIGINAL",
+  "status": "candidate",
+  "statement": "Synthetic chamber links three named terms through figure-style operators.",
+  "temporal": {"temporal_answer": "undetermined", "valid_from": null, "valid_to": null},
+  "visibility": "private"
+}

@@ -1,0 +1,28 @@
+{
+  "aliases": ["synthetic-noetic-assertion"],
+  "axes": {
+    "creative_potential": "MEDIUM",
+    "historical_evidence": "LOW",
+    "lens_relevance": "MEDIUM",
+    "noetic_authority": "HIGH",
+    "perennial_resonance": "HIGH",
+    "symbolic_resonance": "MEDIUM"
+  },
+  "claim_type": "interpretive",
+  "evidence": [],
+  "grounding_mode": "mystical_perennial",
+  "id": "hm.assertion.synthetic-noetic-01",
+  "interpretation_boundary": "This synthetic wording does not establish a historical claim.",
+  "noetic_facet": "mystical_experiential",
+  "participants": [{"entity_id": "hm.term.synthetic-light", "role": "subject"}],
+  "predicate": {"normalized_operator": "resonates_with", "relation_family": "corresponds_to"},
+  "provenance": {"reviewer_id": "hm.reviewer.synthetic"},
+  "public_export_allowed": false,
+  "reading_layer": "anagogic_mystical",
+  "recorded_at": "2026-01-01T00:00:00Z",
+  "rights_class": "ORIGINAL",
+  "statement": "A synthetic image is read as a noetic resonance in this bounded interpretation.",
+  "status": "candidate",
+  "temporal": {"temporal_answer": "undetermined"},
+  "visibility": "private"
+}

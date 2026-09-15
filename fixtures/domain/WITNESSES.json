@@ -1,0 +1,34 @@
+{
+  "witnesses": [
+    {
+      "file": "llull_ternary_chamber.json",
+      "property": "ordered n-ary configuration with preserved roles",
+      "sha256": "fe559dd9c9a7ca423629a79dd2a27c5b5ba5e77bf04cfe911090ab5f4431c8f9"
+    },
+    {
+      "file": "assertion_high_noetic_low_historical.json",
+      "property": "independent typed epistemic axes",
+      "sha256": "4a8e49e8ac833554fdac6a71cd0bc97b7d58407e058af9f19a1975421bbd98a9"
+    },
+    {
+      "file": "citation_byte_range.json",
+      "property": "byte-range citation with independent temporal and recorded time",
+      "sha256": "f31e94f3066949847e716bde6dee97ca68a013fc15d76776aeb6da455ad9f811"
+    },
+    {
+      "file": "manifestation_public_domain.json",
+      "property": "logical storage URI and public-domain rights posture",
+      "sha256": "903a0e4693b4306a1f59863bf2dc3a44a29c8d29ea8e026e69528cb6119f695e"
+    },
+    {
+      "file": "expected/assertion_v1.json",
+      "property": "tracked expected assertion_v1 projection",
+      "sha256": "0de6aad36d0f129250e88f04a07d8778439dc1dfd91cda7fb902fd87ca97e184"
+    },
+    {
+      "file": "expected/source_reference_v1.json",
+      "property": "tracked expected source_reference_v1 projection",
+      "sha256": "a5c54bdde6fcd218c61cf446d0764e56526fc91dae94f6e47c5d2728d1bcb53e"
+    }
+  ]
+}

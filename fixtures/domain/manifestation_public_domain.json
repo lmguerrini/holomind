@@ -1,0 +1,14 @@
+{
+  "aliases": ["synthetic-manifestation"],
+  "availability": "AVAILABLE",
+  "edition_id": "hm.edition.synthetic-01",
+  "format": "text",
+  "id": "hm.manifestation.synthetic-01",
+  "licence_id": "public_domain",
+  "public_export_allowed": true,
+  "rights_class": "PUBLIC_DOMAIN",
+  "rights_evidence": "https://example.invalid/rights",
+  "rights_statement": "Synthetic public-domain witness.",
+  "sha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+  "storage_uri": "corpus/synthetic/manifestation.txt"
+}

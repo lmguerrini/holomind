@@ -1,1 +1,110 @@
-"""Canonical domain model: works, editions, translations, digital manifestations, passages, figures, commentaries, assertions and configurations, with closed vocabularies. Storage-independent by construction."""
+"""The storage-independent canonical model across five layers.
+
+The layers are documentary, semantic, epistemic, derived, and application.
+"""
+
+from .application import (
+    ArtifactSpecification,
+    CreativeMapping,
+    GraphSnapshot,
+    HolographicPath,
+    LearningPath,
+    LensExecutionPlan,
+    NodeFacetBundle,
+)
+from .derived import (
+    CommunitySummary,
+    CorpusRevision,
+    DerivedArtifact,
+    DistillationRun,
+    EmbeddingRecord,
+    HierarchicalSummary,
+    ProjectionEvent,
+    TopicCandidate,
+)
+from .documentary import (
+    Author,
+    Citation,
+    Diagram,
+    DigitalManifestation,
+    Edition,
+    Figure,
+    Passage,
+    Source,
+    Tradition,
+    Translation,
+    TranslationSegment,
+    Work,
+)
+from .epistemic import (
+    Assertion,
+    Claim,
+    Configuration,
+    Correspondence,
+    EpistemicAxes,
+    Interpretation,
+    Participant,
+    Predicate,
+    Provenance,
+    ReviewDecision,
+    SpecificationRecord,
+    Temporal,
+    Transformation,
+)
+from .internal_vocabularies import ENTITY_LAYER
+from .semantic import Concept, Domain, Lens, Operator, Primitive, Ratio, State, Symbol, Topology
+
+LAYERS = ENTITY_LAYER
+
+__all__ = (
+    "LAYERS",
+    "ArtifactSpecification",
+    "Assertion",
+    "Author",
+    "Citation",
+    "Claim",
+    "CommunitySummary",
+    "Concept",
+    "Configuration",
+    "CorpusRevision",
+    "Correspondence",
+    "CreativeMapping",
+    "DerivedArtifact",
+    "Diagram",
+    "DigitalManifestation",
+    "DistillationRun",
+    "Domain",
+    "Edition",
+    "EmbeddingRecord",
+    "EpistemicAxes",
+    "Figure",
+    "GraphSnapshot",
+    "HierarchicalSummary",
+    "HolographicPath",
+    "Interpretation",
+    "LearningPath",
+    "Lens",
+    "LensExecutionPlan",
+    "NodeFacetBundle",
+    "Operator",
+    "Participant",
+    "Passage",
+    "Predicate",
+    "Primitive",
+    "ProjectionEvent",
+    "Provenance",
+    "Ratio",
+    "ReviewDecision",
+    "Source",
+    "SpecificationRecord",
+    "State",
+    "Symbol",
+    "Temporal",
+    "TopicCandidate",
+    "Topology",
+    "Tradition",
+    "Transformation",
+    "Translation",
+    "TranslationSegment",
+    "Work",
+)
