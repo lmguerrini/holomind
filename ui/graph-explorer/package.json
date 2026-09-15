@@ -1,0 +1,11 @@
+{
+  "name": "graph-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "First consumer of the HoloMind GraphSnapshotV1: a host-agnostic graph explorer (2D and 3D over one scene model), built separately from the Python package.",
+  "type": "module",
+  "exports": "./src/index.mjs",
+  "scripts": {
+    "test": "node --test test/smoke.test.mjs"
+  }
+}

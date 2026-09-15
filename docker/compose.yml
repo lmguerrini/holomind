@@ -1,0 +1,17 @@
+# Local services for HoloMind — PostgreSQL 17 with pgvector, bound to the loopback interface only. A derived graph
+# database is a later, rebuildable projection and is deliberately not started here. On machines without a container
+# runtime the same database is run natively; see scripts/db_up.sh. Nothing here is a production deployment.
+# The password is read from .env (HOLOMIND_PG_PASSWORD); the file refuses to start without it.
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: holomind
+      POSTGRES_USER: holomind
+      POSTGRES_PASSWORD: ${HOLOMIND_PG_PASSWORD:?set HOLOMIND_PG_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - holomind-pg:/var/lib/postgresql/data
+volumes:
+  holomind-pg:

@@ -1,0 +1,19 @@
+# private configuration and environments
+.env
+.env.*
+!.env.example
+.venv/
+# data lives outside the tree; these guards catch an accidental local copy
+data/raw/
+data/derived/
+data/quarantine/
+# generated
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+node_modules/
+dist/
+# operating-system residue
+.DS_Store

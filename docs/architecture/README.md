@@ -1,0 +1,11 @@
+# Architecture
+
+The nine invariants of HoloMind, in the order the code is layered: the canonical domain model before databases;
+byte-range provenance and immutable raw sources; n-ary assertions and configurations with typed epistemic status and
+no truth scalar; the noetic-perennial charter with academic-historical and source-literal modes kept distinct; the
+canonical graph, lens projections and UI layout kept apart, with Indra as a meta-topology outside the lens registry;
+holo-contracts as the single schema source and one HoloGenesis consumer; rights and visibility separated (private corpus
+vs public build allowlist, quarantine, truthful producer labels); a renderer-neutral scene model with deterministic
+layout for 2D and 3D over the same identities; and evidence-first engineering.
+
+Architecture decision records are added here together with the work that realises them, in public-safe wording.

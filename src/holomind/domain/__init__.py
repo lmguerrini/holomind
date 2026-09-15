@@ -1,0 +1,1 @@
+"""Canonical domain model: works, editions, translations, digital manifestations, passages, figures, commentaries, assertions and configurations, with closed vocabularies. Storage-independent by construction."""

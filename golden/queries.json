@@ -1,0 +1,5 @@
+{
+  "schema": "holomind-golden-queries-1",
+  "note": "Golden queries are authored from independent reading before the retrieval that answers them exists; each carries expected and forbidden outcomes. A recorded result is never turned into an expectation.",
+  "queries": []
+}
