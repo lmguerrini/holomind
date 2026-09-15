@@ -1,0 +1,27 @@
+{
+  "package": "holo-contracts",
+  "revision": "7c6aee418b4a52500a90032a74704624b43d12ba",
+  "build": "tsc -p tsconfig.json inside the tracked typescript directory of the pinned revision, with the dependencies locked by its package-lock.json",
+  "compiler": {
+    "typescript": "5.9.3"
+  },
+  "runtime_dependencies": {
+    "ajv": "8.17.1"
+  },
+  "files": {
+    "src/compatibility.test.d.ts": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+    "src/compatibility.test.js": "3508a18e578831e93e90363e5672cc9a7e79e4d4ae04129b249cb2c1ca420516",
+    "src/index.d.ts": "dc3171d0a3f422ab3934fdc1804ace55c2e191d80a6921b7d999275a6c93f388",
+    "src/index.js": "1d5061b78475866fa1d28a486dfef311d2b163274aa911ab54948df2cf96d242",
+    "src/numeric_profile.test.d.ts": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+    "src/numeric_profile.test.js": "bfa30bd98bc1c19579312d864d993c7f5768f411c2a50e2ea7a5dccc6bf21e07",
+    "src/types.d.ts": "6f4c6ad6d184a35d14926761a942ec6ce021d4e89044d39642d09f3b5a03f630",
+    "src/types.js": "d43aa81f5bc89faa359e0f97c814ba25155591ff078fbb9bfd40f8c7c9683230",
+    "src/validate.d.ts": "58d3bec898a63123cc94abd406ce500d7611aec7cd3680a2d66328a3956385b7",
+    "src/validate.js": "42b27866411100a682f32f18a9133be50bdefa2dbda789bf1b0b0000cc961de2",
+    "src/vocabularies.d.ts": "8cb14a5c6ba6b5a59f0abc3913031f4f3e7ac993f930fa0843b1241fb53e3446",
+    "src/vocabularies.js": "399efca1e12c51aa4f4b8510e39f9be5666db8ed2d2985fbb304c20902fee24d",
+    "src/vocabularies.test.d.ts": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+    "src/vocabularies.test.js": "efbdfae474b652eb171a7ca7e766af74a19401f1bbd9d77e8d1aad06be800fbe"
+  }
+}

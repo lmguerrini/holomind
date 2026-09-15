@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "id": "hm.spec.light-first-form",
+  "version": "1.0.0",
+  "project_id": "metaphysics_of_light",
+  "title": "Light first form",
+  "semantic_core": {"statement": "A synthetic study follows light through a bounded form.", "invariants": [{"id": "hm.invariant.light-preserved", "kind": "preserve", "statement": "Keep the reading grounded in the cited record."}]},
+  "form_constraints": {"light_color": ["Pale illumination changes across a simple field."]},
+  "mathematical_constraints": {"named_algorithms": [{"name": "synthetic-boundary-rule", "parameters": {"iteration_limit": 3}}]},
+  "medium": {"primary": "installation", "notes": "A public-safe synthetic proposal."},
+  "sources": [{"id": "hm.source.light-note", "work": "Synthetic note on light and form", "edition": "Project edition 1", "language": "en", "locator": {"kind": "byte_range", "content_digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "start_byte": 0, "end_byte": 48}, "rights_class": "ORIGINAL", "licence_id": "project_owned", "public_export_allowed": true}],
+  "assertions": [{"id": "hm.assertion.light-first-form", "statement": "The form study is an interpretive projection of the synthetic source record.", "claim_type": "interpretive", "grounding_mode": "synthetic_research_provisional", "epistemic_axes": {"historical_evidence": "LOW", "noetic_authority": "UNKNOWN", "perennial_resonance": "LOW", "symbolic_resonance": "MEDIUM", "lens_relevance": "HIGH", "creative_potential": "HIGH"}, "evidence": ["hm.source.light-note"], "interpretation_boundary": "The assertion does not establish a historical fact.", "status": "candidate"}],
+  "prohibited_claims": ["No historical claim is made."],
+  "public_export_policy": {"public_safe_summary_allowed": true, "private_sources_excluded": true},
+  "lens_references": [{"lens_id": "hm.lens.light", "version": "1.0.0", "activation_reason": "The lens isolates the study's illumination relation.", "lens_registry_ref": "hm.registry.lenses"}],
+  "holographic_path_reference": {"path_id": "hm.path.light-form", "title": "Light to form", "ordered_node_ids": ["hm.node.light", "hm.node.form"], "citations_ref": "hm.citations.light"},
+  "graph_snapshot_reference": {"snapshot_id": "hm.snapshot.light-form", "schema_version": "1.0", "digest": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210", "producer_kind": "PLAN_A_HOLOMIND", "url_or_path": "contracts/snapshots/light-form.json"},
+  "quality_axes": {"evidence_coverage": {"value": 0.8, "basis": "One byte-range source supports the projection.", "kind": "DERIVED"}, "lens_coherence": {"value": null, "basis": "No aggregate is asserted.", "kind": "HUMAN_RATED"}, "creative_readiness": {"value": 0.6, "basis": "The bounded form constraints are present.", "kind": "MEASURED"}},
+  "execution_intent": {"target_hint": "hm.intent.light-form", "runtime_profile_ref": "hm.profile.public-study"},
+  "provenance": {"producer_kind": "PLAN_A_HOLOMIND", "produced_at": "2026-09-15T00:00:00Z", "generator_version": "1.0.0", "source_manifest_ref": "hm.manifest.light", "projection_ref": "hm.projection.light", "holomind_run_ref": "hm.run.light", "corpus_revision_id": "hm.corpus.light", "derivation_key": "hm.derivation.light"}
+}

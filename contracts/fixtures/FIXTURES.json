@@ -1,0 +1,300 @@
+{
+  "manifest_version": 1,
+  "note": "Witness names are closed: no_execution_values, refused_parameter_keys_absent, plan_a_byte_range, axes_typed, mathematical_needs_formal_computation, locator_has_digest, no_absolute_paths, manifest_transition, public_safe_snapshot, single_producer, closed_vocabulary, reference_shape. Every listed document is synthetic and project-owned. Path-shaped negatives (absolute or home-relative locators) are exercised by the suite from in-memory mutations of accepted instances, so that no tracked file carries a local path.",
+  "fixtures": [
+    {
+      "path": "artifact_specification_v1/invalid/confidence_scalar.json",
+      "schema": "artifact_specification_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "closed_vocabulary"
+      ],
+      "expected_diagnostic": "'confidence' was unexpected",
+      "defect": [
+        "confidence"
+      ],
+      "note": "An undeclared scalar is refused."
+    },
+    {
+      "path": "artifact_specification_v1/invalid/execution_value.json",
+      "schema": "artifact_specification_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "no_execution_values"
+      ],
+      "expected_diagnostic": "'execution' should not be valid",
+      "defect": [
+        "mathematical_constraints",
+        "named_algorithms",
+        0,
+        "parameters",
+        "execution"
+      ],
+      "note": "A refused parameter key is refused."
+    },
+    {
+      "path": "artifact_specification_v1/invalid/plan_a_human_anchor.json",
+      "schema": "artifact_specification_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "plan_a_byte_range"
+      ],
+      "expected_diagnostic": "'byte_range' was expected",
+      "defect": [
+        "sources",
+        0,
+        "locator",
+        "kind"
+      ],
+      "note": "A Plan-A human anchor is refused."
+    },
+    {
+      "path": "artifact_specification_v1/valid/plan_a_light_form.json",
+      "schema": "artifact_specification_v1",
+      "expect": "accept",
+      "witnesses": [
+        "no_execution_values",
+        "refused_parameter_keys_absent",
+        "plan_a_byte_range",
+        "axes_typed",
+        "locator_has_digest",
+        "no_absolute_paths",
+        "reference_shape",
+        "closed_vocabulary"
+      ],
+      "note": "A Plan-A synthetic specification with typed references."
+    },
+    {
+      "path": "assertion_v1/invalid/float_axis.json",
+      "schema": "assertion_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "axes_typed"
+      ],
+      "expected_diagnostic": "0.5 is not one of",
+      "defect": [
+        "epistemic_axes",
+        "historical_evidence"
+      ],
+      "note": "A numeric axis is refused."
+    },
+    {
+      "path": "assertion_v1/invalid/mathematical_without_formal_computation.json",
+      "schema": "assertion_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "mathematical_needs_formal_computation"
+      ],
+      "expected_diagnostic": "'formal_computation' was expected",
+      "defect": [
+        "grounding_mode"
+      ],
+      "note": "A mathematical assertion needs formal computation."
+    },
+    {
+      "path": "assertion_v1/valid/light_projection.json",
+      "schema": "assertion_v1",
+      "expect": "accept",
+      "witnesses": [
+        "axes_typed",
+        "closed_vocabulary",
+        "no_absolute_paths"
+      ],
+      "note": "A canonical typed assertion projection."
+    },
+    {
+      "path": "demo_run_bundle_reference_v1/invalid/wrong_producer.json",
+      "schema": "demo_run_bundle_reference_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "closed_vocabulary"
+      ],
+      "expected_diagnostic": "'HoloGenesis' was expected",
+      "defect": [
+        "produced_by"
+      ],
+      "note": "The producer value is closed."
+    },
+    {
+      "path": "demo_run_bundle_reference_v1/valid/public_bundle.json",
+      "schema": "demo_run_bundle_reference_v1",
+      "expect": "accept",
+      "witnesses": [
+        "reference_shape",
+        "no_absolute_paths",
+        "closed_vocabulary"
+      ],
+      "note": "A synthetic bundle reference."
+    },
+    {
+      "path": "graph_snapshot_reference_v1/invalid/missing_digest.json",
+      "schema": "graph_snapshot_reference_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "reference_shape"
+      ],
+      "expected_diagnostic": "'digest' is a required property",
+      "defect": [
+        "digest"
+      ],
+      "note": "A snapshot reference without its digest is refused."
+    },
+    {
+      "path": "graph_snapshot_reference_v1/valid/light_form.json",
+      "schema": "graph_snapshot_reference_v1",
+      "expect": "accept",
+      "witnesses": [
+        "reference_shape",
+        "no_absolute_paths",
+        "closed_vocabulary"
+      ],
+      "note": "A safe snapshot reference."
+    },
+    {
+      "path": "graph_snapshot_v1/invalid/mixed_producer.json",
+      "schema": "graph_snapshot_v1",
+      "expect": "refuse",
+      "verifier": "refuse",
+      "witnesses": [
+        "single_producer"
+      ],
+      "expected_diagnostic": "should not be valid under {'required': ['holomind_run_ref']}",
+      "defect": [
+        "provenance",
+        "holomind_run_ref"
+      ],
+      "note": "A curated producer that still carries a HoloMind run reference: the schema refuses the combination and the verifier reports MIXED_PRODUCER alone; the digest is valid so the control is single-defect."
+    },
+    {
+      "path": "graph_snapshot_v1/invalid/private_source.json",
+      "schema": "graph_snapshot_v1",
+      "expect": "refuse",
+      "verifier": "refuse",
+      "witnesses": [
+        "public_safe_snapshot"
+      ],
+      "expected_diagnostic": "'PRIVATE_RESEARCH_ONLY' is not one of",
+      "defect": [
+        "semantic",
+        "source_references",
+        0,
+        "rights_class"
+      ],
+      "note": "A private-only citation is refused. licence_id and public_export_allowed are both public-build-allowed so the single schema defect is rights_class; its provenance.digest is a valid canonical digest so the verifier refuses this document only for PRIVATE_CITATION."
+    },
+    {
+      "path": "graph_snapshot_v1/valid/public_safe.json",
+      "schema": "graph_snapshot_v1",
+      "expect": "accept",
+      "verifier": "accept",
+      "witnesses": [
+        "public_safe_snapshot",
+        "single_producer",
+        "plan_a_byte_range",
+        "locator_has_digest",
+        "no_absolute_paths",
+        "closed_vocabulary"
+      ],
+      "note": "A verified public-safe synthetic snapshot."
+    },
+    {
+      "path": "holographic_path_reference_v1/invalid/empty_nodes.json",
+      "schema": "holographic_path_reference_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "reference_shape"
+      ],
+      "expected_diagnostic": "should be non-empty",
+      "defect": [
+        "ordered_node_ids"
+      ],
+      "note": "A path requires a node."
+    },
+    {
+      "path": "holographic_path_reference_v1/valid/light_form.json",
+      "schema": "holographic_path_reference_v1",
+      "expect": "accept",
+      "witnesses": [
+        "reference_shape",
+        "no_absolute_paths"
+      ],
+      "note": "A safe ordered path reference."
+    },
+    {
+      "path": "lens_reference_v1/invalid/missing_reason.json",
+      "schema": "lens_reference_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "reference_shape"
+      ],
+      "expected_diagnostic": "'activation_reason' is a required property",
+      "defect": [
+        "activation_reason"
+      ],
+      "note": "A lens needs an activation reason."
+    },
+    {
+      "path": "lens_reference_v1/valid/light.json",
+      "schema": "lens_reference_v1",
+      "expect": "accept",
+      "witnesses": [
+        "reference_shape",
+        "no_absolute_paths"
+      ],
+      "note": "A safe lens reference."
+    },
+    {
+      "path": "source_manifest_v1/invalid/unknown_authority.json",
+      "schema": "source_manifest_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "closed_vocabulary",
+        "manifest_transition"
+      ],
+      "expected_diagnostic": "'SOMEBODY_ELSE' is not one of",
+      "defect": [
+        "sources",
+        0,
+        "authority_of_record"
+      ],
+      "note": "A record whose authority of record is not a vocabulary member is refused."
+    },
+    {
+      "path": "source_manifest_v1/valid/interim_transition.json",
+      "schema": "source_manifest_v1",
+      "expect": "accept",
+      "witnesses": [
+        "manifest_transition",
+        "locator_has_digest",
+        "no_absolute_paths",
+        "closed_vocabulary"
+      ],
+      "note": "An interim manifest contains one transitioned record."
+    },
+    {
+      "path": "source_reference_v1/invalid/missing_digest.json",
+      "schema": "source_reference_v1",
+      "expect": "refuse",
+      "witnesses": [
+        "locator_has_digest"
+      ],
+      "expected_diagnostic": "'content_digest' is a required property",
+      "defect": [
+        "locator",
+        "content_digest"
+      ],
+      "note": "A byte-range locator needs a digest."
+    },
+    {
+      "path": "source_reference_v1/valid/byte_range.json",
+      "schema": "source_reference_v1",
+      "expect": "accept",
+      "witnesses": [
+        "locator_has_digest",
+        "no_absolute_paths",
+        "closed_vocabulary"
+      ],
+      "note": "A digest-backed byte-range source reference."
+    }
+  ]
+}

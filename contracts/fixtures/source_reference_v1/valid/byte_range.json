@@ -1,0 +1,3 @@
+{
+  "id": "hm.source.synthetic-bytes", "work": "Synthetic source record", "edition": "Project edition 1", "language": "en", "locator": {"kind": "byte_range", "content_digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "start_byte": 0, "end_byte": 32}, "rights_class": "ORIGINAL", "licence_id": "project_owned", "public_export_allowed": true
+}

@@ -1,0 +1,32 @@
+{
+  "snapshot_id": "hm.snapshot.mixed-producer",
+  "schema_version": "1.0",
+  "semantic": {
+    "nodes": [],
+    "relations": [],
+    "source_references": [],
+    "assertions": []
+  },
+  "presentation": {
+    "layout_seed": 1,
+    "node_positions": {},
+    "camera_presets": [],
+    "visible_clusters": []
+  },
+  "lens_states": [],
+  "paths": [],
+  "provenance": {
+    "producer": "PLAN_B_CURATED",
+    "created_at": "2026-09-15T00:00:00Z",
+    "public_export_allowed": true,
+    "generator_version": "1.0.0",
+    "derivation_key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "digest": "d33513927d668623b0a907bcc8aa36704b576c8224c5257127309645a0563ae4",
+    "omitted_private_evidence_count": 0,
+    "corpus_revision_id": "hm.corpus.mixed",
+    "holomind_run_ref": "hm.run.mixed"
+  },
+  "accessibility": {
+    "text_equivalent": "A refused mixed producer record."
+  }
+}

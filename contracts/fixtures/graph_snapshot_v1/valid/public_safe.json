@@ -1,0 +1,14 @@
+{
+  "snapshot_id": "hm.snapshot.public-light", "schema_version": "1.0",
+  "semantic": {
+    "nodes": [{"id": "hm.node.light", "kind": "concept", "label": "Synthetic light", "epistemic": {"status": "synthetic_or_design_hypothesis", "epistemic_axes": {"historical_evidence": "LOW", "noetic_authority": "UNKNOWN", "perennial_resonance": "LOW", "symbolic_resonance": "MEDIUM", "lens_relevance": "HIGH", "creative_potential": "HIGH"}}, "lens_membership": ["hm.lens.light"], "public_export_allowed": true}],
+    "relations": [],
+    "source_references": [{"id": "hm.source.snapshot-light", "work": "Synthetic public light record", "edition": "Project edition 1", "language": "en", "locator": {"kind": "byte_range", "content_digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "start_byte": 0, "end_byte": 1}, "rights_class": "ORIGINAL", "licence_id": "project_owned", "public_export_allowed": true}],
+    "assertions": []
+  },
+  "presentation": {"layout_seed": 1, "node_positions": {"hm.node.light": [0, 0, 0]}, "camera_presets": [{"id": "hm.camera.light", "position": [1, 1, 1], "target": [0, 0, 0], "label": "Light"}], "visible_clusters": [{"id": "hm.cluster.light", "label": "Light", "node_ids": ["hm.node.light"]}]},
+  "lens_states": [{"lens_id": "hm.lens.light", "version": "1.0.0", "emphasis": {"hm.node.light": 1}, "membership": ["hm.node.light"], "activation_reason": "The lens selects the synthetic light relation."}],
+  "paths": [{"id": "hm.path.light", "title": "Light", "ordered_node_ids": ["hm.node.light"], "relations": [], "citations": ["hm.source.snapshot-light"], "narration": "A public-safe synthetic relation."}],
+  "provenance": {"producer": "PLAN_A_HOLOMIND", "created_at": "2026-09-15T00:00:00Z", "public_export_allowed": true, "generator_version": "1.0.0", "derivation_key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "digest": "475c3850d7fe464e58936746dbd14b02324cb1666d57e6e822c696f3b06a5997", "omitted_private_evidence_count": 0, "corpus_revision_id": "hm.corpus.public-light", "holomind_run_ref": "hm.run.public-light"},
+  "accessibility": {"text_equivalent": "One synthetic public node about light."}
+}

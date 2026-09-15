@@ -1,0 +1,6 @@
+{
+  "manifest_id": "hm.manifest.interim-transition", "schema_version": "1.0", "manifest_authority": "PORTFOLIO_INTERIM", "generated_at": "2026-09-15T00:00:00Z", "generator_version": "1.0.0", "sources": [
+    {"source_id": "hm.source.interim", "id": "hm.source.interim", "work": "Synthetic interim record", "edition": "Project edition 1", "language": "en", "locator": {"kind": "passage", "passage": "Synthetic section"}, "rights_class": "ORIGINAL", "licence_id": "project_owned", "public_export_allowed": true, "authority_of_record": "PORTFOLIO_INTERIM", "availability": "AVAILABLE"},
+    {"source_id": "hm.source.transitioned", "id": "hm.source.transitioned", "work": "Synthetic transitioned record", "edition": "Project edition 1", "language": "en", "locator": {"kind": "byte_range", "content_digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "start_byte": 0, "end_byte": 32}, "rights_class": "ORIGINAL", "licence_id": "project_owned", "public_export_allowed": true, "authority_of_record": "HOLOMIND", "availability": "AVAILABLE", "matched_holomind_record": {"source_id": "hm.source.transitioned", "manifestation_id": "hm.manifestation.transitioned", "matched_at": "2026-09-15T00:00:00Z"}}
+  ], "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}

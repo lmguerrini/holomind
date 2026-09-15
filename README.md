@@ -54,10 +54,16 @@ npm --prefix ui/graph-explorer test
 The database used by integration tests is a local PostgreSQL 17 with pgvector, started by `scripts/db_up.sh` from the
 variables in `.env`; a test that needs the database fails explicitly when none is configured — it never skips.
 
+The pinned shared contracts (`contracts/PIN.json`) are consumed from a sibling checkout named by `HOLOCONTRACTS_ROOT`
+in `.env`. `sh scripts/contracts_install.sh --check` verifies that checkout against the revision and version the script
+itself carries and that it is clean, and a test pins those constants to `contracts/PIN.json`; running it without
+`--check` also makes `holo_contracts` importable from the pinned checkout.
+
 ## Contracts
 
 HoloMind consumes the shared **holo-contracts** at an exact version and revision (see `docs/contracts/`) and emits
 `ArtifactSpecificationV1` and `GraphSnapshotV1` exactly in the contract shapes; it never emits execution values.
+Python and TypeScript compatibility suites replay the pinned fixtures against both validators.
 
 ## Licence
 

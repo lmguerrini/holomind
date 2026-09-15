@@ -1,0 +1,3 @@
+{
+  "id": "hm.assertion.invalid.mathematical", "statement": "A synthetic relation is proposed.", "claim_type": "mathematical", "grounding_mode": "design_mapping", "epistemic_axes": {"historical_evidence": "LOW", "noetic_authority": "UNKNOWN", "perennial_resonance": "LOW", "symbolic_resonance": "LOW", "lens_relevance": "MEDIUM", "creative_potential": "MEDIUM"}, "evidence": ["hm.source.math-note"], "interpretation_boundary": "No formal record is supplied."
+}

@@ -1,0 +1,11 @@
+{
+  "id": "hm.assertion.light-projection",
+  "statement": "A synthetic source supports a bounded light-form reading.",
+  "claim_type": "interpretive",
+  "grounding_mode": "synthetic_research_provisional",
+  "reading_layer": "technical_design",
+  "epistemic_axes": {"historical_evidence": "LOW", "noetic_authority": "UNKNOWN", "perennial_resonance": "LOW", "symbolic_resonance": "MEDIUM", "lens_relevance": "HIGH", "creative_potential": "HIGH"},
+  "evidence": ["hm.source.light-note"],
+  "interpretation_boundary": "This is a synthetic projection rather than a historical claim.",
+  "status": "approved"
+}

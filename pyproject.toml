@@ -8,7 +8,10 @@ version = "0.1.0"
 description = "HoloMind — knowledge and meaning engine of the HoloVision ecosystem"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+  "jsonschema>=4.18",
+  "pydantic>=2.0",
+]
 
 [dependency-groups]
 dev = [
