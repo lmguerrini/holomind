@@ -69,6 +69,8 @@ class AcquiredBytes:
     rights_class: str
     mime_type: str
     content: bytes
+    extract_start_byte: int = 0
+    extract_end_byte: int | None = None
     review_required: bool = False
     decision_reference: str | None = None
 
@@ -82,6 +84,12 @@ class AcquiredBytes:
             raise ValueError("mime_type must be a non-empty media type")
         if not isinstance(self.content, bytes):
             raise TypeError("content must be bytes")
+        if self.extract_start_byte < 0 or (self.content and self.extract_start_byte > len(self.content)):
+            raise ValueError("extract_start_byte must be within acquired content")
+        if self.extract_end_byte is not None and (
+            self.extract_end_byte <= self.extract_start_byte or (self.content and self.extract_end_byte > len(self.content))
+        ):
+            raise ValueError("extract_end_byte must be after extract_start_byte within acquired content")
         if self.decision_reference is not None:
             _require_identifier(self.decision_reference, "decision_reference")
 
@@ -106,6 +114,8 @@ class WorkflowEvent:
     review_required: bool = False
     reason: str | None = None
     decision_reference: str | None = None
+    extract_start_byte: int | None = None
+    extract_end_byte: int | None = None
 
     def __post_init__(self) -> None:
         for field in ("event_id", "run_id", "source_id", "manifestation_id"):
@@ -121,6 +131,12 @@ class WorkflowEvent:
             _require_digest(self.expected_sha256, "expected_sha256")
         if self.byte_size is not None and self.byte_size < 0:
             raise ValueError("byte_size must be non-negative")
+        if self.extract_start_byte is not None and self.extract_start_byte < 0:
+            raise ValueError("extract_start_byte must be non-negative")
+        if self.extract_end_byte is not None and (
+            self.extract_start_byte is None or self.extract_end_byte <= self.extract_start_byte
+        ):
+            raise ValueError("extract_end_byte must follow extract_start_byte")
         if self.storage_uri is not None and self.content_digest is not None and self.storage_uri.sha256 != self.content_digest:
             raise ValueError("storage_uri digest must equal content_digest")
         if self.decision_reference is not None:
