@@ -302,6 +302,7 @@ def test_identifier_column_manifest_matches_reflection(database: Database) -> No
             where table_schema = current_schema()
               and table_name <> 'schema_migrations'
               and column_name <> 'licence_id'
+              and table_name not in ('checkpoints', 'checkpoint_blobs', 'checkpoint_writes', 'checkpoint_migrations')
               and (
                 column_name in ('id', 'supersedes')
                 or column_name like '%%\\_id'

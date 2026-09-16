@@ -60,6 +60,11 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
 )
 MUTABLE_TABLES: tuple[str, ...] = ("operational_pointer",)
 BOOKKEEPING_TABLES: tuple[str, ...] = ("schema_migrations",)
+# LangGraph owns these checkpoint implementation tables. They are neither
+# canonical HoloMind records nor an alternative source of domain truth.
+_LANGGRAPH_CHECKPOINTER_TABLES = frozenset(
+    ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations")
+)
 
 # The append-only tables that carry a supersedes column: every canonical record table and the outbox.
 SUPERSEDES_TABLES: tuple[str, ...] = tuple(
@@ -212,7 +217,7 @@ def _seed(database: Database, table: str) -> str:
 def _tables(database: Database) -> set[str]:
     with database.transaction() as cursor:
         cursor.execute("select tablename from pg_tables where schemaname = current_schema()")
-        return {row[0] for row in cursor.fetchall()}
+        return {row[0] for row in cursor.fetchall()} - _LANGGRAPH_CHECKPOINTER_TABLES
 
 
 def test_the_append_only_manifest_and_pg_tables_agree_in_both_directions(database: Database) -> None:

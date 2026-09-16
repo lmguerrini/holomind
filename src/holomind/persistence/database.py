@@ -267,6 +267,25 @@ def _dsn_refusal(wrapped: Dsn) -> str | None:
     return None
 
 
+def validate_dsn(dsn: str | Dsn | None = None) -> Dsn:
+    """Return an opaque DSN only after the canonical local-database checks.
+
+    Consumers that must hand the conninfo to a library-owned connection
+    factory use this before doing so; it preserves the same 5432, loopback,
+    service-file, and environment refusal boundary as :func:`connect`.
+    """
+    resolved = dsn if dsn is not None else resolve_env("HOLOMIND_DSN")
+    if not resolved:
+        raise ValueError("HOLOMIND_DSN is not configured (set the environment variable or .env)")
+    wrapped = resolved if isinstance(resolved, Dsn) else Dsn(resolved)
+    del dsn, resolved
+    refusal = _dsn_refusal(wrapped)
+    if refusal is not None:
+        del wrapped
+        raise ValueError(refusal)
+    return wrapped
+
+
 def connect(dsn: str | Dsn | None = None) -> Connection:
     """Open a connection to the configured PostgreSQL cluster.
 
