@@ -9,3 +9,6 @@ vs public build allowlist, quarantine, truthful producer labels); a renderer-neu
 layout for 2D and 3D over the same identities; and evidence-first engineering.
 
 Architecture decision records are added here together with the work that realises them, in public-safe wording.
+
+ADR-004 records the mathesis layer: versioned primitive, operator, topology, lens and metric registries, a topology
+library of checkable invariants, and the separation of historical diagram, abstract topology, lens and visual layout.
