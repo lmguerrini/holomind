@@ -33,3 +33,28 @@ def test_internet_archive_refuses_metadata_size_or_manifest_digest_mismatch() ->
     metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": "1"}]}
     with pytest.raises(ValueError, match="size"):
         InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content).acquire()
+
+
+def test_internet_archive_preserves_full_raw_content_and_carries_a_bounded_reviewed_range() -> None:
+    content = b"preface\nLatin master\nfollowing work\n"
+    source, manifestation = _admitted(content)
+    metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}
+    acquired = InternetArchiveAcquisition(
+        source, manifestation, metadata, "fixture_djvu.txt", content,
+        extract_start_byte=len(b"preface\n"),
+        extract_end_byte=len(b"preface\nLatin master\n"),
+        review_required=True,
+        decision_reference="D-012",
+    ).acquire()
+    assert acquired.content == content
+    assert acquired.content[acquired.extract_start_byte : acquired.extract_end_byte] == b"Latin master\n"
+    assert acquired.review_required is True
+    assert acquired.decision_reference == "D-012"
+
+
+def test_internet_archive_refuses_a_decision_reference_without_a_review_interrupt() -> None:
+    content = b"archive text\n"
+    source, manifestation = _admitted(content)
+    metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}
+    with pytest.raises(ValueError, match="requires a review interrupt"):
+        InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content, decision_reference="D-012")
