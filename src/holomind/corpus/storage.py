@@ -104,17 +104,23 @@ class StorageResolver:
             return "SOURCE_BLOB_OFFLINE"
 
 
-class RawStore:
-    """An immutable, content-addressed writer for the raw storage class."""
+class ContentAddressedStore:
+    """An immutable content-addressed writer for one logical storage class.
 
-    def __init__(self, resolver: StorageResolver) -> None:
+    The class deliberately has no filename or path argument.  A caller can supply
+    only bytes and an optional display label, so a derivative or quarantine object
+    follows the same relocatable, content-addressed topology as raw source bytes.
+    """
+
+    def __init__(self, resolver: StorageResolver, storage_class: StorageClass) -> None:
         self._resolver = resolver
+        self._storage_class = storage_class
 
     def put(self, content: bytes, name: str | None = None) -> StorageUri:
         if not isinstance(content, bytes):
             raise TypeError("raw content must be bytes")
         digest = hashlib.sha256(content).hexdigest()
-        uri = StorageUri.format("raw", digest, name)
+        uri = StorageUri.format(self._storage_class, digest, name)
         target = self._resolver.path(uri)
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -142,8 +148,8 @@ class RawStore:
 
     def open(self, uri: StorageUri | str):
         parsed = StorageUri.parse(str(uri))
-        if parsed.storage_class != "raw":
-            raise ValueError("raw store can open only raw storage uris")
+        if parsed.storage_class != self._storage_class:
+            raise ValueError(f"{self._storage_class} store can open only {self._storage_class} storage uris")
         content = self._resolver.path(parsed).read_bytes()
         if hashlib.sha256(content).hexdigest() != parsed.sha256:
             raise ValueError("stored content-addressed object does not match its digest on read")
@@ -151,7 +157,7 @@ class RawStore:
 
     def digest_verified(self, uri: StorageUri | str) -> bool:
         parsed = StorageUri.parse(str(uri))
-        if parsed.storage_class != "raw":
+        if parsed.storage_class != self._storage_class:
             return False
         try:
             with self.open(parsed):
@@ -159,3 +165,24 @@ class RawStore:
         except (OSError, ValueError):
             return False
         return True
+
+
+class RawStore(ContentAddressedStore):
+    """An immutable, content-addressed writer for source bytes."""
+
+    def __init__(self, resolver: StorageResolver) -> None:
+        super().__init__(resolver, "raw")
+
+
+class DerivedStore(ContentAddressedStore):
+    """An immutable, content-addressed writer for deterministic derivatives."""
+
+    def __init__(self, resolver: StorageResolver) -> None:
+        super().__init__(resolver, "derived")
+
+
+class QuarantineStore(ContentAddressedStore):
+    """An immutable, content-addressed writer for refused acquisition bytes."""
+
+    def __init__(self, resolver: StorageResolver) -> None:
+        super().__init__(resolver, "quarantine")

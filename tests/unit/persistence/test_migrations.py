@@ -192,7 +192,7 @@ def test_a_fresh_schema_refuses_a_bundle_missing_its_terminal_migration(
     partial_dir = _copy_migrations(tmp_path / "migrations")
     (partial_dir / max(partial_dir.glob("*.sql")).name).unlink()
     with _probe_schema(database, "partial"):
-        with pytest.raises(ValueError, match=r"does not match the manifest: missing \['0007"):
+        with pytest.raises(ValueError, match=r"does not match the manifest: missing \['0008"):
             apply(database, migrations_dir=partial_dir)
         with database.transaction() as cursor:
             cursor.execute("select to_regclass('work')")
@@ -229,7 +229,7 @@ def test_the_shipped_bundle_satisfies_the_manifest() -> None:
 def test_every_migration_from_the_convention_version_on_begins_with_a_precondition_block() -> None:
     paths = sorted(MIGRATIONS_DIR.glob("*.sql"))
     subject = [path for path in paths if path.stem >= PRECONDITION_CONVENTION_FROM]
-    assert [path.stem[:4] for path in subject] == ["0006", "0007"]
+    assert [path.stem[:4] for path in subject] == ["0006", "0007", "0008"]
     for path in subject:
         block = precondition_block(path.read_text(encoding="utf-8"))
         assert block.startswith("do $$")
@@ -559,6 +559,7 @@ def test_a_legacy_schema_with_no_legacy_rows_upgrades_through_0005_and_0006_to_t
             "0005",
             "0006",
             "0007",
+            "0008",
         ]
         assert _recorded_versions(database) == [
             "0001",
@@ -568,6 +569,7 @@ def test_a_legacy_schema_with_no_legacy_rows_upgrades_through_0005_and_0006_to_t
             "0005",
             "0006",
             "0007",
+            "0008",
         ]
         upgraded = schema_digest(database)
     with _probe_schema(database, "seq_fresh"):

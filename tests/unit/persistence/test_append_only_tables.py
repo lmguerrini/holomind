@@ -1,4 +1,4 @@
-"""Every append-only table, from one explicit list: ``APPEND_ONLY_TABLES`` names the nineteen tables the
+"""Every append-only table, from one explicit list: ``APPEND_ONLY_TABLES`` names every table the
 migrations keep append-only and is checked against ``pg_tables`` of the migrated schema in both
 directions (together with the single mutable table and the bookkeeping table, it is the whole schema),
 and every one of them is proven to refuse UPDATE, DELETE and TRUNCATE and to replace a forged server
@@ -13,6 +13,7 @@ refuses, a reflection case over ``pg_trigger`` pins the three guard triggers on 
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
 
 import psycopg
@@ -54,13 +55,18 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "job_event",
     "source_record",
     "manifestation_record",
+    "distillation_event",
+    "workflow_checkpoint",
 )
 MUTABLE_TABLES: tuple[str, ...] = ("operational_pointer",)
 BOOKKEEPING_TABLES: tuple[str, ...] = ("schema_migrations",)
 
 # The append-only tables that carry a supersedes column: every canonical record table and the outbox.
 SUPERSEDES_TABLES: tuple[str, ...] = tuple(
-    table for table in APPEND_ONLY_TABLES if table not in ("projection_event_consumption", "job", "job_event")
+    table
+    for table in APPEND_ONLY_TABLES
+    if table
+    not in ("projection_event_consumption", "job", "job_event", "distillation_event", "workflow_checkpoint")
 )
 
 # The column stamp_recorded_at / stamp_consumed_at overwrites on insert.
@@ -70,7 +76,10 @@ _STAMP_FUNCTION: dict[str, str] = {"projection_event_consumption": "stamp_consum
 _TRUNCATE_STATEMENT: dict[str, str] = {
     "projection_event": "truncate projection_event, projection_event_consumption",
     "job": "truncate job, job_event",
-    "source_record": "truncate source_record, manifestation_record",
+    "source_record": "truncate source_record, manifestation_record, distillation_event, workflow_checkpoint",
+    "manifestation_record": "truncate manifestation_record, distillation_event, workflow_checkpoint",
+    "distillation_run": "truncate distillation_run, distillation_event, workflow_checkpoint",
+    "distillation_event": "truncate distillation_event, workflow_checkpoint",
 }
 
 # tgtype bits (pg_trigger): row-level, before, and the events the trigger fires on.
@@ -142,6 +151,42 @@ def _minimal_columns(database: Database, table: str) -> dict[str, object]:
         return {"id": mint_id(), "kind": _PROBE_KIND, "payload": Jsonb({})}
     if table == "job_event":
         return {"id": mint_id(), "job_id": _seed(database, "job"), "event_type": "completed"}
+    if table == "distillation_event":
+        source_id = _seed(database, "source_record")
+        manifestation_id = mint_id()
+        event_digest = hashlib.sha256(mint_id().encode("ascii")).hexdigest()
+        _insert(
+            database,
+            "manifestation_record",
+            {"id": manifestation_id, "source_id": source_id, "record": Jsonb({})},
+        )
+        return {
+            "id": mint_id(),
+            "run_id": _seed(database, "distillation_run"),
+            "sequence": 0,
+            "kind": "RUN_STARTED",
+            "state": "RUNNING",
+            "derivation_key": event_digest,
+            "source_id": source_id,
+            "manifestation_id": manifestation_id,
+            "rights_class": "ORIGINAL",
+            "record": Jsonb({}),
+        }
+    if table == "workflow_checkpoint":
+        event_id = _seed(database, "distillation_event")
+        with database.transaction() as cursor:
+            cursor.execute("select run_id from distillation_event where id = %s", (event_id,))
+            (run_id,) = cursor.fetchone()
+        return {
+            "id": mint_id(),
+            "run_id": run_id,
+            "event_id": event_id,
+            "node_name": "nigredo_acquire",
+            "state": "RUNNING",
+            "last_sequence": 0,
+            "derivation_key": "0" * 64,
+            "record": Jsonb({}),
+        }
     return {"id": mint_id(), "record": Jsonb({})}
 
 
@@ -171,7 +216,7 @@ def _tables(database: Database) -> set[str]:
 
 
 def test_the_append_only_manifest_and_pg_tables_agree_in_both_directions(database: Database) -> None:
-    assert len(APPEND_ONLY_TABLES) == 21
+    assert len(APPEND_ONLY_TABLES) == 23
     assert _tables(database) == set(APPEND_ONLY_TABLES) | set(MUTABLE_TABLES) | set(BOOKKEEPING_TABLES)
 
 

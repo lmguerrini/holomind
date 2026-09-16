@@ -75,6 +75,14 @@ IDENTIFIER_COLUMNS: frozenset[tuple[str, str]] = frozenset(
         ("job_event", "id"),
         ("job_event", "job_id"),
         ("operational_pointer", "value"),
+        ("distillation_event", "id"),
+        ("distillation_event", "run_id"),
+        ("distillation_event", "source_id"),
+        ("distillation_event", "manifestation_id"),
+        ("distillation_event", "decision_reference"),
+        ("workflow_checkpoint", "id"),
+        ("workflow_checkpoint", "run_id"),
+        ("workflow_checkpoint", "event_id"),
     }
 )
 
@@ -298,11 +306,12 @@ def test_identifier_column_manifest_matches_reflection(database: Database) -> No
                 column_name in ('id', 'supersedes')
                 or column_name like '%%\\_id'
                 or (table_name = 'operational_pointer' and column_name = 'value')
+                or (table_name = 'distillation_event' and column_name = 'decision_reference')
               )
             """
         )
         reflected = {(table, column) for table, column in cursor.fetchall()}
-    assert len(IDENTIFIER_COLUMNS) == 47
+    assert len(IDENTIFIER_COLUMNS) == 55
     assert reflected == IDENTIFIER_COLUMNS
 
 

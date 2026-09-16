@@ -1,0 +1,148 @@
+"""Strict, public-safe runtime records for the Athanor bootstrap pipeline.
+
+These are ledger/checkpoint shapes, not canonical-source records.  They carry
+logical storage identifiers and byte facts, never a filesystem path or corpus
+content.  The PostgreSQL repository serialises exactly these records as JSON.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Literal
+
+from ..corpus.storage import StorageUri
+
+NodeName = Literal[
+    "nigredo_acquire",
+    "nigredo_verify",
+    "albedo_extract",
+    "albedo_normalise",
+    "human_review_interrupt",
+    "citrinitas",
+    "rubedo",
+]
+RunState = Literal["RUNNING", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED"]
+EventKind = Literal["RUN_STARTED", "NODE_COMPLETED", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED"]
+
+_NODE_ORDER: tuple[NodeName, ...] = (
+    "nigredo_acquire",
+    "nigredo_verify",
+    "albedo_extract",
+    "albedo_normalise",
+    "human_review_interrupt",
+)
+_RIGHTS = frozenset(
+    (
+        "ORIGINAL",
+        "PUBLIC_DOMAIN",
+        "LICENSED",
+        "AI_ASSISTED",
+        "PRIVATE_RESEARCH_ONLY",
+        "RIGHTS_REVIEW_REQUIRED",
+    )
+)
+
+
+def _refuse_path(value: str, field: str) -> None:
+    if value.startswith(("/", "~", "\\", "file:")) or (len(value) > 1 and value[1] == ":"):
+        raise ValueError(f"{field} must not carry a filesystem path")
+
+
+def _require_identifier(value: str, field: str) -> None:
+    if not isinstance(value, str) or not value or any(character.isspace() for character in value):
+        raise ValueError(f"{field} must be a non-whitespace identifier")
+    _refuse_path(value, field)
+
+
+def _require_digest(value: str, field: str) -> None:
+    if len(value) != 64 or any(character not in "0123456789abcdef" for character in value):
+        raise ValueError(f"{field} must be a lowercase sha256 digest")
+
+
+@dataclass(frozen=True, slots=True)
+class AcquiredBytes:
+    """A verified admission input; bytes remain process-local and are never serialised."""
+
+    source_id: str
+    manifestation_id: str
+    expected_sha256: str
+    rights_class: str
+    mime_type: str
+    content: bytes
+    review_required: bool = False
+    decision_reference: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_identifier(self.source_id, "source_id")
+        _require_identifier(self.manifestation_id, "manifestation_id")
+        _require_digest(self.expected_sha256, "expected_sha256")
+        if self.rights_class not in _RIGHTS:
+            raise ValueError("rights_class is not in the closed rights vocabulary")
+        if not isinstance(self.mime_type, str) or not self.mime_type or "/" not in self.mime_type:
+            raise ValueError("mime_type must be a non-empty media type")
+        if not isinstance(self.content, bytes):
+            raise TypeError("content must be bytes")
+        if self.decision_reference is not None:
+            _require_identifier(self.decision_reference, "decision_reference")
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowEvent:
+    event_id: str
+    run_id: str
+    sequence: int
+    kind: EventKind
+    node_name: NodeName | None
+    state: RunState
+    derivation_key: str
+    rights_class: str
+    source_id: str
+    manifestation_id: str
+    storage_uri: StorageUri | None = None
+    content_digest: str | None = None
+    expected_sha256: str | None = None
+    byte_size: int | None = None
+    mime_type: str | None = None
+    review_required: bool = False
+    reason: str | None = None
+    decision_reference: str | None = None
+
+    def __post_init__(self) -> None:
+        for field in ("event_id", "run_id", "source_id", "manifestation_id"):
+            _require_identifier(getattr(self, field), field)
+        _require_digest(self.derivation_key, "derivation_key")
+        if self.rights_class not in _RIGHTS:
+            raise ValueError("rights_class is not in the closed rights vocabulary")
+        if self.sequence < 0:
+            raise ValueError("sequence must be non-negative")
+        if self.content_digest is not None:
+            _require_digest(self.content_digest, "content_digest")
+        if self.expected_sha256 is not None:
+            _require_digest(self.expected_sha256, "expected_sha256")
+        if self.byte_size is not None and self.byte_size < 0:
+            raise ValueError("byte_size must be non-negative")
+        if self.storage_uri is not None and self.content_digest is not None and self.storage_uri.sha256 != self.content_digest:
+            raise ValueError("storage_uri digest must equal content_digest")
+        if self.decision_reference is not None:
+            _require_identifier(self.decision_reference, "decision_reference")
+
+    def jsonable(self) -> dict[str, object]:
+        record = asdict(self)
+        if self.storage_uri is not None:
+            record["storage_uri"] = str(self.storage_uri)
+        return record
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowCheckpoint:
+    run_id: str
+    node_name: NodeName
+    state: RunState
+    last_sequence: int
+    derivation_key: str
+
+    def __post_init__(self) -> None:
+        _require_identifier(self.run_id, "run_id")
+        _require_digest(self.derivation_key, "derivation_key")
+        if self.last_sequence < 0:
+            raise ValueError("last_sequence must be non-negative")
