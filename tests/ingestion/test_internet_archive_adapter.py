@@ -33,6 +33,25 @@ def test_internet_archive_refuses_metadata_size_or_manifest_digest_mismatch() ->
     metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": "1"}]}
     with pytest.raises(ValueError, match="size"):
         InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content).acquire()
+    manifestation = manifestation.model_copy(update={"sha256": "0" * 64})
+    source = source.model_copy(update={"manifestations": (manifestation,)})
+    metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}
+    with pytest.raises(ValueError, match="digest"):
+        InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content).acquire()
+
+
+def test_internet_archive_refuses_an_unbound_identifier_or_ambiguous_named_file() -> None:
+    content = b"archive text\n"
+    source, manifestation = _admitted(content)
+    wrong_identifier = {"metadata": {"identifier": "another-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}
+    with pytest.raises(ValueError, match="identifier"):
+        InternetArchiveAcquisition(source, manifestation, wrong_identifier, "fixture_djvu.txt", content).acquire()
+    duplicate = {"metadata": {"identifier": "fixture-item"}, "files": [
+        {"name": "fixture_djvu.txt", "size": str(len(content))},
+        {"name": "fixture_djvu.txt", "size": str(len(content))},
+    ]}
+    with pytest.raises(ValueError, match="exactly one"):
+        InternetArchiveAcquisition(source, manifestation, duplicate, "fixture_djvu.txt", content).acquire()
 
 
 def test_internet_archive_preserves_full_raw_content_and_carries_a_bounded_reviewed_range() -> None:
@@ -58,3 +77,5 @@ def test_internet_archive_refuses_a_decision_reference_without_a_review_interrup
     metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}
     with pytest.raises(ValueError, match="requires a review interrupt"):
         InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content, decision_reference="D-012")
+    with pytest.raises(ValueError, match="extract_end_byte"):
+        InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content, extract_end_byte=len(content) + 1)
