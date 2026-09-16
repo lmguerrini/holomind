@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from holomind.corpus.adapters import ManualInboxAcquisition
+from holomind.corpus.adapters import ManualInboxAcquisition, rights_evidence_reference
 from holomind.corpus.registry import ManifestationRecord, SourceRecord
 
 
@@ -99,3 +99,12 @@ def test_manual_inbox_refuses_a_path_shaped_entry(tmp_path: Path) -> None:
     (inbox / "ACQUISITION.json").write_text(json.dumps(sidecar), encoding="utf-8")
     with pytest.raises(ValueError, match="single relative name"):
         ManualInboxAcquisition(source, manifestation, inbox, "acq.fixture.manual-inbox").acquire()
+
+
+def test_manual_inbox_accepts_a_registry_safe_reference_to_its_immutable_sidecar(tmp_path: Path) -> None:
+    inbox = tmp_path / "inbox"
+    source, manifestation = _write_inbox(inbox, b"recorded\n")
+    evidence = rights_evidence_reference("acq.fixture.manual-inbox")
+    manifestation = manifestation.model_copy(update={"rights_evidence": evidence})
+    source = source.model_copy(update={"manifestations": (manifestation,)})
+    assert ManualInboxAcquisition(source, manifestation, inbox, "acq.fixture.manual-inbox").acquire().content == b"recorded\n"

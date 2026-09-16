@@ -40,6 +40,13 @@ def _safe_file_name(value: object) -> str:
     return value
 
 
+def rights_evidence_reference(acquisition_id: str) -> str:
+    """Return the registry-safe identifier for immutable sidecar rights evidence."""
+    if not isinstance(acquisition_id, str) or not acquisition_id or any(character.isspace() for character in acquisition_id):
+        raise ValueError("manual inbox acquisition_id must be a non-whitespace identifier")
+    return f"inbox.{acquisition_id}.rights"
+
+
 class ManualInboxAcquisition:
     """Read one manifest-bound file from the private manual inbox."""
 
@@ -56,8 +63,7 @@ class ManualInboxAcquisition:
             raise ValueError("manual inbox manifestation requires an admitted sha256")
         if not manifestation.rights_statement or not manifestation.rights_evidence:
             raise ValueError("manual inbox manifestation requires recorded rights evidence")
-        if not isinstance(acquisition_id, str) or not acquisition_id or any(character.isspace() for character in acquisition_id):
-            raise ValueError("manual inbox acquisition_id must be a non-whitespace identifier")
+        rights_evidence_reference(acquisition_id)
         self._source = source
         self._manifestation = manifestation
         self._inbox = inbox
@@ -115,9 +121,10 @@ class ManualInboxAcquisition:
         ) != self._manifestation.repository_id:
             raise ValueError("manual inbox acquisition manifestation does not match the admitted manifestation")
         rights = record.get("rights")
-        if not isinstance(rights, dict) or rights.get("rights_statement") != self._manifestation.rights_statement or rights.get(
-            "rights_evidence"
-        ) != self._manifestation.rights_evidence:
+        evidence = rights.get("rights_evidence") if isinstance(rights, dict) else None
+        if not isinstance(rights, dict) or rights.get("rights_statement") != self._manifestation.rights_statement or not isinstance(
+            evidence, str
+        ) or self._manifestation.rights_evidence not in (evidence, rights_evidence_reference(self._acquisition_id)):
             raise ValueError("manual inbox acquisition rights evidence does not match the admitted manifestation")
         if record.get("status") != "ACQUIRED_IN_INBOX — not admitted, not promoted; admission through the corpus pipeline (CAP-006) with validator, provenance and rights gates":
             raise ValueError("manual inbox acquisition is not in the authorised staging state")
