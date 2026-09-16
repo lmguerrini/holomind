@@ -11,3 +11,5 @@
 - **Languages.** The original language is canonical; English is the operating bridge; a bridge translation made in the
   project is derived from an admitted original, marked as such, and never replaces the source.
 - **Locations are logical.** Records carry `storage_uri` values; where the bytes physically live is private configuration.
+- **Storage locators.** A locator has the form `holomind://<class>/<sha256>[/<name>]`, where the class is `raw`, `derived`, `quarantine`, or `archive`. The optional name is only a label; the digest names the stored object.
+- **Availability.** `AVAILABLE` means the object is readable; `SOURCE_BLOB_OFFLINE` means the root or storage class cannot be read; `NOT_ACQUIRED` means the topology exists but the object is absent; `UNKNOWN` means no data root is configured.

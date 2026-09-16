@@ -40,13 +40,21 @@ MIGRATION_MANIFEST: dict[str, str] = {
     "0004_storage_uri_allowlist": "3a73fb432f558e0962e25f9cbc5d5213aeb6bb9dd2afa656766cce085eb421fa",
     "0005_outbox_and_canonical_identifiers": "52fe0092aca7559de96aa1794c4835d01008e540473e561a83887823ef6e97ee",
     "0006_supersession_and_identifier_class": "6f8b1abb5935806d9de4be4a042f5760b1815f9495f7bfa0644eb08fb9fbf7eb",
+    "0007_source_registry": "80374f1e8d29e4ac341bb0f11456a129fb0dd03583090568205e57987d6f7393",
 }
+_DEFAULT_MANIFEST = object()
 
 
-def check_bundle(migrations_dir: Path, manifest: Mapping[str, str]) -> None:
+def check_bundle(
+    migrations_dir: Path, manifest: Mapping[str, str], snapshots: Mapping[str, bytes] | None = None
+) -> None:
     """Refuse ``migrations_dir`` unless its ``*.sql`` files are exactly the versions of ``manifest`` with
     exactly its digests; the refusal names every missing, stray or changed file."""
-    present = {path.stem: path for path in sorted(migrations_dir.glob("*.sql"))}
+    present = (
+        {stem: None for stem in snapshots}
+        if snapshots is not None
+        else {path.stem: path for path in sorted(migrations_dir.glob("*.sql"))}
+    )
     missing = sorted(set(manifest) - set(present))
     stray = sorted(set(present) - set(manifest))
     if missing or stray:
@@ -56,7 +64,8 @@ def check_bundle(migrations_dir: Path, manifest: Mapping[str, str]) -> None:
     changed = sorted(
         stem
         for stem, path in present.items()
-        if hashlib.sha256(path.read_bytes()).hexdigest() != manifest[stem]
+        if hashlib.sha256(snapshots[stem] if snapshots is not None else path.read_bytes()).hexdigest()
+        != manifest[stem]
     )
     if changed:
         raise ValueError(f"the migration bundle carries changed file(s) {changed}; nothing was applied")
@@ -234,7 +243,7 @@ def apply(
     db: Database,
     migrations_dir: Path = MIGRATIONS_DIR,
     *,
-    manifest: Mapping[str, str] | None = MIGRATION_MANIFEST,
+    manifest: Mapping[str, str] | None | object = _DEFAULT_MANIFEST,
 ) -> tuple[str, ...]:
     """Apply every ``*.sql`` file in ``migrations_dir`` that is not yet recorded, in filename order.
 
@@ -254,6 +263,8 @@ def apply(
     caller building a deliberately partial or synthetic bundle passes ``manifest=None`` and keeps only the
     history-relative checks.
     """
+    if manifest is _DEFAULT_MANIFEST:
+        manifest = MIGRATION_MANIFEST
     if not migrations_dir.is_dir():
         raise ValueError(f"{migrations_dir} is not a migrations directory")
     if not os.access(migrations_dir, os.R_OK):
@@ -261,8 +272,9 @@ def apply(
     paths = sorted(migrations_dir.glob("*.sql"))
     if not paths:
         raise ValueError(f"{migrations_dir} contains no *.sql migration files")
+    snapshots = {path.stem: path.read_bytes() for path in paths}
     if manifest is not None:
-        check_bundle(migrations_dir, manifest)
+        check_bundle(migrations_dir, manifest, snapshots)
 
     with db.transaction() as cursor:
         cursor.execute(_BOOTSTRAP_SCHEMA_MIGRATIONS)
@@ -277,7 +289,11 @@ def apply(
     applied: list[str] = []
     for path in paths:
         version = path.stem
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        # One read, one immutable snapshot: the digest recorded and the text executed both derive from
+        # the same bytes, so a file changed between two separate reads can never execute bytes other than
+        # the ones its recorded digest names.
+        raw = snapshots[version]
+        digest = hashlib.sha256(raw).hexdigest()
         with db.transaction() as cursor:
             cursor.execute("select sha256 from schema_migrations where version = %s", (version,))
             row = cursor.fetchone()
@@ -285,7 +301,7 @@ def apply(
                 if row[0].strip() != digest:
                     raise ValueError(f"migration {version} has changed on disk since it was applied")
                 continue
-            text = path.read_text(encoding="utf-8")
+            text = raw.decode("utf-8")
             if version >= PRECONDITION_CONVENTION_FROM:
                 try:
                     precondition_block(text)

@@ -154,7 +154,10 @@ def _refuse_unsafe_dsn(dsn: str) -> None:
     render that token in the traceback."""
     try:
         info = conninfo_to_dict(dsn)
-    except psycopg.ProgrammingError:
+    except (psycopg.ProgrammingError, ValueError):
+        # conninfo_to_dict raises ProgrammingError for a malformed conninfo string, and a plain
+        # UnicodeEncodeError (a ValueError) for one that parses but carries a lone surrogate the codec
+        # cannot encode; both name an unparseable DSN, not a DSN this function can go on to judge.
         info = None
     if info is None:
         del dsn
@@ -225,7 +228,10 @@ class Dsn:
     def _redacted_fields(self) -> tuple[str | None, str | None, str | None]:
         try:
             info = conninfo_to_dict(self._conninfo)
-        except psycopg.ProgrammingError:
+        except (psycopg.ProgrammingError, ValueError):
+            # Same two failure shapes _refuse_unsafe_dsn catches: a malformed conninfo (ProgrammingError)
+            # and one a lone surrogate makes unencodable (UnicodeEncodeError, a ValueError) -- neither
+            # leaves anything to redact, and repr/str must still render rather than raise.
             return (None, None, None)
         host = _split(info.get("host"))
         port = _split(info.get("port"))
@@ -240,6 +246,12 @@ class Dsn:
     def __reduce__(self) -> tuple[object, ...]:
         # Pickling would serialise the slot -- conninfo and all -- into bytes a tracker could store; a
         # Dsn is a process-local value and refuses to leave the process that way.
+        raise TypeError("a Dsn cannot be pickled: it wraps the raw conninfo")
+
+    def __getstate__(self) -> tuple[object, ...]:
+        # Python 3.11+ falls back to a default __getstate__ that returns the slot state directly when a
+        # class defines none of its own, which would hand the conninfo to any consumer that calls this
+        # method itself, pickle or not; refuse it the same way __reduce__ already refuses pickling.
         raise TypeError("a Dsn cannot be pickled: it wraps the raw conninfo")
 
 

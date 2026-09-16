@@ -192,7 +192,7 @@ def test_a_fresh_schema_refuses_a_bundle_missing_its_terminal_migration(
     partial_dir = _copy_migrations(tmp_path / "migrations")
     (partial_dir / max(partial_dir.glob("*.sql")).name).unlink()
     with _probe_schema(database, "partial"):
-        with pytest.raises(ValueError, match=r"does not match the manifest: missing \['0006"):
+        with pytest.raises(ValueError, match=r"does not match the manifest: missing \['0007"):
             apply(database, migrations_dir=partial_dir)
         with database.transaction() as cursor:
             cursor.execute("select to_regclass('work')")
@@ -229,7 +229,7 @@ def test_the_shipped_bundle_satisfies_the_manifest() -> None:
 def test_every_migration_from_the_convention_version_on_begins_with_a_precondition_block() -> None:
     paths = sorted(MIGRATIONS_DIR.glob("*.sql"))
     subject = [path for path in paths if path.stem >= PRECONDITION_CONVENTION_FROM]
-    assert [path.stem[:4] for path in subject] == ["0006"]
+    assert [path.stem[:4] for path in subject] == ["0006", "0007"]
     for path in subject:
         block = precondition_block(path.read_text(encoding="utf-8"))
         assert block.startswith("do $$")
@@ -551,15 +551,24 @@ def test_applying_the_real_sequence_over_a_manifestation_outside_the_allowlist_s
 def test_a_legacy_schema_with_no_legacy_rows_upgrades_through_0005_and_0006_to_the_same_schema(
     database: Database, tmp_path: Path
 ) -> None:
-    """The guard never refuses a clean upgrade: a 0001-0004 schema with no legacy rows applies 0005 and
-    0006 in one call and digests identically to a schema built from every file at once."""
+    """The guard never refuses a clean upgrade: a 0001-0004 schema with no legacy rows applies every
+    later file in one call and digests identically to a schema built from every file at once."""
     with _probe_schema(database, "seq_clean"):
         _legacy_schema(database, tmp_path)
         assert [version[:4] for version in apply(database, migrations_dir=MIGRATIONS_DIR)] == [
             "0005",
             "0006",
+            "0007",
         ]
-        assert _recorded_versions(database) == ["0001", "0002", "0003", "0004", "0005", "0006"]
+        assert _recorded_versions(database) == [
+            "0001",
+            "0002",
+            "0003",
+            "0004",
+            "0005",
+            "0006",
+            "0007",
+        ]
         upgraded = schema_digest(database)
     with _probe_schema(database, "seq_fresh"):
         apply(database, migrations_dir=MIGRATIONS_DIR)

@@ -126,6 +126,8 @@ _CANONICAL_RECORD_TABLES: tuple[str, ...] = (
     "distillation_run",
     "derived_artifact",
     "projection_event",
+    "source_record",
+    "manifestation_record",
 )
 
 
@@ -186,6 +188,8 @@ class _AppendOnlyRepository[T: CanonicalRecord]:
         refuses that shape in the domain, and ``old_id`` is not visible to the domain at all."""
         built = self._build(record, fields)
         _refuse_nul(built)
+        if "\x00" in old_id:
+            raise ValueError("old_id carries a NUL character (U+0000), which the store cannot hold in text")
         if old_id == built.id:
             raise ValueError(f"a record cannot supersede itself: {built.id}")
         domain_supersedes = getattr(built, "supersedes", None)
@@ -414,6 +418,12 @@ class ManifestationRepository(_AppendOnlyRepository[DigitalManifestation]):
 
 
 class AssertionRepository(_AppendOnlyRepository[Assertion]):
+    """An assertion's evidence is persisted by reference alone: ``evidence`` stores the array of citation
+    ids a caller's ``Assertion`` carries, never a copy of the citation content itself. ``_write`` checks
+    every id against the citations the store already holds before the insert, and ``_from_row`` reads
+    each citation back from its own stored row -- the citation rows are the authoritative content, and a
+    caller's embedded citation is never re-persisted alongside the assertion that cites it."""
+
     table = "assertion"
     record_type = Assertion
 

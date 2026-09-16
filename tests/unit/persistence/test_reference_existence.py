@@ -324,4 +324,4 @@ def test_the_canonical_record_tables_match_the_schema(database: Database) -> Non
         )
         reflected = {row[0] for row in cursor.fetchall()}
     assert set(_CANONICAL_RECORD_TABLES) == reflected
-    assert len(_CANONICAL_RECORD_TABLES) == len(set(_CANONICAL_RECORD_TABLES)) == 16
+    assert len(_CANONICAL_RECORD_TABLES) == len(set(_CANONICAL_RECORD_TABLES)) == 18

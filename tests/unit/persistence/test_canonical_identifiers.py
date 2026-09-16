@@ -56,6 +56,8 @@ _CANONICAL_TABLES = (
     "corpus_revision",
     "distillation_run",
     "derived_artifact",
+    "source_record",
+    "manifestation_record",
 )
 IDENTIFIER_COLUMNS: frozenset[tuple[str, str]] = frozenset(
     {(table, column) for table in _CANONICAL_TABLES for column in ("id", "supersedes")}
@@ -63,6 +65,7 @@ IDENTIFIER_COLUMNS: frozenset[tuple[str, str]] = frozenset(
         ("digital_manifestation", "edition_id"),
         ("citation", "manifestation_id"),
         ("citation", "translation_segment_id"),
+        ("manifestation_record", "source_id"),
         ("projection_event", "id"),
         ("projection_event", "source_id"),
         ("projection_event", "supersedes"),
@@ -299,7 +302,7 @@ def test_identifier_column_manifest_matches_reflection(database: Database) -> No
             """
         )
         reflected = {(table, column) for table, column in cursor.fetchall()}
-    assert len(IDENTIFIER_COLUMNS) == 42
+    assert len(IDENTIFIER_COLUMNS) == 47
     assert reflected == IDENTIFIER_COLUMNS
 
 

@@ -52,6 +52,8 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "projection_event_consumption",
     "job",
     "job_event",
+    "source_record",
+    "manifestation_record",
 )
 MUTABLE_TABLES: tuple[str, ...] = ("operational_pointer",)
 BOOKKEEPING_TABLES: tuple[str, ...] = ("schema_migrations",)
@@ -68,6 +70,7 @@ _STAMP_FUNCTION: dict[str, str] = {"projection_event_consumption": "stamp_consum
 _TRUNCATE_STATEMENT: dict[str, str] = {
     "projection_event": "truncate projection_event, projection_event_consumption",
     "job": "truncate job, job_event",
+    "source_record": "truncate source_record, manifestation_record",
 }
 
 # tgtype bits (pg_trigger): row-level, before, and the events the trigger fires on.
@@ -168,7 +171,7 @@ def _tables(database: Database) -> set[str]:
 
 
 def test_the_append_only_manifest_and_pg_tables_agree_in_both_directions(database: Database) -> None:
-    assert len(APPEND_ONLY_TABLES) == 19
+    assert len(APPEND_ONLY_TABLES) == 21
     assert _tables(database) == set(APPEND_ONLY_TABLES) | set(MUTABLE_TABLES) | set(BOOKKEEPING_TABLES)
 
 
@@ -183,7 +186,7 @@ def test_the_supersedes_manifest_and_information_schema_agree_in_both_directions
             """
         )
         reflected = {row[0] for row in cursor.fetchall()}
-    assert len(SUPERSEDES_TABLES) == 16
+    assert len(SUPERSEDES_TABLES) == 18
     assert reflected == set(SUPERSEDES_TABLES)
 
 

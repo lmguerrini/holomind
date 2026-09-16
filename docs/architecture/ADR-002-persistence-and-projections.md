@@ -34,7 +34,12 @@ event carries no table of its own, so every canonical record table is consulted)
 append-only, so a row that exists at write time exists for ever, and the check inside the transaction is
 the whole guarantee: a reader never meets a reference the writer did not see stored. A participant's
 `entity_id` and a provenance `reviewer_id` name things no table of this schema holds, so they are not
-checked against it; `Configuration` has no repository yet and writes nothing.
+checked against it; `Configuration` has no repository yet and writes nothing. An assertion's evidence in
+particular is persisted by reference alone: the `evidence` column stores the array of citation ids a
+caller's `Assertion` carries, `AssertionRepository` checks every one against the citations the store
+already holds before the insert, and reads each citation back from its own stored row — the citation
+rows are the authoritative content, and a caller's embedded citation is never re-persisted alongside the
+assertion that cites it.
 
 An `id` — and `supersedes`, and every `*_id` column this schema carries — is a plain text identifier: the
 domain's `CanonicalId`, which admits a dotted-slug id such as `hm.assertion.light-projection` (the shape

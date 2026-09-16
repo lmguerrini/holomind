@@ -1,0 +1,132 @@
+"""Repositories mapping ``holomind.corpus.registry.{SourceRecord,ManifestationRecord}`` to append-only
+``source_record``/``manifestation_record`` rows and back.
+
+Both registry records are storage-independent (``holomind.corpus.registry``, task A): neither carries an
+``id``, a ``supersedes`` or a ``recorded_at`` field of its own -- ``SourceRecord`` names itself
+``source_id`` and ``ManifestationRecord`` names itself ``manifestation_id``, and neither names the source
+it belongs to at all, since a manifestation is normally addressed as an entry of its own source's
+``manifestations`` tuple. ``_AppendOnlyRepository`` -- NUL refusal, self-supersession refusal, the
+breadth-first ``history()`` walk, ``get()`` -- assumes a record with an ``.id`` it reads directly, so
+``_SourceRow``/``_ManifestationRow`` below alias the registry records' own identity fields as ``.id``
+(a property, not a stored field) and ``_build`` is overridden on each repository to construct that alias
+instead of minting a fresh id the way the base class does for a record whose identity is content the
+application decides, not curated the way a source or manifestation id is. ``_stamp`` is left inherited:
+neither alias declares ``recorded_at`` or ``supersedes`` as a field, so it stamps nothing, exactly as it
+does for a domain record with no such field either (``DigitalManifestation``, among others).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from psycopg.types.json import Jsonb
+
+from ..domain.identity import CanonicalId
+from ..persistence.repositories import _AppendOnlyRepository, _refuse_absent
+from .registry import ManifestationRecord, SourceRecord
+
+
+class _SourceRow(SourceRecord):
+    """``SourceRecord`` plus the ``.id`` alias the shared repository machinery reads; carries no field of
+    its own beyond what ``SourceRecord`` already declares."""
+
+    @property
+    def id(self) -> str:
+        return self.source_id
+
+
+class _ManifestationRow(ManifestationRecord):
+    """``ManifestationRecord`` plus ``source_id`` (the source_record row this manifestation belongs to,
+    a real field this subclass adds since the registry record itself carries none) and the ``.id`` alias
+    the shared repository machinery reads."""
+
+    source_id: CanonicalId
+
+    @property
+    def id(self) -> str:
+        return self.manifestation_id
+
+
+class SourceRegistryRepository(_AppendOnlyRepository[_SourceRow]):
+    table = "source_record"
+    record_type = _SourceRow
+
+    def _build(self, record: SourceRecord | None, fields: dict[str, object]) -> _SourceRow:
+        if record is None:
+            return _SourceRow(**fields)
+        if fields:
+            raise TypeError("pass either a record or fields, not both")
+        if isinstance(record, _SourceRow):
+            return record
+        return _SourceRow(**record.model_dump())
+
+    def _write(self, record: _SourceRow, supersedes: str | None):
+        payload = record.model_dump(mode="json")
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                """
+                insert into source_record (id, supersedes, record) values (%(id)s, %(supersedes)s, %(record)s)
+                returning recorded_at
+                """,
+                {"id": record.id, "supersedes": supersedes, "record": Jsonb(payload)},
+            )
+            return cursor.fetchone()[0]
+
+    def _from_row(self, row: Mapping[str, object]) -> _SourceRow:
+        return _SourceRow.model_validate(row["record"], strict=False)
+
+
+class ManifestationRegistryRepository(_AppendOnlyRepository[_ManifestationRow]):
+    table = "manifestation_record"
+    record_type = _ManifestationRow
+
+    def _build(self, record: ManifestationRecord | None, fields: dict[str, object]) -> _ManifestationRow:
+        if record is None:
+            return _ManifestationRow(**fields)
+        if isinstance(record, _ManifestationRow):
+            if fields:
+                raise TypeError("pass either a record or fields, not both")
+            return record
+        source_id = fields.pop("source_id", None)
+        if fields:
+            raise TypeError("pass either a record or fields, not both")
+        if source_id is None:
+            raise TypeError("a manifestation record requires source_id")
+        return _ManifestationRow(source_id=source_id, **record.model_dump())
+
+    def _write(self, record: _ManifestationRow, supersedes: str | None):
+        payload = record.model_dump(mode="json", exclude={"source_id"})
+        with self._db.transaction() as cursor:
+            _refuse_absent(
+                cursor,
+                "manifestation",
+                record.id,
+                ("source_record",),
+                [record.source_id],
+                "names",
+                "source record",
+            )
+            cursor.execute(
+                """
+                insert into manifestation_record (
+                  id, supersedes, record, source_id, storage_uri, sha256
+                ) values (
+                  %(id)s, %(supersedes)s, %(record)s, %(source_id)s, %(storage_uri)s, %(sha256)s
+                )
+                returning recorded_at
+                """,
+                {
+                    "id": record.id,
+                    "supersedes": supersedes,
+                    "record": Jsonb(payload),
+                    "source_id": record.source_id,
+                    "storage_uri": record.storage_uri,
+                    "sha256": record.sha256,
+                },
+            )
+            return cursor.fetchone()[0]
+
+    def _from_row(self, row: Mapping[str, object]) -> _ManifestationRow:
+        return _ManifestationRow.model_validate(
+            {**row["record"], "source_id": row["source_id"]}, strict=False
+        )
