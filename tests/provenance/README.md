@@ -1,4 +1,4 @@
 # tests/provenance
 
-Test material for the `provenance` dimension lands here together with the work that introduces it; nothing is registered yet, and
-an empty directory is never a passing suite (the test runner treats "no tests collected" as a failure).
+Test material for the `provenance` dimension: quote-lint fault injection over a synthetic master file, and the
+offline state a missing source blob produces without affecting the canonical store itself.

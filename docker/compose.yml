@@ -2,6 +2,7 @@
 # database is a later, rebuildable projection and is deliberately not started here. On machines without a container
 # runtime the same database is run natively; see scripts/db_up.sh. Nothing here is a production deployment.
 # The password is read from .env (HOLOMIND_PG_PASSWORD); the file refuses to start without it.
+# Invocation: docker compose --project-directory . -f docker/compose.yml up -d
 services:
   postgres:
     image: pgvector/pgvector:pg17
