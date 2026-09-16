@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...distiller.models import AcquiredBytes
+from ...distiller.models import AcquiredBytes, AcquisitionMode
 from ..registry import ManifestationRecord, SourceRecord
 
 _START = b"*** START OF THE PROJECT GUTENBERG EBOOK"
@@ -32,7 +32,14 @@ def text_master_range(content: bytes) -> tuple[int, int]:
 class GutenbergAcquisition:
     """Manifest-bound raw Gutenberg bytes with a separately recorded text range."""
 
-    def __init__(self, source: SourceRecord, manifestation: ManifestationRecord, content: bytes) -> None:
+    def __init__(
+        self,
+        source: SourceRecord,
+        manifestation: ManifestationRecord,
+        content: bytes,
+        *,
+        acquisition_mode: AcquisitionMode = "AUTOMATED",
+    ) -> None:
         if manifestation not in source.manifestations:
             raise ValueError("manifestation must be admitted on the supplied source record")
         if manifestation.repository != "gutenberg":
@@ -41,9 +48,12 @@ class GutenbergAcquisition:
             raise ValueError("Gutenberg acquisition requires digest and rights evidence")
         if not isinstance(content, bytes):
             raise TypeError("Gutenberg content must be bytes")
+        if acquisition_mode not in ("AUTOMATED", "MANUAL"):
+            raise ValueError("Gutenberg acquisition_mode is not supported")
         self._source = source
         self._manifestation = manifestation
         self._content = content
+        self._acquisition_mode = acquisition_mode
 
     def acquire(self) -> AcquiredBytes:
         start, end = text_master_range(self._content)
@@ -54,7 +64,12 @@ class GutenbergAcquisition:
             rights_class=self._manifestation.rights_class,
             mime_type="text/plain; charset=utf-8",
             content=self._content,
+            public_export_allowed=self._manifestation.public_export_allowed,
+            acquisition_mode=self._acquisition_mode,
             extract_start_byte=start,
             extract_end_byte=end,
-            review_required=self._manifestation.rights_class == "RIGHTS_REVIEW_REQUIRED",
+            review_required=self._manifestation.review_required,
+            decision_reference=self._manifestation.review_decision_reference,
+            page_anchor_start=self._manifestation.page_anchor_start,
+            page_anchor_end=self._manifestation.page_anchor_end,
         )

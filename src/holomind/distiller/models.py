@@ -23,6 +23,12 @@ NodeName = Literal[
 ]
 RunState = Literal["RUNNING", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED"]
 EventKind = Literal["RUN_STARTED", "NODE_COMPLETED", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED"]
+AcquisitionMode = Literal["AUTOMATED", "MANUAL"]
+AcquisitionState = Literal[
+    "DISCOVERED", "RIGHTS_REVIEWED", "APPROVED_FOR_DOWNLOAD", "MANUAL_ACQUISITION_REQUIRED", "DOWNLOADING",
+    "DOWNLOADED", "VERIFIED", "EXTRACTED", "NORMALIZED", "REVIEW_REQUIRED", "APPROVED", "INDEXED",
+    "QUARANTINED", "FAILED",
+]
 
 _NODE_ORDER: tuple[NodeName, ...] = (
     "nigredo_acquire",
@@ -69,10 +75,14 @@ class AcquiredBytes:
     rights_class: str
     mime_type: str
     content: bytes
+    public_export_allowed: bool = False
+    acquisition_mode: AcquisitionMode = "AUTOMATED"
     extract_start_byte: int = 0
     extract_end_byte: int | None = None
     review_required: bool = False
     decision_reference: str | None = None
+    page_anchor_start: str | None = None
+    page_anchor_end: str | None = None
 
     def __post_init__(self) -> None:
         _require_identifier(self.source_id, "source_id")
@@ -82,8 +92,13 @@ class AcquiredBytes:
             raise ValueError("rights_class is not in the closed rights vocabulary")
         if not isinstance(self.mime_type, str) or not self.mime_type or "/" not in self.mime_type:
             raise ValueError("mime_type must be a non-empty media type")
+        _refuse_path(self.mime_type, "mime_type")
         if not isinstance(self.content, bytes):
             raise TypeError("content must be bytes")
+        if not isinstance(self.public_export_allowed, bool):
+            raise TypeError("public_export_allowed must be boolean")
+        if self.acquisition_mode not in ("AUTOMATED", "MANUAL"):
+            raise ValueError("acquisition_mode is not supported")
         if self.extract_start_byte < 0 or (self.content and self.extract_start_byte > len(self.content)):
             raise ValueError("extract_start_byte must be within acquired content")
         if self.extract_end_byte is not None and (
@@ -92,6 +107,12 @@ class AcquiredBytes:
             raise ValueError("extract_end_byte must be after extract_start_byte within acquired content")
         if self.decision_reference is not None:
             _require_identifier(self.decision_reference, "decision_reference")
+        if (self.page_anchor_start is None) != (self.page_anchor_end is None):
+            raise ValueError("page anchors require both a start and an end")
+        for field in ("page_anchor_start", "page_anchor_end"):
+            value = getattr(self, field)
+            if value is not None:
+                _require_identifier(value, field)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,11 +132,15 @@ class WorkflowEvent:
     expected_sha256: str | None = None
     byte_size: int | None = None
     mime_type: str | None = None
+    public_export_allowed: bool = False
     review_required: bool = False
     reason: str | None = None
     decision_reference: str | None = None
     extract_start_byte: int | None = None
     extract_end_byte: int | None = None
+    acquisition_state: AcquisitionState = "DISCOVERED"
+    page_anchor_start: str | None = None
+    page_anchor_end: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("event_id", "run_id", "source_id", "manifestation_id"):
@@ -131,6 +156,18 @@ class WorkflowEvent:
             _require_digest(self.expected_sha256, "expected_sha256")
         if self.byte_size is not None and self.byte_size < 0:
             raise ValueError("byte_size must be non-negative")
+        if not isinstance(self.public_export_allowed, bool):
+            raise TypeError("public_export_allowed must be boolean")
+        if self.acquisition_state not in {
+            "DISCOVERED", "RIGHTS_REVIEWED", "APPROVED_FOR_DOWNLOAD", "MANUAL_ACQUISITION_REQUIRED", "DOWNLOADING",
+            "DOWNLOADED", "VERIFIED", "EXTRACTED", "NORMALIZED", "REVIEW_REQUIRED", "APPROVED", "INDEXED",
+            "QUARANTINED", "FAILED",
+        }:
+            raise ValueError("acquisition_state is not in the closed lifecycle vocabulary")
+        if self.mime_type is not None:
+            _refuse_path(self.mime_type, "mime_type")
+        if self.reason is not None:
+            _refuse_path(self.reason, "reason")
         if self.extract_start_byte is not None and self.extract_start_byte < 0:
             raise ValueError("extract_start_byte must be non-negative")
         if self.extract_end_byte is not None and (
@@ -141,6 +178,12 @@ class WorkflowEvent:
             raise ValueError("storage_uri digest must equal content_digest")
         if self.decision_reference is not None:
             _require_identifier(self.decision_reference, "decision_reference")
+        if (self.page_anchor_start is None) != (self.page_anchor_end is None):
+            raise ValueError("page anchors require both a start and an end")
+        for field in ("page_anchor_start", "page_anchor_end"):
+            value = getattr(self, field)
+            if value is not None:
+                _require_identifier(value, field)
 
     def jsonable(self) -> dict[str, object]:
         record = asdict(self)

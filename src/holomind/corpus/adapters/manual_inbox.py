@@ -93,7 +93,12 @@ class ManualInboxAcquisition:
             rights_class=self._manifestation.rights_class,
             mime_type=_MIME_BY_SUFFIX[suffix],
             content=content,
-            review_required=self._manifestation.rights_class == "RIGHTS_REVIEW_REQUIRED",
+            public_export_allowed=self._manifestation.public_export_allowed,
+            acquisition_mode="MANUAL",
+            review_required=self._manifestation.review_required,
+            decision_reference=self._manifestation.review_decision_reference,
+            page_anchor_start=self._manifestation.page_anchor_start,
+            page_anchor_end=self._manifestation.page_anchor_end,
         )
 
     def _record(self) -> dict[str, Any]:

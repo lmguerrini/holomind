@@ -32,5 +32,9 @@ class SyntheticWitnessAcquisition:
             rights_class=self._manifestation.rights_class,
             mime_type="text/plain; charset=utf-8",
             content=self._content,
-            review_required=self._manifestation.rights_class == "RIGHTS_REVIEW_REQUIRED",
+            public_export_allowed=self._manifestation.public_export_allowed,
+            review_required=self._manifestation.review_required,
+            decision_reference=self._manifestation.review_decision_reference,
+            page_anchor_start=self._manifestation.page_anchor_start,
+            page_anchor_end=self._manifestation.page_anchor_end,
         )

@@ -6,7 +6,7 @@ import hashlib
 from collections.abc import Mapping
 from typing import Any
 
-from ...distiller.models import AcquiredBytes
+from ...distiller.models import AcquiredBytes, AcquisitionMode
 from ..registry import ManifestationRecord, SourceRecord
 
 
@@ -23,8 +23,7 @@ class InternetArchiveAcquisition:
         *,
         extract_start_byte: int = 0,
         extract_end_byte: int | None = None,
-        review_required: bool = False,
-        decision_reference: str | None = None,
+        acquisition_mode: AcquisitionMode = "AUTOMATED",
     ) -> None:
         if manifestation not in source.manifestations:
             raise ValueError("manifestation must be admitted on the supplied source record")
@@ -36,6 +35,8 @@ class InternetArchiveAcquisition:
             raise ValueError("Internet Archive file_name must be a single name")
         if not isinstance(content, bytes):
             raise TypeError("Internet Archive content must be bytes")
+        if acquisition_mode not in ("AUTOMATED", "MANUAL"):
+            raise ValueError("Internet Archive acquisition_mode is not supported")
         if not isinstance(extract_start_byte, int) or extract_start_byte < 0 or extract_start_byte > len(content):
             raise ValueError("Internet Archive extract_start_byte must be within the named file")
         if extract_end_byte is not None and (
@@ -44,10 +45,6 @@ class InternetArchiveAcquisition:
             or extract_end_byte > len(content)
         ):
             raise ValueError("Internet Archive extract_end_byte must follow extract_start_byte within the named file")
-        if not isinstance(review_required, bool):
-            raise TypeError("Internet Archive review_required must be boolean")
-        if decision_reference is not None and not review_required:
-            raise ValueError("Internet Archive decision_reference requires a review interrupt")
         self._source = source
         self._manifestation = manifestation
         self._metadata = metadata
@@ -55,8 +52,7 @@ class InternetArchiveAcquisition:
         self._content = content
         self._extract_start_byte = extract_start_byte
         self._extract_end_byte = extract_end_byte
-        self._review_required = review_required
-        self._decision_reference = decision_reference
+        self._acquisition_mode = acquisition_mode
 
     def acquire(self) -> AcquiredBytes:
         metadata = self._metadata.get("metadata")
@@ -83,8 +79,12 @@ class InternetArchiveAcquisition:
             rights_class=self._manifestation.rights_class,
             mime_type="text/plain; charset=utf-8" if self._file_name.endswith(".txt") else "application/pdf",
             content=self._content,
+            public_export_allowed=self._manifestation.public_export_allowed,
+            acquisition_mode=self._acquisition_mode,
             extract_start_byte=self._extract_start_byte,
             extract_end_byte=self._extract_end_byte,
-            review_required=self._review_required or self._manifestation.rights_class == "RIGHTS_REVIEW_REQUIRED",
-            decision_reference=self._decision_reference,
+            review_required=self._manifestation.review_required,
+            decision_reference=self._manifestation.review_decision_reference,
+            page_anchor_start=self._manifestation.page_anchor_start,
+            page_anchor_end=self._manifestation.page_anchor_end,
         )

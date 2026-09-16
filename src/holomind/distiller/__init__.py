@@ -2,6 +2,7 @@
 
 from .langgraph_adapter import LangGraphAdapter
 from .persistence import PostgresCheckpoints, PostgresWorkflowLedger
+from .provenance import provenance_jsonl
 from .runtime import LocalWorkflowAdapter, UnsupportedAthanorNode, citrinitas, rubedo
 
 __all__ = (
@@ -11,5 +12,6 @@ __all__ = (
     "PostgresWorkflowLedger",
     "UnsupportedAthanorNode",
     "citrinitas",
+    "provenance_jsonl",
     "rubedo",
 )

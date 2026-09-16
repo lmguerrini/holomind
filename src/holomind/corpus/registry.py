@@ -106,6 +106,11 @@ class ManifestationRecord(_RegistryRecord):
     rights_class: RightsClass
     licence_id: LicenceId | None = None
     public_export_allowed: bool
+    automated_download_allowed: bool = False
+    review_required: bool = False
+    review_decision_reference: SafeUrlOrId | None = None
+    page_anchor_start: str | None = None
+    page_anchor_end: str | None = None
     asset_class: str = Field(min_length=1)
     note: str | None = None
 
@@ -122,6 +127,12 @@ class ManifestationRecord(_RegistryRecord):
             raise ValueError("public_export_allowed requires non-empty rights_statement and rights_evidence")
         if self.public_export_allowed and self.rights_class not in RIGHTS_CLASS_PUBLIC_BUILD_ALLOWLIST:
             raise ValueError("public_export_allowed requires a public-safe rights_class")
+        if self.review_required and self.review_decision_reference is None:
+            raise ValueError("review_required requires a review_decision_reference")
+        if not self.review_required and self.review_decision_reference is not None:
+            raise ValueError("review_decision_reference requires review_required")
+        if (self.page_anchor_start is None) != (self.page_anchor_end is None):
+            raise ValueError("page anchors require both a start and an end")
         if (
             self.storage_uri is not None
             and self.sha256 is not None
