@@ -30,6 +30,8 @@ import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from holomind.corpus.persistence import ManifestationRegistryRepository, SourceRegistryRepository
+from holomind.corpus.registry import CanonicalRegistry, SourceRecord
 from holomind.domain.identity import mint_id
 from holomind.persistence.database import Database, Dsn, resolve_env
 from holomind.persistence.migrate import apply
@@ -114,3 +116,31 @@ def stored_manifestation_id(database: Database, stored_edition_id: str) -> str:
         format="text",
     )
     return manifestation.id
+
+
+@pytest.fixture
+def canonical_registry_factory(database: Database):
+    """Persist a synthetic registry witness before it is used at an authority boundary.
+
+    This fixture deliberately has no in-memory authority shortcut: CAP-006
+    acquisition and contract tests exercise the same append-only registry join
+    that production admission uses. The random suffix keeps the session-scoped
+    isolated schema free of identity collisions between otherwise similar tests.
+    """
+    sources = SourceRegistryRepository(database)
+    manifestations = ManifestationRegistryRepository(database)
+
+    def persist(source: SourceRecord) -> tuple[SourceRecord, CanonicalRegistry]:
+        suffix = secrets.token_hex(8)
+        source_id = f"{source.source_id}.{suffix}"
+        source_copy = source.model_copy(update={"source_id": source_id, "manifestations": ()})
+        sources.insert(source_copy)
+        for item in source.manifestations:
+            manifestations.insert(
+                item.model_copy(update={"manifestation_id": f"{item.manifestation_id}.{suffix}"}),
+                source_id=source_id,
+            )
+        registry = CanonicalRegistry(sources, manifestations)
+        return registry.source(source_id), registry
+
+    return persist

@@ -142,3 +142,19 @@ class ManifestationRegistryRepository(_AppendOnlyRepository[_ManifestationRow]):
         return _ManifestationRow.model_validate(
             {**row["record"], "source_id": row["source_id"]}, strict=False
         )
+
+    def for_source(self, source_id: str) -> tuple[_ManifestationRow, ...]:
+        """Read manifestations whose persisted source binding names ``source_id``.
+
+        Contract projection never reuses a caller's nested manifestation tuple:
+        it can be a schema-valid copied object with altered policy or rights.
+        This query is the authoritative source/manifestation join.
+        """
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                "select * from manifestation_record where source_id = %s order by id",
+                (source_id,),
+            )
+            rows = cursor.fetchall()
+            columns = [column.name for column in cursor.description]
+        return tuple(self._from_row(dict(zip(columns, row, strict=True))) for row in rows)

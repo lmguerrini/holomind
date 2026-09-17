@@ -189,37 +189,49 @@ class SourceRecord(_RegistryRecord):
 
 
 class CanonicalRegistry:
-    """An immutable, reconstructed admission snapshot for CAP-006 boundaries.
+    """Repository-bound authority for CAP-006 admission and public projection.
 
-    Callers may carry typed source models, but acquisition and public projection
-    resolve only their identifiers through this snapshot.  Stored primitive
-    mappings are reconstructed on every read so a caller's ``model_copy`` or
-    ``model_construct`` object cannot contribute policy facts.
+    This boundary deliberately accepts repositories, never caller-supplied
+    ``SourceRecord`` or ``ManifestationRecord`` objects. A Pydantic instance is
+    transport data, not proof of authority: callers can create a schema-valid
+    ``model_copy`` or ``model_construct`` with changed policy and rights facts.
+    Each lookup consequently rebuilds from append-only registry rows and joins
+    source to manifestation before authorising side effects or public output.
     """
 
-    def __init__(self, records: Sequence[SourceRecord]) -> None:
-        entries: dict[str, dict[str, object]] = {}
-        for record in records:
-            canonical = SourceRecord.model_validate(deepcopy(record.model_dump(mode="python")))
-            if canonical.source_id in entries:
-                raise ValueError(f"canonical registry repeats source_id: {canonical.source_id}")
-            entries[canonical.source_id] = deepcopy(canonical.model_dump(mode="python"))
-        self._entries = entries
+    def __init__(self, sources: object, manifestations: object) -> None:
+        # Import lazily because persistence imports these record types.
+        from .persistence import ManifestationRegistryRepository, SourceRegistryRepository
+
+        if not isinstance(sources, SourceRegistryRepository) or not isinstance(
+            manifestations, ManifestationRegistryRepository
+        ):
+            raise TypeError("canonical registry requires source and manifestation repositories")
+        self._sources = sources
+        self._manifestations = manifestations
 
     def source(self, source_id: str) -> SourceRecord:
-        payload = self._entries.get(source_id)
-        if payload is None:
+        stored = self._sources.get(source_id)
+        if stored is None:
             raise ValueError(f"source is not admitted in the canonical registry: {source_id}")
+        manifestations = self._manifestations.for_source(source_id)
+        payload = stored.model_dump(mode="python", exclude={"manifestations"})
+        payload["manifestations"] = tuple(
+            item.model_dump(mode="python", exclude={"source_id"}) for item in manifestations
+        )
         return SourceRecord.model_validate(deepcopy(payload))
 
     def admission(self, source_id: str, manifestation_id: str) -> tuple[SourceRecord, ManifestationRecord]:
         source = self.source(source_id)
-        matches = [item for item in source.manifestations if item.manifestation_id == manifestation_id]
-        if len(matches) != 1:
+        stored = self._manifestations.get(manifestation_id)
+        if stored is None or stored.source_id != source_id:
             raise ValueError(
                 f"manifestation is not admitted on canonical source {source_id}: {manifestation_id}"
             )
-        return source, ManifestationRecord.model_validate(deepcopy(matches[0].model_dump(mode="python")))
+        manifestation = ManifestationRecord.model_validate(
+            deepcopy(stored.model_dump(mode="python", exclude={"source_id"}))
+        )
+        return source, manifestation
 
 
 def _manifest_digest(document: dict) -> str:
