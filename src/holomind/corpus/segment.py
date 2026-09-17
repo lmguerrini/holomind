@@ -1,0 +1,185 @@
+"""Deterministic paragraph segmentation whose text is checked against master bytes.
+
+The validation makes a derivative passage a byte-range claim, not merely a
+piece of similarly-looking copied text.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from ..domain.documentary import HumanAnchor
+from ..domain.identity import derivation_key
+from .normalise import NormalisedMaster
+from .registry import ManifestationRecord, SourceRecord
+
+SegmentationRule = Literal["paragraph_blocks_v1", "page_anchored_blocks_v1", "synthetic_witness_v1"]
+_DECLARED_RULE = "declared-rule:registry-source-language-v1"
+
+
+class LanguageRecord(BaseModel):
+    """A reproducible declared-language result, including explicit uncertainty."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    code: str = Field(min_length=1)
+    canonical_code: str | None = None
+    method: str = Field(min_length=1)
+    fingerprint: str = Field(min_length=1)
+    confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def rule_is_explicit(self) -> LanguageRecord:
+        if self.method == "undetermined":
+            if self.code != "undetermined" or self.canonical_code is not None or self.confidence != 0.0:
+                raise ValueError("undetermined language must be explicit with confidence 0.0")
+            return self
+        if self.method != _DECLARED_RULE or self.confidence != 1.0:
+            raise ValueError("language must use the recorded declared rule, never a default")
+        return self
+
+
+def declared_language(source: SourceRecord) -> LanguageRecord:
+    """Record the registry language rule or an explicit undetermined result."""
+    if not isinstance(source, SourceRecord):
+        raise TypeError("source must be a SourceRecord")
+    payload = {"rule": _DECLARED_RULE, "source_id": source.source_id, "language": source.language}
+    fingerprint = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    ).hexdigest()
+    if source.language is None:
+        return LanguageRecord(
+            code="undetermined", canonical_code=None, method="undetermined", fingerprint=fingerprint, confidence=0.0
+        )
+    # English is operationally declared but never canonical in this corpus scope.
+    return LanguageRecord(
+        code=source.language,
+        canonical_code=None if source.language == "en" else source.language,
+        method=_DECLARED_RULE,
+        fingerprint=fingerprint,
+        confidence=1.0,
+    )
+
+
+class PassageDerivative(BaseModel):
+    """A CDM-shaped passage plus its checked text and language provenance.
+
+    ``master`` is intentionally excluded from serialisation: it exists only to
+    make construction prove the byte-range invariant.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    id: str
+    manifestation_id: str
+    extraction_revision: str
+    content_digest: str
+    start_byte: int = Field(ge=0)
+    end_byte: int = Field(ge=0)
+    human_anchor: HumanAnchor | None = None
+    language: LanguageRecord
+    aliases: tuple[str, ...] = ()
+    text: str
+    derivation_key: str
+    master: bytes = Field(exclude=True, repr=False)
+
+    @model_validator(mode="after")
+    def text_is_exact_byte_range(self) -> PassageDerivative:
+        if self.start_byte >= self.end_byte:
+            raise ValueError("start_byte must precede end_byte")
+        if self.language is None:
+            raise ValueError("passage requires a language record")
+        try:
+            expected = self.master[self.start_byte : self.end_byte].decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise ValueError("passage range does not align to UTF-8 characters") from error
+        if self.text != expected:
+            raise ValueError("passage text must equal the decoded master byte range")
+        return self
+
+    @classmethod
+    def from_master(cls, master: NormalisedMaster, **fields: object) -> PassageDerivative:
+        """Construct with the normalised master attached for the invariant check."""
+        if not isinstance(master, NormalisedMaster):
+            raise TypeError("master must be a NormalisedMaster")
+        return cls(master=master.content, content_digest=master.normalised_sha256, **fields)
+
+
+def _ranges(content: bytes) -> tuple[tuple[int, int, int], ...]:
+    """Maximal non-blank-line ranges, preserving all intra-paragraph whitespace."""
+    starts: list[tuple[int, int, int]] = []
+    offset = 0
+    current_start: int | None = None
+    current_line: int | None = None
+    line_number = 1
+    for part in content.splitlines(keepends=True):
+        raw_line = part[:-1] if part.endswith(b"\n") else part
+        if raw_line.strip():
+            if current_start is None:
+                current_start, current_line = offset, line_number
+        elif current_start is not None:
+            starts.append((current_start, offset, current_line or line_number))
+            current_start = current_line = None
+        offset += len(part)
+        line_number += 1
+    if current_start is not None:
+        starts.append((current_start, len(content), current_line or line_number))
+    return tuple(starts)
+
+
+def _admitted_page_range(manifestation: ManifestationRecord, page_range: str | None) -> str:
+    if page_range is not None:
+        if not page_range or page_range.startswith(("/", "~", "\\")) or "/" in page_range or "\\" in page_range:
+            raise ValueError("page_range must be a logical page label")
+        return page_range
+    if manifestation.page_anchor_start and manifestation.page_anchor_end:
+        return f"{manifestation.page_anchor_start}-{manifestation.page_anchor_end}"
+    raise ValueError("page_anchored_blocks_v1 requires an admitted page range")
+
+
+def segment(
+    master: NormalisedMaster,
+    rule: SegmentationRule,
+    *,
+    source: SourceRecord,
+    manifestation: ManifestationRecord,
+    page_range: str | None,
+) -> tuple[PassageDerivative, ...]:
+    """Segment the normalised master by the frozen paragraph-block rules."""
+    if not isinstance(master, NormalisedMaster):
+        raise TypeError("master must be a NormalisedMaster")
+    if rule not in ("paragraph_blocks_v1", "page_anchored_blocks_v1", "synthetic_witness_v1"):
+        raise ValueError("unknown segmentation rule")
+    language = declared_language(source)
+    page = _admitted_page_range(manifestation, page_range) if rule == "page_anchored_blocks_v1" else None
+    result: list[PassageDerivative] = []
+    for ordinal, (start, end, line) in enumerate(_ranges(master.content), start=1):
+        parameters = {
+            "config_fingerprint": master.config_fingerprint,
+            "rule": rule,
+            "ordinal": ordinal,
+            "manifestation_id": manifestation.manifestation_id,
+        }
+        key = derivation_key([master.normalised_sha256], "segmentation", "1.0.0", parameters)
+        passage_id = hashlib.sha256(
+            f"{manifestation.manifestation_id}:{master.config_fingerprint}:{ordinal}".encode()
+        ).hexdigest()
+        result.append(
+            PassageDerivative.from_master(
+                master,
+                id=passage_id,
+                manifestation_id=manifestation.manifestation_id,
+                extraction_revision=master.config_fingerprint,
+                start_byte=start,
+                end_byte=end,
+                human_anchor=HumanAnchor(page=page, section=f"¶{ordinal}", line=str(line)),
+                language=language,
+                text=master.content[start:end].decode("utf-8"),
+                derivation_key=key,
+            )
+        )
+    return tuple(result)

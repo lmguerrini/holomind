@@ -27,7 +27,7 @@ from psycopg import Cursor
 from psycopg.types.json import Jsonb
 
 from ..domain._base import CanonicalRecord
-from ..domain.derived import ProjectionEvent
+from ..domain.derived import DerivedArtifact, ProjectionEvent
 from ..domain.documentary import Citation, DigitalManifestation
 from ..domain.epistemic import Assertion
 from ..domain.identity import mint_id
@@ -356,6 +356,49 @@ class CitationRepository(_AppendOnlyRepository[Citation]):
             },
             strict=False,
         )
+
+
+class DerivedArtifactRepository(_AppendOnlyRepository[DerivedArtifact]):
+    """Append-only storage for reproducible derivative facts keyed by derivation key."""
+
+    table = "derived_artifact"
+    record_type = DerivedArtifact
+
+    def _write(self, record: DerivedArtifact, supersedes: str | None) -> datetime:
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                """
+                insert into derived_artifact (id, supersedes, record)
+                values (%(id)s, %(supersedes)s, %(record)s)
+                returning recorded_at
+                """,
+                {
+                    "id": record.id,
+                    "supersedes": supersedes,
+                    "record": Jsonb(record.model_dump(mode="json")),
+                },
+            )
+            return cursor.fetchone()[0]
+
+    def _from_row(self, row: Mapping[str, object]) -> DerivedArtifact:
+        record = row["record"]
+        if not isinstance(record, Mapping):
+            raise TypeError("derived_artifact row has no object record")
+        return DerivedArtifact.model_validate(record, strict=False)
+
+    def find_by_derivation_key(self, key: str) -> DerivedArtifact | None:
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                "select record from derived_artifact where record ->> 'derivation_key' = %s order by recorded_at asc, id asc limit 1",
+                (key,),
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        record = row[0]
+        if not isinstance(record, Mapping):
+            raise TypeError("derived_artifact row has no object record")
+        return DerivedArtifact.model_validate(record, strict=False)
 
 
 class ManifestationRepository(_AppendOnlyRepository[DigitalManifestation]):
