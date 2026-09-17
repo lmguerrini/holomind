@@ -1,4 +1,9 @@
-"""Corpus admission, deterministic normalisation, segmentation, and derivatives."""
+"""Corpus boundaries for admitted source bytes and their reproducible derivatives.
+
+The package exposes immutable registry-facing records, normalisation and
+derivative assembly APIs.  Segmentation and figure extraction remain available
+from their own modules so package attributes never shadow those submodules.
+"""
 
 from .derivatives import (
     CorpusDerivatives,
@@ -7,10 +12,11 @@ from .derivatives import (
     derive_corpus,
     passage_citation,
     persist_corpus_derivatives,
+    verify_passage_bytes,
 )
-from .figures import FigureDerivative, figures
+from .figures import FigureDerivative
 from .normalise import NormalisationConfig, NormalisedMaster, normalise_master
-from .segment import LanguageRecord, PassageDerivative, SegmentationRule, declared_language, segment
+from .segment import LanguageRecord, PassageDerivative, SegmentationRule, declared_language
 
 __all__ = (
     "CorpusDerivatives",
@@ -24,9 +30,8 @@ __all__ = (
     "SegmentationRule",
     "declared_language",
     "derive_corpus",
-    "figures",
     "normalise_master",
     "passage_citation",
     "persist_corpus_derivatives",
-    "segment",
+    "verify_passage_bytes",
 )

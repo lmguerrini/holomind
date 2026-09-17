@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -19,6 +20,23 @@ from .registry import ManifestationRecord, SourceRecord
 
 SegmentationRule = Literal["paragraph_blocks_v1", "page_anchored_blocks_v1", "synthetic_witness_v1"]
 _DECLARED_RULE = "declared-rule:registry-source-language-v1"
+_SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def _refuse_path_shaped(value: str, field: str) -> None:
+    if (
+        not value
+        or value.startswith(("/", "~", "\\"))
+        or "/" in value
+        or "\\" in value
+        or value.lower().startswith("file:")
+    ):
+        raise ValueError(f"{field} must not be path-shaped")
+
+
+def _require_tool_version(value: str) -> None:
+    if not isinstance(value, str) or _SEMVER.fullmatch(value) is None:
+        raise ValueError("tool_version must match major.minor.patch")
 
 
 class LanguageRecord(BaseModel):
@@ -53,12 +71,17 @@ def declared_language(source: SourceRecord) -> LanguageRecord:
     ).hexdigest()
     if source.language is None:
         return LanguageRecord(
-            code="undetermined", canonical_code=None, method="undetermined", fingerprint=fingerprint, confidence=0.0
+            code="undetermined",
+            canonical_code=None,
+            method="undetermined",
+            fingerprint=fingerprint,
+            confidence=0.0,
         )
     # English is operationally declared but never canonical in this corpus scope.
+    primary_subtag = source.language.split("-", 1)[0].lower()
     return LanguageRecord(
         code=source.language,
-        canonical_code=None if source.language == "en" else source.language,
+        canonical_code=None if primary_subtag in {"en", "eng"} else source.language,
         method=_DECLARED_RULE,
         fingerprint=fingerprint,
         confidence=1.0,
@@ -91,8 +114,15 @@ class PassageDerivative(BaseModel):
     def text_is_exact_byte_range(self) -> PassageDerivative:
         if self.start_byte >= self.end_byte:
             raise ValueError("start_byte must precede end_byte")
+        _refuse_path_shaped(self.manifestation_id, "manifestation_id")
         if self.language is None:
             raise ValueError("passage requires a language record")
+        if self.end_byte > len(self.master):
+            raise ValueError("passage end_byte must not exceed the master length")
+        if self.content_digest != hashlib.sha256(self.master).hexdigest():
+            raise ValueError("passage content_digest must equal the master digest")
+        if self.human_anchor is None or not self.human_anchor.section or not self.human_anchor.line:
+            raise ValueError("passage requires a human_anchor with section and line")
         try:
             expected = self.master[self.start_byte : self.end_byte].decode("utf-8")
         except UnicodeDecodeError as error:
@@ -118,7 +148,7 @@ def _ranges(content: bytes) -> tuple[tuple[int, int, int], ...]:
     line_number = 1
     for part in content.splitlines(keepends=True):
         raw_line = part[:-1] if part.endswith(b"\n") else part
-        if raw_line.strip():
+        if raw_line.decode("utf-8").strip():
             if current_start is None:
                 current_start, current_line = offset, line_number
         elif current_start is not None:
@@ -132,12 +162,16 @@ def _ranges(content: bytes) -> tuple[tuple[int, int, int], ...]:
 
 
 def _admitted_page_range(manifestation: ManifestationRecord, page_range: str | None) -> str:
-    if page_range is not None:
-        if not page_range or page_range.startswith(("/", "~", "\\")) or "/" in page_range or "\\" in page_range:
-            raise ValueError("page_range must be a logical page label")
-        return page_range
+    admitted = None
     if manifestation.page_anchor_start and manifestation.page_anchor_end:
-        return f"{manifestation.page_anchor_start}-{manifestation.page_anchor_end}"
+        admitted = f"{manifestation.page_anchor_start}..{manifestation.page_anchor_end}"
+    if page_range is not None:
+        _refuse_path_shaped(page_range, "page_range")
+        if admitted is not None and page_range != admitted:
+            raise ValueError("page_range must equal the admitted page-anchor label")
+        return page_range
+    if admitted is not None:
+        return admitted
     raise ValueError("page_anchored_blocks_v1 requires an admitted page range")
 
 
@@ -148,12 +182,16 @@ def segment(
     source: SourceRecord,
     manifestation: ManifestationRecord,
     page_range: str | None,
+    tool_version: str,
 ) -> tuple[PassageDerivative, ...]:
     """Segment the normalised master by the frozen paragraph-block rules."""
     if not isinstance(master, NormalisedMaster):
         raise TypeError("master must be a NormalisedMaster")
     if rule not in ("paragraph_blocks_v1", "page_anchored_blocks_v1", "synthetic_witness_v1"):
         raise ValueError("unknown segmentation rule")
+    _refuse_path_shaped(source.source_id, "source_id")
+    _refuse_path_shaped(manifestation.manifestation_id, "manifestation_id")
+    _require_tool_version(tool_version)
     language = declared_language(source)
     page = _admitted_page_range(manifestation, page_range) if rule == "page_anchored_blocks_v1" else None
     result: list[PassageDerivative] = []
@@ -162,11 +200,27 @@ def segment(
             "config_fingerprint": master.config_fingerprint,
             "rule": rule,
             "ordinal": ordinal,
+            "source_id": source.source_id,
             "manifestation_id": manifestation.manifestation_id,
+            "language_fingerprint": language.fingerprint,
+            "page_range": page,
+            "tool_version": tool_version,
         }
-        key = derivation_key([master.normalised_sha256], "segmentation", "1.0.0", parameters)
+        key = derivation_key([master.normalised_sha256], "segmentation", tool_version, parameters)
         passage_id = hashlib.sha256(
-            f"{manifestation.manifestation_id}:{master.config_fingerprint}:{ordinal}".encode()
+            json.dumps(
+                {
+                    "manifestation_id": manifestation.manifestation_id,
+                    "normalised_digest": master.normalised_sha256,
+                    "config_fingerprint": master.config_fingerprint,
+                    "rule": rule,
+                    "page_range": page,
+                    "ordinal": ordinal,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=True,
+            ).encode("utf-8")
         ).hexdigest()
         result.append(
             PassageDerivative.from_master(

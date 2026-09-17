@@ -30,6 +30,7 @@ testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
 markers = [
   "database: needs the dedicated test database named by HOLOMIND_TEST_DSN; fails, never skips, when it is unset",
+  "real_corpus: needs HOLOMIND_DSN and HOLOMIND_DATA_ROOT; read-only; fails, never skips, when unset",
 ]
 
 [tool.ruff]

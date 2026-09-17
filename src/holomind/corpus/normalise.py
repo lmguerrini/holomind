@@ -11,7 +11,7 @@ import json
 import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class NormalisationConfig(BaseModel):
@@ -22,11 +22,13 @@ class NormalisationConfig(BaseModel):
     unicode_form: Literal["NFC"] = "NFC"
     line_endings: Literal["LF"] = "LF"
     strip_bom: bool = True
-    version: str = "1.0.0"
+    version: str = Field(default="1.0.0", pattern=r"^\d+\.\d+\.\d+$")
 
     @property
     def fingerprint(self) -> str:
-        encoded = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        encoded = json.dumps(
+            self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        )
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -56,7 +58,11 @@ def normalise_master(content: bytes, config: NormalisationConfig) -> NormalisedM
     transformed = content
     transforms: list[str] = []
     if config.strip_bom and transformed.startswith(b"\xef\xbb\xbf"):
-        transformed = transformed[3:]
+        # A repeated UTF-8 signature is still leading transport noise.  Record
+        # this frozen transform once, irrespective of how many signatures it
+        # removed, so a second pass is observably idle.
+        while transformed.startswith(b"\xef\xbb\xbf"):
+            transformed = transformed[3:]
         transforms.append("strip_utf8_bom")
     if b"\r\n" in transformed:
         transformed = transformed.replace(b"\r\n", b"\n")
