@@ -20,16 +20,19 @@ from .registry import ManifestationRecord, SourceRecord
 
 SegmentationRule = Literal["paragraph_blocks_v1", "page_anchored_blocks_v1", "synthetic_witness_v1"]
 _DECLARED_RULE = "declared-rule:registry-source-language-v1"
-_SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+_SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", re.ASCII)
 
 
 def _refuse_path_shaped(value: str, field: str) -> None:
     if (
-        not value
+        not isinstance(value, str)
+        or not value
+        or any(character.isspace() for character in value)
         or value.startswith(("/", "~", "\\"))
         or "/" in value
         or "\\" in value
         or value.lower().startswith("file:")
+        or re.match(r"^[A-Za-z]:", value) is not None
     ):
         raise ValueError(f"{field} must not be path-shaped")
 
@@ -78,10 +81,10 @@ def declared_language(source: SourceRecord) -> LanguageRecord:
             confidence=0.0,
         )
     # English is operationally declared but never canonical in this corpus scope.
-    primary_subtag = source.language.split("-", 1)[0].lower()
+    primary_subtag = re.split(r"[-_]", source.language, maxsplit=1)[0].lower()
     return LanguageRecord(
         code=source.language,
-        canonical_code=None if primary_subtag in {"en", "eng"} else source.language,
+        canonical_code=None if primary_subtag in {"en", "eng", "english"} else source.language,
         method=_DECLARED_RULE,
         fingerprint=fingerprint,
         confidence=1.0,
@@ -98,6 +101,7 @@ class PassageDerivative(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     id: str
+    source_id: str
     manifestation_id: str
     extraction_revision: str
     content_digest: str
@@ -114,6 +118,7 @@ class PassageDerivative(BaseModel):
     def text_is_exact_byte_range(self) -> PassageDerivative:
         if self.start_byte >= self.end_byte:
             raise ValueError("start_byte must precede end_byte")
+        _refuse_path_shaped(self.source_id, "source_id")
         _refuse_path_shaped(self.manifestation_id, "manifestation_id")
         if self.language is None:
             raise ValueError("passage requires a language record")
@@ -161,18 +166,18 @@ def _ranges(content: bytes) -> tuple[tuple[int, int, int], ...]:
     return tuple(starts)
 
 
-def _admitted_page_range(manifestation: ManifestationRecord, page_range: str | None) -> str:
-    admitted = None
-    if manifestation.page_anchor_start and manifestation.page_anchor_end:
-        admitted = f"{manifestation.page_anchor_start}..{manifestation.page_anchor_end}"
-    if page_range is not None:
-        _refuse_path_shaped(page_range, "page_range")
-        if admitted is not None and page_range != admitted:
-            raise ValueError("page_range must equal the admitted page-anchor label")
-        return page_range
-    if admitted is not None:
-        return admitted
-    raise ValueError("page_anchored_blocks_v1 requires an admitted page range")
+def _admitted_page_range(manifestation: ManifestationRecord) -> str:
+    """Return the sole page label authorised by the admitted manifestation."""
+    start, end = manifestation.page_anchor_start, manifestation.page_anchor_end
+    if not start or not end:
+        raise ValueError("page_anchored_blocks_v1 requires admitted page anchors")
+    _refuse_path_shaped(start, "page_anchor_start")
+    _refuse_path_shaped(end, "page_anchor_end")
+    # CanonicalId permits any non-whitespace logical identifier.  The separator
+    # is supplied here, never accepted from a caller-controlled label.
+    if any(character.isspace() for character in start + end):
+        raise ValueError("page anchors must satisfy the CanonicalId grammar")
+    return f"{start}..{end}"
 
 
 def segment(
@@ -181,7 +186,6 @@ def segment(
     *,
     source: SourceRecord,
     manifestation: ManifestationRecord,
-    page_range: str | None,
     tool_version: str,
 ) -> tuple[PassageDerivative, ...]:
     """Segment the normalised master by the frozen paragraph-block rules."""
@@ -193,7 +197,7 @@ def segment(
     _refuse_path_shaped(manifestation.manifestation_id, "manifestation_id")
     _require_tool_version(tool_version)
     language = declared_language(source)
-    page = _admitted_page_range(manifestation, page_range) if rule == "page_anchored_blocks_v1" else None
+    page = _admitted_page_range(manifestation) if rule == "page_anchored_blocks_v1" else None
     result: list[PassageDerivative] = []
     for ordinal, (start, end, line) in enumerate(_ranges(master.content), start=1):
         parameters = {
@@ -206,7 +210,9 @@ def segment(
             "page_range": page,
             "tool_version": tool_version,
         }
-        key = derivation_key([master.normalised_sha256], "segmentation", tool_version, parameters)
+        key = derivation_key(
+            [master.source_sha256, master.normalised_sha256], "segmentation", tool_version, parameters
+        )
         passage_id = hashlib.sha256(
             json.dumps(
                 {
@@ -226,6 +232,7 @@ def segment(
             PassageDerivative.from_master(
                 master,
                 id=passage_id,
+                source_id=source.source_id,
                 manifestation_id=manifestation.manifestation_id,
                 extraction_revision=master.config_fingerprint,
                 start_byte=start,

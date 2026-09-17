@@ -22,7 +22,7 @@ class NormalisationConfig(BaseModel):
     unicode_form: Literal["NFC"] = "NFC"
     line_endings: Literal["LF"] = "LF"
     strip_bom: bool = True
-    version: str = Field(default="1.0.0", pattern=r"^\d+\.\d+\.\d+$")
+    version: str = Field(default="1.0.0", pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 
     @property
     def fingerprint(self) -> str:

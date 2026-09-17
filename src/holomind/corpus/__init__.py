@@ -12,6 +12,7 @@ from .derivatives import (
     derive_corpus,
     passage_citation,
     persist_corpus_derivatives,
+    read_back,
     verify_passage_bytes,
 )
 from .figures import FigureDerivative
@@ -33,5 +34,6 @@ __all__ = (
     "normalise_master",
     "passage_citation",
     "persist_corpus_derivatives",
+    "read_back",
     "verify_passage_bytes",
 )
