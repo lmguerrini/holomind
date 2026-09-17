@@ -156,6 +156,16 @@ class ManifestationRecord(_RegistryRecord):
         return self
 
 
+def validate_scoped_review_decision(source_id: str, manifestation: ManifestationRecord) -> None:
+    """Bind a recorded review decision wherever a manifestation acquires its source identity."""
+    if manifestation.review_decision_reference == "D-012" and (
+        source_id != _D012_SOURCE
+        or (manifestation.repository, manifestation.repository_id) != _D012_REPOSITORY
+        or manifestation.sha256 != _D012_SHA256
+    ):
+        raise ValueError("D-012 is limited to the ratified authorized manifestation")
+
+
 class SourceRecord(_RegistryRecord):
     source_id: CanonicalId
     work: str | None = Field(default=None, min_length=1)
@@ -173,12 +183,7 @@ class SourceRecord(_RegistryRecord):
     @model_validator(mode="after")
     def bind_scoped_review_decisions(self) -> SourceRecord:
         for manifestation in self.manifestations:
-            if manifestation.review_decision_reference == "D-012" and (
-                self.source_id != _D012_SOURCE
-                or (manifestation.repository, manifestation.repository_id) != _D012_REPOSITORY
-                or manifestation.sha256 != _D012_SHA256
-            ):
-                raise ValueError("D-012 is limited to the ratified authorized manifestation")
+            validate_scoped_review_decision(self.source_id, manifestation)
         return self
 
 

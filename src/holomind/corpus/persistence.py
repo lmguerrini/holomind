@@ -20,10 +20,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from psycopg.types.json import Jsonb
+from pydantic import model_validator
 
 from ..domain.identity import CanonicalId
 from ..persistence.repositories import _AppendOnlyRepository, _refuse_absent
-from .registry import ManifestationRecord, SourceRecord
+from .registry import ManifestationRecord, SourceRecord, validate_scoped_review_decision
 
 
 class _SourceRow(SourceRecord):
@@ -41,6 +42,11 @@ class _ManifestationRow(ManifestationRecord):
     the shared repository machinery reads."""
 
     source_id: CanonicalId
+
+    @model_validator(mode="after")
+    def bind_scoped_review_decisions(self) -> _ManifestationRow:
+        validate_scoped_review_decision(self.source_id, self)
+        return self
 
     @property
     def id(self) -> str:
