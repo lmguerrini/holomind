@@ -6,7 +6,7 @@ from collections.abc import Callable
 from time import sleep as _sleep
 
 from ..distiller.models import AcquiredBytes, AcquisitionQuarantined
-from .registry import ManifestationRecord
+from .registry import CanonicalRegistry, ManifestationRecord
 
 RETRY_DELAYS_SECONDS: tuple[int, ...] = (5, 30, 120)
 
@@ -21,12 +21,15 @@ def require_automated_download(manifestation: ManifestationRecord) -> None:
 
 
 def fetch_with_retry[T](
-    manifestation: ManifestationRecord,
+    source_id: str,
+    manifestation_id: str,
+    registry: CanonicalRegistry,
     fetch: Callable[[], T],
     *,
     sleep: Callable[[float], None] = _sleep,
 ) -> T:
-    """Perform one authorised fetch plus the frozen 5/30/120-second retry ladder."""
+    """Resolve canonical admission before one authorised fetch and its retry ladder."""
+    _source, manifestation = registry.admission(source_id, manifestation_id)
     require_automated_download(manifestation)
     last_error: Exception | None = None
     for delay in (0, *RETRY_DELAYS_SECONDS):

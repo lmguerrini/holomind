@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -187,6 +188,40 @@ class SourceRecord(_RegistryRecord):
         return self
 
 
+class CanonicalRegistry:
+    """An immutable, reconstructed admission snapshot for CAP-006 boundaries.
+
+    Callers may carry typed source models, but acquisition and public projection
+    resolve only their identifiers through this snapshot.  Stored primitive
+    mappings are reconstructed on every read so a caller's ``model_copy`` or
+    ``model_construct`` object cannot contribute policy facts.
+    """
+
+    def __init__(self, records: Sequence[SourceRecord]) -> None:
+        entries: dict[str, dict[str, object]] = {}
+        for record in records:
+            canonical = SourceRecord.model_validate(deepcopy(record.model_dump(mode="python")))
+            if canonical.source_id in entries:
+                raise ValueError(f"canonical registry repeats source_id: {canonical.source_id}")
+            entries[canonical.source_id] = deepcopy(canonical.model_dump(mode="python"))
+        self._entries = entries
+
+    def source(self, source_id: str) -> SourceRecord:
+        payload = self._entries.get(source_id)
+        if payload is None:
+            raise ValueError(f"source is not admitted in the canonical registry: {source_id}")
+        return SourceRecord.model_validate(deepcopy(payload))
+
+    def admission(self, source_id: str, manifestation_id: str) -> tuple[SourceRecord, ManifestationRecord]:
+        source = self.source(source_id)
+        matches = [item for item in source.manifestations if item.manifestation_id == manifestation_id]
+        if len(matches) != 1:
+            raise ValueError(
+                f"manifestation is not admitted on canonical source {source_id}: {manifestation_id}"
+            )
+        return source, ManifestationRecord.model_validate(deepcopy(matches[0].model_dump(mode="python")))
+
+
 def _manifest_digest(document: dict) -> str:
     unsigned = {key: value for key, value in document.items() if key != "digest"}
     encoded = json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -247,10 +282,13 @@ def to_contract_manifest(
     manifest_id: CanonicalId,
     authority: Literal["PORTFOLIO_INTERIM", "HOLOMIND"],
     generated_at: Rfc3339,
+    *,
+    registry: CanonicalRegistry,
 ) -> dict:
-    """Project stated source data into the pinned ``source_manifest_v1`` shape."""
+    """Project only canonical registry state into the pinned ``source_manifest_v1`` shape."""
     sources: list[dict] = []
     for source in records:
+        source = registry.source(source.source_id)
         manifestations = tuple(
             manifestation
             for manifestation in source.manifestations

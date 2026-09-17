@@ -7,7 +7,7 @@ from time import sleep as _sleep
 
 from ...distiller.models import AcquiredBytes, AcquisitionMode
 from ..acquisition import AcquisitionQuarantined, fetch_with_retry, quarantined_context
-from ..registry import ManifestationRecord, SourceRecord
+from ..registry import CanonicalRegistry, ManifestationRecord, SourceRecord
 
 _START = b"*** START OF THE PROJECT GUTENBERG EBOOK"
 _END = b"*** END OF THE PROJECT GUTENBERG EBOOK"
@@ -42,11 +42,11 @@ class GutenbergAcquisition:
         manifestation: ManifestationRecord,
         content: bytes | Callable[[], bytes],
         *,
+        canonical_registry: CanonicalRegistry,
         acquisition_mode: AcquisitionMode = "AUTOMATED",
         retry_sleep: Callable[[float], None] = _sleep,
     ) -> None:
-        if manifestation not in source.manifestations:
-            raise ValueError("manifestation must be admitted on the supplied source record")
+        source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if manifestation.repository != "gutenberg":
             raise ValueError("Gutenberg acquisition requires a gutenberg manifestation")
         if manifestation.sha256 is None or not manifestation.rights_statement or not manifestation.rights_evidence:
@@ -57,6 +57,7 @@ class GutenbergAcquisition:
             raise ValueError("Gutenberg acquisition_mode is not supported")
         self._source = source
         self._manifestation = manifestation
+        self._canonical_registry = canonical_registry
         self._content = content
         self._acquisition_mode = acquisition_mode
         self._retry_sleep = retry_sleep
@@ -64,14 +65,14 @@ class GutenbergAcquisition:
     def acquire(self) -> AcquiredBytes:
         try:
             content = (
-                fetch_with_retry(self._manifestation, self._content, sleep=self._retry_sleep)
+                fetch_with_retry(self._source.source_id, self._manifestation.manifestation_id, self._canonical_registry, self._content, sleep=self._retry_sleep)
                 if self._acquisition_mode == "AUTOMATED" and callable(self._content)
                 else self._content
             )
             if self._acquisition_mode == "AUTOMATED" and not callable(self._content):
                 # Already-received automatic bytes still pass the same policy
                 # gate; a caller cannot label consultation-only bytes automatic.
-                content = fetch_with_retry(self._manifestation, lambda: content, sleep=self._retry_sleep)
+                content = fetch_with_retry(self._source.source_id, self._manifestation.manifestation_id, self._canonical_registry, lambda: content, sleep=self._retry_sleep)
         except AcquisitionQuarantined as error:
             raise AcquisitionQuarantined(
                 str(error),

@@ -9,7 +9,7 @@ from typing import Any
 
 from ...distiller.models import AcquiredBytes, AcquisitionMode
 from ..acquisition import AcquisitionQuarantined, fetch_with_retry, quarantined_context
-from ..registry import ManifestationRecord, SourceRecord
+from ..registry import CanonicalRegistry, ManifestationRecord, SourceRecord
 
 
 class InternetArchiveAcquisition:
@@ -23,13 +23,13 @@ class InternetArchiveAcquisition:
         file_name: str,
         content: bytes | Callable[[], bytes],
         *,
+        canonical_registry: CanonicalRegistry,
         extract_start_byte: int = 0,
         extract_end_byte: int | None = None,
         acquisition_mode: AcquisitionMode = "AUTOMATED",
         retry_sleep: Callable[[float], None] = _sleep,
     ) -> None:
-        if manifestation not in source.manifestations:
-            raise ValueError("manifestation must be admitted on the supplied source record")
+        source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if manifestation.repository != "internet_archive":
             raise ValueError("Internet Archive acquisition requires an internet_archive manifestation")
         if manifestation.sha256 is None or not manifestation.rights_statement or not manifestation.rights_evidence:
@@ -50,6 +50,7 @@ class InternetArchiveAcquisition:
             raise ValueError("Internet Archive extract_end_byte must be within the named file")
         self._source = source
         self._manifestation = manifestation
+        self._canonical_registry = canonical_registry
         self._metadata = metadata
         self._file_name = file_name
         self._content = content
@@ -61,12 +62,12 @@ class InternetArchiveAcquisition:
     def acquire(self) -> AcquiredBytes:
         try:
             content = (
-                fetch_with_retry(self._manifestation, self._content, sleep=self._retry_sleep)
+                fetch_with_retry(self._source.source_id, self._manifestation.manifestation_id, self._canonical_registry, self._content, sleep=self._retry_sleep)
                 if self._acquisition_mode == "AUTOMATED" and callable(self._content)
                 else self._content
             )
             if self._acquisition_mode == "AUTOMATED" and not callable(self._content):
-                content = fetch_with_retry(self._manifestation, lambda: content, sleep=self._retry_sleep)
+                content = fetch_with_retry(self._source.source_id, self._manifestation.manifestation_id, self._canonical_registry, lambda: content, sleep=self._retry_sleep)
         except AcquisitionQuarantined as error:
             raise AcquisitionQuarantined(
                 str(error),

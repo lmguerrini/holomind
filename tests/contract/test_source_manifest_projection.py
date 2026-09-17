@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from holomind.corpus.registry import ManifestationRecord, SourceRecord, to_contract_manifest
+from holomind.corpus.registry import (
+    CanonicalRegistry,
+    ManifestationRecord,
+    SourceRecord,
+    to_contract_manifest,
+)
 
 
 def test_source_manifest_projection_validates_with_pinned_contracts() -> None:
@@ -29,6 +34,6 @@ def test_source_manifest_projection_validates_with_pinned_contracts() -> None:
         manifestations=(manifestation,),
     )
     document = to_contract_manifest(
-        (record,), "hm.manifest.contract-source", "HOLOMIND", "2026-09-16T00:00:00Z"
+        (record,), "hm.manifest.contract-source", "HOLOMIND", "2026-09-16T00:00:00Z", registry=CanonicalRegistry((record,))
     )
     assert holo_contracts.validate(document, "source_manifest_v1") == []
