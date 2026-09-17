@@ -49,8 +49,16 @@ _RIGHTS = frozenset(
 )
 
 
+class AcquisitionQuarantined(RuntimeError):
+    """Signals exhausted automatic retries with optional manifest-bound facts."""
+
+    def __init__(self, message: str, *, context: AcquiredBytes | None = None) -> None:
+        super().__init__(message)
+        self.context = context
+
+
 def _refuse_path(value: str, field: str) -> None:
-    if value.startswith(("/", "~", "\\", "file:")) or (len(value) > 1 and value[1] == ":"):
+    if value.startswith(("/", "~", "\\")) or value.lower().startswith("file:") or (len(value) > 1 and value[1] == ":"):
         raise ValueError(f"{field} must not carry a filesystem path")
 
 

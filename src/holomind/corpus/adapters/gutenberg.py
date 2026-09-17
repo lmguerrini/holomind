@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from time import sleep as _sleep
+
 from ...distiller.models import AcquiredBytes, AcquisitionMode
+from ..acquisition import AcquisitionQuarantined, fetch_with_retry, quarantined_context
 from ..registry import ManifestationRecord, SourceRecord
 
 _START = b"*** START OF THE PROJECT GUTENBERG EBOOK"
@@ -36,9 +40,10 @@ class GutenbergAcquisition:
         self,
         source: SourceRecord,
         manifestation: ManifestationRecord,
-        content: bytes,
+        content: bytes | Callable[[], bytes],
         *,
         acquisition_mode: AcquisitionMode = "AUTOMATED",
+        retry_sleep: Callable[[float], None] = _sleep,
     ) -> None:
         if manifestation not in source.manifestations:
             raise ValueError("manifestation must be admitted on the supplied source record")
@@ -46,24 +51,44 @@ class GutenbergAcquisition:
             raise ValueError("Gutenberg acquisition requires a gutenberg manifestation")
         if manifestation.sha256 is None or not manifestation.rights_statement or not manifestation.rights_evidence:
             raise ValueError("Gutenberg acquisition requires digest and rights evidence")
-        if not isinstance(content, bytes):
-            raise TypeError("Gutenberg content must be bytes")
+        if not isinstance(content, bytes) and not callable(content):
+            raise TypeError("Gutenberg content must be bytes or an automatic fetch callable")
         if acquisition_mode not in ("AUTOMATED", "MANUAL"):
             raise ValueError("Gutenberg acquisition_mode is not supported")
         self._source = source
         self._manifestation = manifestation
         self._content = content
         self._acquisition_mode = acquisition_mode
+        self._retry_sleep = retry_sleep
 
     def acquire(self) -> AcquiredBytes:
-        start, end = text_master_range(self._content)
+        try:
+            content = (
+                fetch_with_retry(self._manifestation, self._content, sleep=self._retry_sleep)
+                if self._acquisition_mode == "AUTOMATED" and callable(self._content)
+                else self._content
+            )
+            if self._acquisition_mode == "AUTOMATED" and not callable(self._content):
+                # Already-received automatic bytes still pass the same policy
+                # gate; a caller cannot label consultation-only bytes automatic.
+                content = fetch_with_retry(self._manifestation, lambda: content, sleep=self._retry_sleep)
+        except AcquisitionQuarantined as error:
+            raise AcquisitionQuarantined(
+                str(error),
+                context=quarantined_context(
+                    self._manifestation, self._source.source_id, mime_type="text/plain; charset=utf-8"
+                ),
+            ) from error
+        if not isinstance(content, bytes):
+            raise TypeError("Gutenberg automatic fetch must return bytes")
+        start, end = text_master_range(content)
         return AcquiredBytes(
             source_id=self._source.source_id,
             manifestation_id=self._manifestation.manifestation_id,
             expected_sha256=str(self._manifestation.sha256),
             rights_class=self._manifestation.rights_class,
             mime_type="text/plain; charset=utf-8",
-            content=self._content,
+            content=content,
             public_export_allowed=self._manifestation.public_export_allowed,
             acquisition_mode=self._acquisition_mode,
             extract_start_byte=start,

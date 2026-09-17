@@ -22,6 +22,7 @@ from .storage import StorageUri
 
 SourceStatus = Literal["ACTIVE", "BACKLOG", "REFERENCE_ONLY", "PRIVATE_RESEARCH"]
 SourceRequirement = Literal["MUST", "SHOULD", "OPTIONAL", "REFERENCE_ONLY", "PRIVATE_RESEARCH_SUPPORT"]
+_CAP006_RECORDED_REVIEW_DECISIONS = frozenset(("D-012",))
 
 _BINARY_OBJECT_EXTENSIONS = (
     ".7z",
@@ -127,10 +128,13 @@ class ManifestationRecord(_RegistryRecord):
             raise ValueError("public_export_allowed requires non-empty rights_statement and rights_evidence")
         if self.public_export_allowed and self.rights_class not in RIGHTS_CLASS_PUBLIC_BUILD_ALLOWLIST:
             raise ValueError("public_export_allowed requires a public-safe rights_class")
-        if self.review_required and self.review_decision_reference is None:
-            raise ValueError("review_required requires a review_decision_reference")
         if not self.review_required and self.review_decision_reference is not None:
             raise ValueError("review_decision_reference requires review_required")
+        if (
+            self.review_decision_reference is not None
+            and self.review_decision_reference not in _CAP006_RECORDED_REVIEW_DECISIONS
+        ):
+            raise ValueError("review_decision_reference is not a recorded CAP-006 human decision")
         if (self.page_anchor_start is None) != (self.page_anchor_end is None):
             raise ValueError("page anchors require both a start and an end")
         if (

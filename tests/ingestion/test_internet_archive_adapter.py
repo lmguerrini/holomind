@@ -81,3 +81,11 @@ def test_internet_archive_refuses_out_of_range_extraction() -> None:
     metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}
     with pytest.raises(ValueError, match="extract_end_byte"):
         InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content, extract_end_byte=len(content) + 1)
+
+
+def test_internet_archive_refuses_payload_that_does_not_match_named_pdf_mime() -> None:
+    content = b"not a pdf"
+    source, manifestation = _admitted(content)
+    metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture.pdf", "size": str(len(content))}]}
+    with pytest.raises(ValueError, match="do not match application/pdf"):
+        InternetArchiveAcquisition(source, manifestation, metadata, "fixture.pdf", content).acquire()
