@@ -27,6 +27,7 @@ _CAP006_RECORDED_REVIEW_DECISIONS = frozenset(("D-012",))
 _D012_MANIFESTATION = "synthetic.manifestation.d012"
 _D012_ANCHORS = ("synthetic-anchor-a", "synthetic-anchor-b")
 _D012_SOURCE = "synthetic.source.d012"
+_CONSTITUTIONAL_SOURCES: frozenset[str] = frozenset({_D012_SOURCE})
 _D012_REPOSITORY = ("internet_archive", "REDACTED_PRIVATE_ITEM")
 _D012_SHA256 = "f0d50075c325cb3ba3f0ced5da51113f9c726e6f7ffb90cfb817ab35b353be27"
 
@@ -167,6 +168,20 @@ def validate_scoped_review_decision(source_id: str, manifestation: Manifestation
         raise ValueError("D-012 is limited to the ratified authorized manifestation")
 
 
+def is_constitutional_source(source_id: str) -> bool:
+    """Return whether recorded CAP-006 classification requires review for every manifestation."""
+    return source_id in _CONSTITUTIONAL_SOURCES
+
+
+def validate_constitutional_admission(source_id: str, manifestation: ManifestationRecord) -> None:
+    """Refuse a constitutional source manifestation that bypasses its human-review invariant."""
+    if is_constitutional_source(source_id) and not manifestation.review_required:
+        raise ValueError(
+            "a constitutional source admits only review-required manifestations: "
+            f"{source_id}/{manifestation.manifestation_id}"
+        )
+
+
 class SourceRecord(_RegistryRecord):
     source_id: CanonicalId
     work: str | None = Field(default=None, min_length=1)
@@ -185,6 +200,7 @@ class SourceRecord(_RegistryRecord):
     def bind_scoped_review_decisions(self) -> SourceRecord:
         for manifestation in self.manifestations:
             validate_scoped_review_decision(self.source_id, manifestation)
+            validate_constitutional_admission(self.source_id, manifestation)
         return self
 
 
@@ -214,6 +230,8 @@ class CanonicalRegistry:
         stored = self._sources.get(source_id)
         if stored is None:
             raise ValueError(f"source is not admitted in the canonical registry: {source_id}")
+        if self._sources.is_superseded(source_id):
+            raise ValueError(f"source admission has been retired by supersession: {source_id}")
         manifestations = self._manifestations.for_source(source_id)
         payload = stored.model_dump(mode="python", exclude={"manifestations"})
         payload["manifestations"] = tuple(
@@ -222,15 +240,23 @@ class CanonicalRegistry:
         return SourceRecord.model_validate(deepcopy(payload))
 
     def admission(self, source_id: str, manifestation_id: str) -> tuple[SourceRecord, ManifestationRecord]:
-        source = self.source(source_id)
+        source_stored = self._sources.get(source_id)
+        if source_stored is None:
+            raise ValueError(f"source is not admitted in the canonical registry: {source_id}")
+        if self._sources.is_superseded(source_id):
+            raise ValueError(f"source admission has been retired by supersession: {source_id}")
         stored = self._manifestations.get(manifestation_id)
         if stored is None or stored.source_id != source_id:
             raise ValueError(
                 f"manifestation is not admitted on canonical source {source_id}: {manifestation_id}"
             )
+        if self._manifestations.is_superseded(manifestation_id):
+            raise ValueError(f"manifestation admission has been retired by supersession: {manifestation_id}")
+        source = self.source(source_id)
         manifestation = ManifestationRecord.model_validate(
             deepcopy(stored.model_dump(mode="python", exclude={"source_id"}))
         )
+        validate_constitutional_admission(source_id, manifestation)
         return source, manifestation
 
 
@@ -298,6 +324,8 @@ def to_contract_manifest(
     registry: CanonicalRegistry,
 ) -> dict:
     """Project only canonical registry state into the pinned ``source_manifest_v1`` shape."""
+    if not isinstance(registry, CanonicalRegistry):
+        raise TypeError("to_contract_manifest requires a CanonicalRegistry")
     sources: list[dict] = []
     for source in records:
         source = registry.source(source.source_id)

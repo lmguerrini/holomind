@@ -12,6 +12,8 @@ class SyntheticWitnessAcquisition:
     def __init__(
         self, source: SourceRecord, manifestation: ManifestationRecord, content: bytes, *, canonical_registry: CanonicalRegistry
     ) -> None:
+        if not isinstance(canonical_registry, CanonicalRegistry):
+            raise TypeError("SyntheticWitnessAcquisition requires a CanonicalRegistry")
         source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if source.tier != "TIER_0":
             raise ValueError("synthetic witness acquisition requires a TIER_0 source")

@@ -34,7 +34,7 @@ def test_internet_archive_accepts_only_the_manifest_bound_metadata_file(canonica
     assert acquired.expected_sha256 == manifestation.sha256
 
 
-def test_internet_archive_refuses_metadata_size_or_manifest_digest_mismatch(canonical_registry_factory) -> None:
+def test_internet_archive_refuses_metadata_size_mismatch(canonical_registry_factory) -> None:
     content = b"archive text\n"
     source, manifestation = _admitted(content)
     source, registry = canonical_registry_factory(source)
@@ -42,6 +42,30 @@ def test_internet_archive_refuses_metadata_size_or_manifest_digest_mismatch(cano
     metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": "1"}]}
     with pytest.raises(ValueError, match="size"):
         InternetArchiveAcquisition(source, manifestation, metadata, "fixture_djvu.txt", content, canonical_registry=registry).acquire()
+
+
+def test_internet_archive_refuses_content_with_a_digest_that_differs_from_persisted_admission(
+    canonical_registry_factory,
+) -> None:
+    content = b"archive text\n"
+    source, manifestation = _admitted(content)
+    source, registry = canonical_registry_factory(source)
+    manifestation = source.manifestations[0]
+    tampered = b"archive text?"
+    metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(tampered))}]}
+    with pytest.raises(ValueError, match="Internet Archive file digest does not match the admitted manifestation"):
+        InternetArchiveAcquisition(
+            source, manifestation, metadata, "fixture_djvu.txt", tampered, canonical_registry=registry
+        ).acquire()
+
+
+def test_internet_archive_ignores_a_caller_copied_sha256_in_favor_of_persisted_admission(
+    canonical_registry_factory,
+) -> None:
+    content = b"archive text\n"
+    source, manifestation = _admitted(content)
+    source, registry = canonical_registry_factory(source)
+    manifestation = source.manifestations[0]
     manifestation = manifestation.model_copy(update={"sha256": "0" * 64})
     source = source.model_copy(update={"manifestations": (manifestation,)})
     metadata = {"metadata": {"identifier": "fixture-item"}, "files": [{"name": "fixture_djvu.txt", "size": str(len(content))}]}

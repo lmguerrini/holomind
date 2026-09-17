@@ -29,6 +29,8 @@ def fetch_with_retry[T](
     sleep: Callable[[float], None] = _sleep,
 ) -> T:
     """Resolve canonical admission before one authorised fetch and its retry ladder."""
+    if not isinstance(registry, CanonicalRegistry):
+        raise TypeError("fetch_with_retry requires a CanonicalRegistry")
     _source, manifestation = registry.admission(source_id, manifestation_id)
     require_automated_download(manifestation)
     last_error: Exception | None = None

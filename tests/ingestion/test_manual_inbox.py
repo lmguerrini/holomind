@@ -12,7 +12,9 @@ from holomind.corpus.adapters import ManualInboxAcquisition, rights_evidence_ref
 from holomind.corpus.registry import ManifestationRecord, SourceRecord
 
 
-def _admitted(content: bytes) -> tuple[SourceRecord, ManifestationRecord]:
+def _admitted(
+    content: bytes, *, rights_evidence: str = "fixture.manual-inbox.rights-v1"
+) -> tuple[SourceRecord, ManifestationRecord]:
     manifestation = ManifestationRecord(
         manifestation_id="hm.manifestation.manual-inbox",
         repository="gutenberg",
@@ -22,7 +24,7 @@ def _admitted(content: bytes) -> tuple[SourceRecord, ManifestationRecord]:
         sha256=hashlib.sha256(content).hexdigest(),
         availability="AVAILABLE",
         rights_statement="Test public-domain manifestation.",
-        rights_evidence="fixture.manual-inbox.rights-v1",
+        rights_evidence=rights_evidence,
         rights_class="PUBLIC_DOMAIN",
         public_export_allowed=False,
         asset_class="text",
@@ -39,10 +41,19 @@ def _admitted(content: bytes) -> tuple[SourceRecord, ManifestationRecord]:
     return source, manifestation
 
 
-def _write_inbox(inbox: Path, content: bytes, canonical_registry_factory, *, file_name: str = "witness.txt") -> tuple[SourceRecord, ManifestationRecord, object]:
+def _write_inbox(
+    inbox: Path,
+    content: bytes,
+    canonical_registry_factory,
+    *,
+    file_name: str = "witness.txt",
+    rights_evidence: str = "fixture.manual-inbox.rights-v1",
+    sidecar_rights_statement: str | None = None,
+    sidecar_rights_evidence: str | None = None,
+) -> tuple[SourceRecord, ManifestationRecord, object]:
     inbox.mkdir()
     (inbox / file_name).write_bytes(content)
-    source, manifestation = _admitted(content)
+    source, manifestation = _admitted(content, rights_evidence=rights_evidence)
     source, registry = canonical_registry_factory(source)
     manifestation = source.manifestations[0]
     sidecar = {
@@ -54,8 +65,8 @@ def _write_inbox(inbox: Path, content: bytes, canonical_registry_factory, *, fil
                 "manifestation": {"repository": manifestation.repository, "repository_id": manifestation.repository_id},
                 "file": file_name,
                 "rights": {
-                    "rights_statement": manifestation.rights_statement,
-                    "rights_evidence": manifestation.rights_evidence,
+                    "rights_statement": sidecar_rights_statement or manifestation.rights_statement,
+                    "rights_evidence": sidecar_rights_evidence or manifestation.rights_evidence,
                 },
                 "bytes": len(content),
                 "sha256": manifestation.sha256,
@@ -105,11 +116,52 @@ def test_manual_inbox_refuses_a_path_shaped_entry(tmp_path: Path, canonical_regi
 
 def test_manual_inbox_accepts_a_registry_safe_reference_to_its_immutable_sidecar(tmp_path: Path, canonical_registry_factory) -> None:
     inbox = tmp_path / "inbox"
-    source, manifestation, registry = _write_inbox(inbox, b"recorded\n", canonical_registry_factory)
     evidence = rights_evidence_reference("acq.fixture.manual-inbox")
-    manifestation = manifestation.model_copy(update={"rights_evidence": evidence})
-    source = source.model_copy(update={"manifestations": (manifestation,)})
+    source, manifestation, registry = _write_inbox(
+        inbox,
+        b"recorded\n",
+        canonical_registry_factory,
+        rights_evidence=evidence,
+        sidecar_rights_evidence="sidecar.rights.prose-v1",
+    )
     assert ManualInboxAcquisition(source, manifestation, inbox, "acq.fixture.manual-inbox", canonical_registry=registry).acquire().content == b"recorded\n"
+
+
+def test_manual_inbox_refuses_a_sidecar_reference_for_a_different_acquisition_id(
+    tmp_path: Path, canonical_registry_factory
+) -> None:
+    inbox = tmp_path / "inbox"
+    source, manifestation, registry = _write_inbox(
+        inbox,
+        b"recorded\n",
+        canonical_registry_factory,
+        rights_evidence=rights_evidence_reference("acq.fixture.manual-inbox"),
+    )
+    sidecar = json.loads((inbox / "ACQUISITION.json").read_text(encoding="utf-8"))
+    sidecar["records"][0]["acquisition_id"] = "acq.fixture.other"
+    (inbox / "ACQUISITION.json").write_text(json.dumps(sidecar), encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly one matching acquisition"):
+        ManualInboxAcquisition(
+            source, manifestation, inbox, "acq.fixture.manual-inbox", canonical_registry=registry
+        ).acquire()
+
+
+def test_manual_inbox_reference_branch_still_refuses_a_mismatched_rights_statement(
+    tmp_path: Path, canonical_registry_factory
+) -> None:
+    inbox = tmp_path / "inbox"
+    source, manifestation, registry = _write_inbox(
+        inbox,
+        b"recorded\n",
+        canonical_registry_factory,
+        rights_evidence=rights_evidence_reference("acq.fixture.manual-inbox"),
+        sidecar_rights_statement="A different private rights statement.",
+        sidecar_rights_evidence="sidecar.rights.prose-v1",
+    )
+    with pytest.raises(ValueError, match="rights evidence does not match the admitted manifestation"):
+        ManualInboxAcquisition(
+            source, manifestation, inbox, "acq.fixture.manual-inbox", canonical_registry=registry
+        ).acquire()
 
 
 def test_manual_inbox_recomputes_copied_policy_from_persisted_admission(tmp_path: Path, canonical_registry_factory) -> None:

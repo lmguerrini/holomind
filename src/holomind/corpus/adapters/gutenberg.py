@@ -46,6 +46,8 @@ class GutenbergAcquisition:
         acquisition_mode: AcquisitionMode = "AUTOMATED",
         retry_sleep: Callable[[float], None] = _sleep,
     ) -> None:
+        if not isinstance(canonical_registry, CanonicalRegistry):
+            raise TypeError("GutenbergAcquisition requires a CanonicalRegistry")
         source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if manifestation.repository != "gutenberg":
             raise ValueError("Gutenberg acquisition requires a gutenberg manifestation")

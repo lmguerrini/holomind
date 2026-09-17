@@ -59,6 +59,8 @@ class ManualInboxAcquisition:
         *,
         canonical_registry: CanonicalRegistry,
     ) -> None:
+        if not isinstance(canonical_registry, CanonicalRegistry):
+            raise TypeError("ManualInboxAcquisition requires a CanonicalRegistry")
         source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if manifestation.sha256 is None:
             raise ValueError("manual inbox manifestation requires an admitted sha256")
@@ -130,9 +132,12 @@ class ManualInboxAcquisition:
             raise ValueError("manual inbox acquisition manifestation does not match the admitted manifestation")
         rights = record.get("rights")
         evidence = rights.get("rights_evidence") if isinstance(rights, dict) else None
-        if not isinstance(rights, dict) or rights.get("rights_statement") != self._manifestation.rights_statement or not isinstance(
-            evidence, str
-        ) or self._manifestation.rights_evidence not in (evidence, rights_evidence_reference(self._acquisition_id)):
+        if not isinstance(rights, dict) or not isinstance(evidence, str):
+            raise TypeError("manual inbox acquisition rights evidence must be a string")
+        if rights.get("rights_statement") != self._manifestation.rights_statement or (
+            self._manifestation.rights_evidence != rights_evidence_reference(self._acquisition_id)
+            and evidence != self._manifestation.rights_evidence
+        ):
             raise ValueError("manual inbox acquisition rights evidence does not match the admitted manifestation")
         if record.get("status") != "ACQUIRED_IN_INBOX — not admitted, not promoted; admission through the corpus pipeline (CAP-006) with validator, provenance and rights gates":
             raise ValueError("manual inbox acquisition is not in the authorised staging state")

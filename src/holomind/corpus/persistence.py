@@ -24,7 +24,12 @@ from pydantic import model_validator
 
 from ..domain.identity import CanonicalId
 from ..persistence.repositories import _AppendOnlyRepository, _refuse_absent
-from .registry import ManifestationRecord, SourceRecord, validate_scoped_review_decision
+from .registry import (
+    ManifestationRecord,
+    SourceRecord,
+    validate_constitutional_admission,
+    validate_scoped_review_decision,
+)
 
 
 class _SourceRow(SourceRecord):
@@ -85,6 +90,12 @@ class SourceRegistryRepository(_AppendOnlyRepository[_SourceRow]):
     def _from_row(self, row: Mapping[str, object]) -> _SourceRow:
         return _SourceRow.model_validate(row["record"], strict=False)
 
+    def is_superseded(self, id: str) -> bool:
+        """Return whether a later append-only source row retires ``id`` as authority."""
+        with self._db.transaction() as cursor:
+            cursor.execute("select exists(select 1 from source_record where supersedes = %s)", (id,))
+            return cursor.fetchone()[0]
+
 
 class ManifestationRegistryRepository(_AppendOnlyRepository[_ManifestationRow]):
     table = "manifestation_record"
@@ -92,19 +103,22 @@ class ManifestationRegistryRepository(_AppendOnlyRepository[_ManifestationRow]):
 
     def _build(self, record: ManifestationRecord | None, fields: dict[str, object]) -> _ManifestationRow:
         if record is None:
-            return _ManifestationRow(**fields)
-        if isinstance(record, _ManifestationRow):
+            built = _ManifestationRow(**fields)
+        elif isinstance(record, _ManifestationRow):
             if fields:
                 raise TypeError("pass either a record or fields, not both")
             # See SourceRegistryRepository._build: never make an isinstance shortcut a proof that the
             # D-012 source/repository/item/digest binding was validated on this ingress.
-            return _ManifestationRow.model_validate(record.model_dump(mode="python"))
-        source_id = fields.pop("source_id", None)
-        if fields:
-            raise TypeError("pass either a record or fields, not both")
-        if source_id is None:
-            raise TypeError("a manifestation record requires source_id")
-        return _ManifestationRow(source_id=source_id, **record.model_dump())
+            built = _ManifestationRow.model_validate(record.model_dump(mode="python"))
+        else:
+            source_id = fields.pop("source_id", None)
+            if fields:
+                raise TypeError("pass either a record or fields, not both")
+            if source_id is None:
+                raise TypeError("a manifestation record requires source_id")
+            built = _ManifestationRow(source_id=source_id, **record.model_dump())
+        validate_constitutional_admission(built.source_id, built)
+        return built
 
     def _write(self, record: _ManifestationRow, supersedes: str | None):
         payload = record.model_dump(mode="json", exclude={"source_id"})
@@ -152,9 +166,20 @@ class ManifestationRegistryRepository(_AppendOnlyRepository[_ManifestationRow]):
         """
         with self._db.transaction() as cursor:
             cursor.execute(
-                "select * from manifestation_record where source_id = %s order by id",
+                """
+                select * from manifestation_record m
+                where source_id = %s
+                  and not exists (select 1 from manifestation_record s where s.supersedes = m.id)
+                order by id
+                """,
                 (source_id,),
             )
             rows = cursor.fetchall()
             columns = [column.name for column in cursor.description]
         return tuple(self._from_row(dict(zip(columns, row, strict=True))) for row in rows)
+
+    def is_superseded(self, id: str) -> bool:
+        """Return whether a later append-only manifestation row retires ``id`` as authority."""
+        with self._db.transaction() as cursor:
+            cursor.execute("select exists(select 1 from manifestation_record where supersedes = %s)", (id,))
+            return cursor.fetchone()[0]
