@@ -25,6 +25,9 @@ SourceRequirement = Literal["MUST", "SHOULD", "OPTIONAL", "REFERENCE_ONLY", "PRI
 _CAP006_RECORDED_REVIEW_DECISIONS = frozenset(("D-012",))
 _D012_MANIFESTATION = "synthetic.manifestation.d012"
 _D012_ANCHORS = ("synthetic-anchor-a", "synthetic-anchor-b")
+_D012_SOURCE = "synthetic.source.d012"
+_D012_REPOSITORY = ("internet_archive", "REDACTED_PRIVATE_ITEM")
+_D012_SHA256 = "f0d50075c325cb3ba3f0ced5da51113f9c726e6f7ffb90cfb817ab35b353be27"
 
 _BINARY_OBJECT_EXTENSIONS = (
     ".7z",
@@ -166,6 +169,17 @@ class SourceRecord(_RegistryRecord):
     rights_note: str | None = None
     artifacts_served: tuple[str, ...] = ()
     manifestations: tuple[ManifestationRecord, ...] = ()
+
+    @model_validator(mode="after")
+    def bind_scoped_review_decisions(self) -> SourceRecord:
+        for manifestation in self.manifestations:
+            if manifestation.review_decision_reference == "D-012" and (
+                self.source_id != _D012_SOURCE
+                or (manifestation.repository, manifestation.repository_id) != _D012_REPOSITORY
+                or manifestation.sha256 != _D012_SHA256
+            ):
+                raise ValueError("D-012 is limited to the ratified authorized manifestation")
+        return self
 
 
 def _manifest_digest(document: dict) -> str:
