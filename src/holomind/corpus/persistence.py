@@ -63,7 +63,11 @@ class SourceRegistryRepository(_AppendOnlyRepository[_SourceRow]):
         if fields:
             raise TypeError("pass either a record or fields, not both")
         if isinstance(record, _SourceRow):
-            return record
+            # A Pydantic instance is untrusted input here: model_copy(), model_construct(), and object
+            # construction before this boundary can all bypass the validators this repository relies on.
+            # Rebuild from primitive data rather than calling model_validate(record), whose instance
+            # revalidation behaviour is configuration-dependent.
+            return _SourceRow.model_validate(record.model_dump(mode="python"))
         return _SourceRow(**record.model_dump())
 
     def _write(self, record: _SourceRow, supersedes: str | None):
@@ -92,7 +96,9 @@ class ManifestationRegistryRepository(_AppendOnlyRepository[_ManifestationRow]):
         if isinstance(record, _ManifestationRow):
             if fields:
                 raise TypeError("pass either a record or fields, not both")
-            return record
+            # See SourceRegistryRepository._build: never make an isinstance shortcut a proof that the
+            # D-012 source/repository/item/digest binding was validated on this ingress.
+            return _ManifestationRow.model_validate(record.model_dump(mode="python"))
         source_id = fields.pop("source_id", None)
         if fields:
             raise TypeError("pass either a record or fields, not both")
