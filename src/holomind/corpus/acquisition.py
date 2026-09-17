@@ -63,6 +63,7 @@ def quarantined_context(
         content=b"",
         public_export_allowed=manifestation.public_export_allowed,
         acquisition_mode="AUTOMATED",
+        automated_download_allowed=manifestation.automated_download_allowed,
         extract_start_byte=extract_start_byte,
         extract_end_byte=extract_end_byte,
         review_required=manifestation.review_required,

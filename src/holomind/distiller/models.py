@@ -85,6 +85,7 @@ class AcquiredBytes:
     content: bytes
     public_export_allowed: bool = False
     acquisition_mode: AcquisitionMode = "AUTOMATED"
+    automated_download_allowed: bool = False
     extract_start_byte: int = 0
     extract_end_byte: int | None = None
     review_required: bool = False
@@ -107,6 +108,8 @@ class AcquiredBytes:
             raise TypeError("public_export_allowed must be boolean")
         if self.acquisition_mode not in ("AUTOMATED", "MANUAL"):
             raise ValueError("acquisition_mode is not supported")
+        if not isinstance(self.automated_download_allowed, bool):
+            raise TypeError("automated_download_allowed must be boolean")
         if self.extract_start_byte < 0 or (self.content and self.extract_start_byte > len(self.content)):
             raise ValueError("extract_start_byte must be within acquired content")
         if self.extract_end_byte is not None and (
@@ -141,6 +144,8 @@ class WorkflowEvent:
     byte_size: int | None = None
     mime_type: str | None = None
     public_export_allowed: bool = False
+    acquisition_mode: AcquisitionMode = "AUTOMATED"
+    automated_download_allowed: bool = False
     review_required: bool = False
     reason: str | None = None
     decision_reference: str | None = None
@@ -166,6 +171,10 @@ class WorkflowEvent:
             raise ValueError("byte_size must be non-negative")
         if not isinstance(self.public_export_allowed, bool):
             raise TypeError("public_export_allowed must be boolean")
+        if self.acquisition_mode not in ("AUTOMATED", "MANUAL"):
+            raise ValueError("acquisition_mode is not supported")
+        if not isinstance(self.automated_download_allowed, bool):
+            raise TypeError("automated_download_allowed must be boolean")
         if self.acquisition_state not in {
             "DISCOVERED", "RIGHTS_REVIEWED", "APPROVED_FOR_DOWNLOAD", "MANUAL_ACQUISITION_REQUIRED", "DOWNLOADING",
             "DOWNLOADED", "VERIFIED", "EXTRACTED", "NORMALIZED", "REVIEW_REQUIRED", "APPROVED", "INDEXED",

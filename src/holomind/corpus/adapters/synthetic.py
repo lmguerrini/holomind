@@ -33,6 +33,7 @@ class SyntheticWitnessAcquisition:
             mime_type="text/plain; charset=utf-8",
             content=self._content,
             public_export_allowed=self._manifestation.public_export_allowed,
+            automated_download_allowed=self._manifestation.automated_download_allowed,
             review_required=self._manifestation.review_required,
             decision_reference=self._manifestation.review_decision_reference,
             page_anchor_start=self._manifestation.page_anchor_start,

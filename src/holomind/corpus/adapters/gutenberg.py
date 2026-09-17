@@ -91,6 +91,7 @@ class GutenbergAcquisition:
             content=content,
             public_export_allowed=self._manifestation.public_export_allowed,
             acquisition_mode=self._acquisition_mode,
+            automated_download_allowed=self._manifestation.automated_download_allowed,
             extract_start_byte=start,
             extract_end_byte=end,
             review_required=self._manifestation.review_required,

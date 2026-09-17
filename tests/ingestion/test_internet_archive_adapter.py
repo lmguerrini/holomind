@@ -16,7 +16,7 @@ def _admitted(
         landing_page="archive-fixture-item", preferred_formats=("text/plain",), sha256=hashlib.sha256(content).hexdigest(),
         availability="AVAILABLE", rights_statement="Fixture public-domain text.", rights_evidence="fixture.ia.rights-v1",
         rights_class="PUBLIC_DOMAIN", public_export_allowed=False, automated_download_allowed=True, review_required=review_required,
-        review_decision_reference="D-012" if review_required else None,
+        review_decision_reference=None,
         page_anchor_start=page_anchors[0] if page_anchors else None,
         page_anchor_end=page_anchors[1] if page_anchors else None, asset_class="text",
     )
@@ -71,7 +71,7 @@ def test_internet_archive_preserves_full_raw_content_and_carries_a_bounded_revie
     assert acquired.content == content
     assert acquired.content[acquired.extract_start_byte : acquired.extract_end_byte] == b"Latin master\n"
     assert acquired.review_required is True
-    assert acquired.decision_reference == "D-012"
+    assert acquired.decision_reference is None
     assert (acquired.page_anchor_start, acquired.page_anchor_end) == ("synthetic-anchor-a", "synthetic-anchor-b")
 
 

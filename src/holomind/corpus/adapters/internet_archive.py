@@ -112,6 +112,7 @@ class InternetArchiveAcquisition:
             content=content,
             public_export_allowed=self._manifestation.public_export_allowed,
             acquisition_mode=self._acquisition_mode,
+            automated_download_allowed=self._manifestation.automated_download_allowed,
             extract_start_byte=self._extract_start_byte,
             extract_end_byte=self._extract_end_byte,
             review_required=self._manifestation.review_required,

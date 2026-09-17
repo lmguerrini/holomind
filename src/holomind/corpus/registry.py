@@ -23,6 +23,8 @@ from .storage import StorageUri
 SourceStatus = Literal["ACTIVE", "BACKLOG", "REFERENCE_ONLY", "PRIVATE_RESEARCH"]
 SourceRequirement = Literal["MUST", "SHOULD", "OPTIONAL", "REFERENCE_ONLY", "PRIVATE_RESEARCH_SUPPORT"]
 _CAP006_RECORDED_REVIEW_DECISIONS = frozenset(("D-012",))
+_D012_MANIFESTATION = "synthetic.manifestation.d012"
+_D012_ANCHORS = ("synthetic-anchor-a", "synthetic-anchor-b")
 
 _BINARY_OBJECT_EXTENSIONS = (
     ".7z",
@@ -135,6 +137,11 @@ class ManifestationRecord(_RegistryRecord):
             and self.review_decision_reference not in _CAP006_RECORDED_REVIEW_DECISIONS
         ):
             raise ValueError("review_decision_reference is not a recorded CAP-006 human decision")
+        if self.review_decision_reference == "D-012" and (
+            self.manifestation_id != _D012_MANIFESTATION
+            or (self.page_anchor_start, self.page_anchor_end) != _D012_ANCHORS
+        ):
+            raise ValueError("D-012 is limited to the ratified authorized manifestation")
         if (self.page_anchor_start is None) != (self.page_anchor_end is None):
             raise ValueError("page anchors require both a start and an end")
         if (
