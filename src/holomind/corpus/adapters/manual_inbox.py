@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ...distiller.models import AcquiredBytes
-from ..registry import ManifestationRecord, SourceRecord
+from ..registry import CanonicalRegistry, ManifestationRecord, SourceRecord
 
 _SIDECAR_NAME = "ACQUISITION.json"
 _MIME_BY_SUFFIX = {
@@ -56,9 +56,10 @@ class ManualInboxAcquisition:
         manifestation: ManifestationRecord,
         inbox: Path,
         acquisition_id: str,
+        *,
+        canonical_registry: CanonicalRegistry,
     ) -> None:
-        if manifestation not in source.manifestations:
-            raise ValueError("manifestation must be admitted on the supplied source record")
+        source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if manifestation.sha256 is None:
             raise ValueError("manual inbox manifestation requires an admitted sha256")
         if not manifestation.rights_statement or not manifestation.rights_evidence:
@@ -66,6 +67,7 @@ class ManualInboxAcquisition:
         rights_evidence_reference(acquisition_id)
         self._source = source
         self._manifestation = manifestation
+        self._canonical_registry = canonical_registry
         self._inbox = inbox
         self._acquisition_id = acquisition_id
 

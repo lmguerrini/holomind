@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from ...distiller.models import AcquiredBytes
-from ..registry import ManifestationRecord, SourceRecord
+from ..registry import CanonicalRegistry, ManifestationRecord, SourceRecord
 
 
 class SyntheticWitnessAcquisition:
     """A deterministic TIER_0 adapter, deliberately unable to read a filesystem path."""
 
-    def __init__(self, source: SourceRecord, manifestation: ManifestationRecord, content: bytes) -> None:
+    def __init__(
+        self, source: SourceRecord, manifestation: ManifestationRecord, content: bytes, *, canonical_registry: CanonicalRegistry
+    ) -> None:
+        source, manifestation = canonical_registry.admission(source.source_id, manifestation.manifestation_id)
         if source.tier != "TIER_0":
             raise ValueError("synthetic witness acquisition requires a TIER_0 source")
-        if manifestation not in source.manifestations:
-            raise ValueError("manifestation must be admitted on the supplied source record")
         if manifestation.sha256 is None:
             raise ValueError("synthetic witness manifestation requires its admitted sha256")
         if not manifestation.rights_statement or not manifestation.rights_evidence:
@@ -22,6 +23,7 @@ class SyntheticWitnessAcquisition:
             raise TypeError("synthetic witness content must be bytes")
         self._source = source
         self._manifestation = manifestation
+        self._canonical_registry = canonical_registry
         self._content = content
 
     def acquire(self) -> AcquiredBytes:
