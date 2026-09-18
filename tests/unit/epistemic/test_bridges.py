@@ -1,0 +1,58 @@
+"""Each bridge refusal is narrow, deterministic, and paired with an allowed case."""
+
+from holomind.domain.documentary import Citation
+from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Predicate, Provenance, Temporal
+from holomind.epistemic.bridges import (
+    cross_tradition_identity_without_academic,
+    evidence_not_preservable,
+    historical_without_evidence,
+    research_support_only,
+    similarity_only,
+    visibility_boundary,
+)
+
+
+def _assertion(
+    identifier: str,
+    *,
+    claim_type: str = "interpretive",
+    grounding_mode: str = "academic",
+    visibility: str = "private",
+    rights_class: str = "ORIGINAL",
+    evidence: bool = True,
+    operator: str = "relates",
+    participants: tuple[Participant, ...] | None = None,
+) -> Assertion:
+    citation = Citation(id=f"citation.{identifier}", manifestation_id="manifestation.synthetic", content_digest="0" * 64, start_byte=0, end_byte=1, quoted_text="S", language="en", temporal_answer="undetermined", recorded_at="1970-01-01T00:00:00Z", work="Synthetic", edition="Synthetic")
+    return Assertion(id=identifier, statement="Synthetic bridge.", predicate=Predicate(relation_family="corresponds_to", normalized_operator=operator), participants=participants or (Participant(entity_id="entity.synthetic", role="subject"),), claim_type=claim_type, reading_layer="symbolic_allegorical", grounding_mode=grounding_mode, axes=EpistemicAxes(historical_evidence="LOW", noetic_authority="LOW", perennial_resonance="LOW", symbolic_resonance="LOW", lens_relevance="LOW", creative_potential="LOW"), evidence=(citation,) if evidence else (), provenance=Provenance(), temporal=Temporal(temporal_answer="undetermined"), recorded_at="1970-01-01T00:00:00Z", status="candidate", interpretation_boundary="Synthetic only.", visibility=visibility, rights_class=rights_class, public_export_allowed=False)  # type: ignore[arg-type]
+
+
+def test_similarity_only_refuses_only_similarity_without_support() -> None:
+    assert similarity_only({"basis": "vector_similarity"}).rule == "B1"  # type: ignore[union-attr]
+    assert similarity_only({"basis": "vector_similarity", "evidence_ids": ("citation.synthetic",)}) is None
+
+
+def test_historical_without_evidence_refuses_only_ungrounded_history() -> None:
+    assert historical_without_evidence(_assertion("history.bad", claim_type="historical", grounding_mode="mystical_perennial")).rule == "B2"  # type: ignore[union-attr]
+    assert historical_without_evidence(_assertion("history.good", claim_type="historical", grounding_mode="academic")) is None
+
+
+def test_visibility_boundary_refuses_only_cross_visibility_bridges() -> None:
+    assert visibility_boundary(_assertion("private"), _assertion("public", visibility="public_allowed")).rule == "B3"  # type: ignore[union-attr]
+    assert visibility_boundary(_assertion("private.one"), _assertion("private.two")) is None
+
+
+def test_evidence_not_preservable_refuses_only_missing_citations() -> None:
+    assert evidence_not_preservable(_assertion("missing", evidence=False)).rule == "B4"  # type: ignore[union-attr]
+    assert evidence_not_preservable(_assertion("present")) is None
+
+
+def test_research_support_only_refuses_only_private_research_material() -> None:
+    assert research_support_only(_assertion("research", rights_class="PRIVATE_RESEARCH_ONLY")).rule == "B5"  # type: ignore[union-attr]
+    assert research_support_only(_assertion("original")) is None
+
+
+def test_cross_tradition_identity_without_academic_refuses_only_non_academic_identity() -> None:
+    participants = (Participant(entity_id="tradition.one", role="subject"), Participant(entity_id="tradition.two", role="object"))
+    assert cross_tradition_identity_without_academic(_assertion("identity.bad", grounding_mode="symbolic_analogical", operator="equals", participants=participants)).rule == "B6"  # type: ignore[union-attr]
+    assert cross_tradition_identity_without_academic(_assertion("identity.good", grounding_mode="academic", operator="equals", participants=participants)) is None
