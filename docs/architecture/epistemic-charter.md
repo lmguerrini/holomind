@@ -28,3 +28,6 @@ evidence, and noetic correspondence is never evidence of historical dependence. 
 rules hold across all modes: only approved assertions can count as evidence, and provenance is never merged
 across facets. The modes may present or refuse material; they do not approve assertions or change canonical
 state.
+
+A proposal drafted by an assistant model that is not the loopback local adapter is labelled as such, never
+under a personal identity, and its fingerprint is carried into the assertion's provenance on approval.

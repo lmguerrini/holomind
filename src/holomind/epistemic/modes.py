@@ -179,7 +179,10 @@ def view(
                 rule="M2",
                 message="SOURCE_LITERAL exposes literal textual readings only",
             )
-            for assertion in selected
+            # Only approved rows are named in the M2 refusal ledger: a non-approved assertion is already
+            # excluded from evidence by its status alone, never by this mode's own reading-layer policy,
+            # so it never appears here either.
+            for assertion in approved
             if assertion.reading_layer != "literal_textual"
         )
         evidence = tuple(sorted(assertion.id for assertion in literal_approved))
@@ -212,7 +215,9 @@ def view(
 
     if mode == "CREATIVE_GENERATIVE":
         refusals = list(facet_refusals)
-        for assertion in selected:
+        # Only approved rows are named in the M4 refusal ledger, for the same reason SOURCE_LITERAL's M2
+        # ledger is: a non-approved assertion is already excluded from evidence by its status alone.
+        for assertion in approved:
             if assertion.claim_type == "historical":
                 refusals.append(
                     ModeRefusal(

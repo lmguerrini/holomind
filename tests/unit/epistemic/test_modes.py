@@ -184,3 +184,44 @@ def test_an_exact_duplicate_is_indistinguishable_from_a_single_occurrence(mode: 
 def test_empty_facets_tuple_means_no_narrowing() -> None:
     assertion = _assertion("assertion.facets.empty")
     assert view((assertion,), "NOETIC_PERENNIAL", facets=()) == view((assertion,), "NOETIC_PERENNIAL", facets=None)
+
+
+def test_a_mode_outside_the_pinned_vocabulary_is_refused() -> None:
+    assertion = _assertion("assertion.mode.vocabulary")
+    with pytest.raises(ValueError, match="outside the pinned epistemic vocabulary"):
+        view((assertion,), "BOGUS_MODE")  # type: ignore[arg-type]
+
+
+def test_synthesis_seed_is_computed_over_approved_assertions_only() -> None:
+    """Isolates the seed computation from the readings/evidence filtering: a non-approved assertion with
+    a different statement never widens the statement set the seed is drawn from, so a single approved
+    statement still yields that statement as the seed rather than ``None``."""
+    approved = _assertion("assertion.seed.approved", status="approved")
+    candidate = _assertion("assertion.seed.candidate", status="candidate").model_copy(
+        update={"statement": "A candidate-only statement that must not affect the seed."}
+    )
+    result = view((approved, candidate), "NOETIC_PERENNIAL")
+    assert result.synthesis is not None
+    assert result.synthesis.seed == approved.statement
+
+
+def test_m2_source_literal_refusals_are_recorded_over_approved_rows_only() -> None:
+    """A candidate-status assertion whose reading layer is not literal-textual is already excluded from
+    evidence by its status alone; the M2 refusal ledger does not additionally name it."""
+    approved_non_literal = _assertion(
+        "assertion.m2.approved", reading_layer="anagogic_mystical", grounding_mode="mystical_perennial", status="approved"
+    )
+    candidate_non_literal = _assertion(
+        "assertion.m2.candidate", reading_layer="anagogic_mystical", grounding_mode="mystical_perennial", status="candidate"
+    )
+    result = view((approved_non_literal, candidate_non_literal), "SOURCE_LITERAL")
+    assert [(refusal.assertion_id, refusal.rule) for refusal in result.refusals] == [(approved_non_literal.id, "M2")]
+
+
+def test_m4_creative_generative_refusals_are_recorded_over_approved_rows_only() -> None:
+    """A candidate-status historical claim is already excluded from evidence by its status alone; the M4
+    refusal ledger does not additionally name it."""
+    approved_historical = _assertion("assertion.m4.approved", claim_type="historical", status="approved")
+    candidate_historical = _assertion("assertion.m4.candidate", claim_type="historical", status="candidate")
+    result = view((approved_historical, candidate_historical), "CREATIVE_GENERATIVE")
+    assert [(refusal.assertion_id, refusal.rule) for refusal in result.refusals] == [(approved_historical.id, "M4")]

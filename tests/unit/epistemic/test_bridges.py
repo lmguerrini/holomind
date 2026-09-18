@@ -51,6 +51,14 @@ def test_historical_without_evidence_refuses_only_ungrounded_history() -> None:
     assert historical_without_evidence(_assertion("history.good", claim_type="historical", grounding_mode="academic")) is None
 
 
+def test_historical_without_evidence_refuses_an_empty_evidence_tuple_alone() -> None:
+    """Isolates the empty-``evidence`` clause from the grounding-mode clause: a historical claim with
+    academic grounding -- otherwise clean -- is still refused when its evidence tuple is empty."""
+    assert historical_without_evidence(
+        _assertion("history.no-evidence", claim_type="historical", grounding_mode="academic", evidence=False)
+    ).rule == "B2"  # type: ignore[union-attr]
+
+
 def test_visibility_boundary_refuses_only_cross_visibility_bridges() -> None:
     assert visibility_boundary(_assertion("private"), _assertion("public", visibility="public_allowed")).rule == "B3"  # type: ignore[union-attr]
     assert visibility_boundary(_assertion("private.one"), _assertion("private.two")) is None
