@@ -2,20 +2,20 @@
   "expected": {
     "active_lenses": [
       {
-        "activation_reason": "matched hm.primitive.lull.figure_a.bonitas, hm.primitive.lull.figure_a.gloria, hm.primitive.lull.figure_a.magnitudo",
+        "activation_reason": "matched hm.primitive.lull.figure_a.bonitas, hm.primitive.lull.figure_a.magnitudo",
         "lens_id": "hm.lens.lullian-combinatory",
         "version": 1
       },
       {
-        "activation_reason": "matched hm.primitive.pythagorean.ratios.fifth, hm.primitive.pythagorean.ratios.fourth, hm.primitive.pythagorean.ratios.octave",
+        "activation_reason": "matched hm.primitive.pythagorean.ratios.fifth, hm.primitive.pythagorean.ratios.fourth",
         "lens_id": "hm.lens.pythagorean-harmony",
         "version": 1
       }
     ],
     "disjoint_provenance": true,
     "no_merged_facet": true,
-    "plan_trace_digest": "f00a94dadeb4deddbee35cbb91786de4e9aca29439ae5388c5d9bc6c0dbf3001",
-    "projection_diffs_digest": "66c0b05f45297bca690e714a693a28787de32d11001fc4be4426e71ac7a0223f",
+    "plan_trace_digest": "f7328408e78d67982d104d4471566df7fb778464f647a1b196ae9fd41cfc52d5",
+    "projection_diffs_digest": "56bbf6e8f0385444cdcf642b8fe263f8eb3c72cef97c1f61afcbf780c90518d2",
     "projections": {
       "hm.lens.lullian-combinatory": {
         "operators": [
@@ -50,6 +50,11 @@
     }
   },
   "format": "one_seed_n_lenses_v1",
+  "masters": {
+    "citation.assertion.golden.correspondence-fifth-bonitas": "Correspondence fifth-and-bonitas witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master.",
+    "citation.assertion.golden.lullian-bonitas-magnitudo": "Lullian bonitas-and-magnitudo witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master.",
+    "citation.assertion.golden.pythagorean-fifth-fourth": "Pythagorean fifth-and-fourth witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master."
+  },
   "negative_cases": {
     "historical_evidence_raised": {
       "note": "A projection whose provenance_axes raises historical_evidence above the live, approved assertion's own axes is refused; lowering any axis is refused the same way.",
@@ -83,15 +88,15 @@
         "claim_type": "interpretive",
         "evidence": [
           {
-            "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "content_digest": "3fbc26f426a7ae2c841386ce77bf56c5d80677e13185780f3c6469103ce4993c",
             "edition": "Synthetic",
-            "end_byte": 1,
+            "end_byte": 81,
             "id": "citation.assertion.golden.pythagorean-fifth-fourth",
             "language": "und",
             "manifestation_id": "hm.manifestation.golden-lens-fixture",
             "quoted_text": "Synthetic golden One-Seed-N-Lenses witness.",
             "recorded_at": "1970-01-01T00:00:00Z",
-            "start_byte": 0,
+            "start_byte": 38,
             "temporal_answer": "undetermined",
             "work": "Synthetic"
           }
@@ -137,15 +142,15 @@
         "claim_type": "interpretive",
         "evidence": [
           {
-            "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "content_digest": "c07e2fefdf5ce8d426354e58afb1a496e0867e5b1ef9e89f769c0ea3b391a924",
             "edition": "Synthetic",
-            "end_byte": 1,
+            "end_byte": 82,
             "id": "citation.assertion.golden.lullian-bonitas-magnitudo",
             "language": "und",
             "manifestation_id": "hm.manifestation.golden-lens-fixture",
             "quoted_text": "Synthetic golden One-Seed-N-Lenses witness.",
             "recorded_at": "1970-01-01T00:00:00Z",
-            "start_byte": 0,
+            "start_byte": 39,
             "temporal_answer": "undetermined",
             "work": "Synthetic"
           }
@@ -191,15 +196,15 @@
         "claim_type": "interpretive",
         "evidence": [
           {
-            "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "content_digest": "01fa34b0586c71473820e4b05061be98cca057dcf52361a37b3bcc28b51f911f",
             "edition": "Synthetic",
-            "end_byte": 1,
+            "end_byte": 85,
             "id": "citation.assertion.golden.correspondence-fifth-bonitas",
             "language": "und",
             "manifestation_id": "hm.manifestation.golden-lens-fixture",
             "quoted_text": "Synthetic golden One-Seed-N-Lenses witness.",
             "recorded_at": "1970-01-01T00:00:00Z",
-            "start_byte": 0,
+            "start_byte": 42,
             "temporal_answer": "undetermined",
             "work": "Synthetic"
           }
@@ -267,6 +272,46 @@
         "recorded_at": "1970-01-01T00:00:00Z",
         "rights_class": "ORIGINAL",
         "statement": "Synthetic golden witness for assertion.golden.non-approved-octave-gloria.",
+        "status": "candidate",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        },
+        "visibility": "private"
+      },
+      {
+        "axes": {
+          "creative_potential": "MEDIUM",
+          "historical_evidence": "LOW",
+          "lens_relevance": "HIGH",
+          "noetic_authority": "MEDIUM",
+          "perennial_resonance": "MEDIUM",
+          "symbolic_resonance": "HIGH"
+        },
+        "claim_type": "interpretive",
+        "evidence": [],
+        "grounding_mode": "symbolic_analogical",
+        "id": "assertion.golden.non-approved-single-tradition",
+        "interpretation_boundary": "Synthetic only.",
+        "participants": [
+          {
+            "entity_id": "hm.primitive.pythagorean.ratios.unison",
+            "role": "subject"
+          },
+          {
+            "entity_id": "hm.primitive.pythagorean.ratios.tone",
+            "role": "object"
+          }
+        ],
+        "predicate": {
+          "normalized_operator": "harmonize",
+          "relation_family": "harmonizes_with"
+        },
+        "provenance": {},
+        "public_export_allowed": false,
+        "reading_layer": "symbolic_allegorical",
+        "recorded_at": "1970-01-01T00:00:00Z",
+        "rights_class": "ORIGINAL",
+        "statement": "Synthetic golden witness for assertion.golden.non-approved-single-tradition.",
         "status": "candidate",
         "temporal": {
           "temporal_answer": "undetermined"

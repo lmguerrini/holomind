@@ -16,48 +16,73 @@ traditions that the canonical state itself does not carry.
 the same canonical state the mathesis registries already declare.
 
 `LensPlanner.plan(seed, registries, mode, *, user_override=None)` reads a seed — a mixed sequence of
-admitted `Assertion` rows and bare concept ids — and activates every registered lens whose primitive or
-operator sets the seed touches: a participant entity id or concept id equal to a real primitive or
-operator registry id, or equal to a set slug named directly. Matching is deliberately never done on the
-*value* of a normalized relation family alone (`predicate.relation_family` is still one of the touched
-values, it simply never resolves to a registry id or a set slug): two lenses can share a relation family
-in their own vocabulary (`harmonize` and `concordantia` both normalize to `harmonizes_with`), and
-activating a lens purely because a shared family appears would be the invented, cross-tradition bridge
-the conflict policy exists to refuse. An explicit `user_override` names a lens id to force on (with a
-reason recorded verbatim) or `"-" + lens_id` to suppress it, whatever the seed touches. The result is a
-`LensExecutionPlan` — a runtime model distinct from the computation-free domain shell of the same name,
-which stays untouched — carrying one `LensActivation` per active lens and a `derivation_key`: a sha256
-over the canonical JSON of the seed's ids, the active lenses' ids and versions, a digest of the whole
-registry state, the mode, and the override.
+`Assertion` rows and bare concept ids — and narrows any `Assertion` in it through the epistemic layer's
+own `view(seed_assertions, mode)` first: only what the mode admits as evidence contributes to activation
+(a bare concept id carries no status of its own, so it is never subject to this narrowing); a
+non-admitted seed assertion is recorded on the plan as an `excluded_seed_ids` entry, with why. It then
+activates every registered lens whose primitive or operator sets the *admitted* material touches: a
+participant entity id or concept id equal to a real primitive or operator registry id, or equal to a set
+slug named directly. Matching is deliberately never done on the *value* of a normalized relation family
+alone (`predicate.relation_family` is still one of the touched values, it simply never resolves to a
+registry id or a set slug): two lenses can share a relation family in their own vocabulary (`harmonize`
+and `concordantia` both normalize to `harmonizes_with`), and activating a lens purely because a shared
+family appears would be the invented, cross-tradition bridge the conflict policy exists to refuse. An
+explicit `user_override` names a lens id to force on (with a reason recorded verbatim) or `"-" + lens_id`
+to suppress it, whatever the seed touches. The result is a `LensExecutionPlan` — a runtime model distinct
+from the computation-free domain shell of the same name, which stays untouched — carrying one
+`LensActivation` per active lens and a `derivation_key`: a sha256 over the canonical JSON of the seed's
+ids, the active lenses' ids and versions, `corpus_revision_digest`, `registries_digest`, the mode, and the
+override. `corpus_revision_digest` is a content digest of the admitted seed assertions actually
+considered (their ids, statements, predicates, participants, axes, status and evidence citation ids) —
+the corpus revision of this plan; `registries_digest` is the separate digest of the whole registry contents, kept
+in its own field, so a change to either one is never lost inside the other.
 
-`ExecutionEngine.execute(plan, assertions, registries)` first narrows `assertions` to the mode's own
-admitted evidence (the epistemic layer's `view`, approved rows only) and then, for each active lens, calls that lens's
-`project` function over the admitted pool. A lens draws only on an assertion every one of whose
-participants belongs to its own primitive or operator sets — stricter than activation's "touches at
-least one" rule, so an assertion spanning two traditions (a Correspondence) is never silently absorbed
-into either lens's own reading. Each lens returns a `LensProjection`: preferred entities, relation
-families and operator ids actually drawn from its own admitted assertions, a `RankingFeature` per
-assertion carrying its own `lens_relevance` axis, a layout built and checked (`check_invariants`) from
-each topology the lens names, its provenance (the assertion ids it drew on) and a copy of each of those
-assertions' epistemic axes at projection time. The result is positionally aligned with the plan's active
-lenses: an activation the engine could not honour (an unregistered lens, a version mismatch) is `None`
-at that position, never silently dropped.
+`ExecutionEngine.execute(plan, assertions, registries)` first calls
+`PolicyValidator.validate_plan(plan, registries)` and raises `LensRefused` on any L1 or L2 finding,
+before a single lens function ever runs — the planner → validator → engine order. Past that gate, it
+refuses a duplicate assertion id among `assertions` outright (an id is unique by construction in canon),
+narrows the unique input to the mode's own admitted evidence (the epistemic layer's `view`), and draws
+its pool from that admitted view's own objects, never by a second, id-based re-scan of the raw input a
+duplicate could otherwise exploit. For each active lens it then calls that lens's `project` function over
+the admitted pool. A lens draws only on an assertion every one of whose participants belongs to its own
+primitive or operator sets — stricter than activation's "touches at least one" rule, so an assertion
+spanning two traditions (a Correspondence) is never silently absorbed into either lens's own reading.
+Each lens returns a `LensProjection`: preferred entities, relation families, and operator ids read from
+each drawn assertion's own operator (its registry id or declared name — never inferred from a relation
+family shared with another tradition), a `RankingFeature` per assertion carrying its own `lens_relevance`
+axis, a layout built and checked (`check_invariants`) from each topology the lens names, its provenance
+(the assertion ids it drew on) and a copy of each of those assertions' epistemic axes at projection time.
+Its `derivation_key` covers the plan's own key, the lens's topology parameters, and the lens's drawn
+assertion ids and their content digest, so two projections whose drawn content differs never share a
+key even under an unchanged plan. The result is positionally aligned with the plan's active lenses: an
+activation the engine could not honour (a registered lens with no `project` function registered for it —
+an unregistered lens or a version mismatch is refused earlier, at `validate_plan`) is `None` at that
+position, never silently dropped.
 
-`PolicyValidator.validate(plan, projections, assertions)` refuses five ways, returning refusals rather
-than raising: L1, an activation with no stated reason (or only whitespace); L2, a `None` position
-(unregistered lens or version mismatch); L3, anything at a position that is not a `LensProjection` (a
-canonical record standing in for one, most concretely); L4, a projection whose carried axis copy differs
-from the live, approved assertion's own axes, in either direction; L5, a projection naming an
-identity-like operator (the epistemic bridge layer's own vocabulary, reused) whose preferred entities
-span more than one tradition, unless an approved, academically grounded assertion reaching every one of
-those traditions is among the projection's own provenance (the same layer's cross-tradition-identity
-bridge refusal, reused).
+`PolicyValidator.validate_plan(plan, registries)` refuses L1 (an activation with no stated reason, or
+only whitespace) and L2 (the plan names a lens the registry does not carry, or whose version does not
+match) before execution. `PolicyValidator.validate(plan, projections, assertions, registries)` checks the
+same L1/L2 over the executed result plus L3–L5: L3, anything at a position that is not a `LensProjection`
+(a canonical record standing in for one, most concretely); L4, a projection whose `provenance_axes` is
+incomplete or extra against its own `provenance`, names a provenance id absent from the inputs, carries
+an axis copy that differs from the live, approved assertion's own axes in either direction, or carries a
+`RankingFeature` named after an epistemic axis whose value diverges from that same live axis; L5, a
+projection naming an identity-like operator (the epistemic bridge layer's own heuristic, reused, resolved
+through the registries so a registry-id-shaped operator is recognised the same way a bare operator name
+already is) whose preferred entities span more than one tradition, unless an approved, academically
+grounded Correspondence assertion (`predicate.relation_family == "corresponds_to"`) reaching every one of
+those traditions is among the projection's own `provenance` or `correspondence_provenance` — and,
+independently, an assertion id appearing in the ordinary `provenance` of more than one projection at
+once: a Correspondence grounding a merge belongs in the merged reading's own `correspondence_provenance`
+field, never duplicated into two lenses' ordinary provenance.
 
 The two registered lenses draw on the mathesis registries as declared: `PythagoreanHarmonyLens` on
 `pythagorean.ratios` (both the primitive and the operator set), laid out through the HarmonicRatio and
 MusicalTable topologies; `LullianCombinatoryLens` on Figure A (`lull.figure_a`) and Figure T
 (`lull.figure_t`), laid out through the RotatingWheel and RelationalWheel topologies, carrying the
-guardrail that a wheel is not a Lullian relation unless Figure T grounds it.
+guardrail that a wheel is not a Lullian relation unless Figure T grounds it: the two wheel topologies are
+emitted, and the basis says so, only when at least one drawn assertion's own operator names a registered
+Figure-T operator; otherwise the projection carries no layout at all, and its `basis` says why.
 
 ## What a projection is, and is not
 

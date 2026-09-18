@@ -14,8 +14,8 @@ from ..lens_runtime import (
     RankingFeature,
     build_layout,
     lens_owns_assertion,
+    own_operator_ids,
     projection_derivation_key,
-    relevant_operators,
 )
 from ..registry import Registries
 
@@ -41,7 +41,17 @@ def project(
     preferred_entities = tuple(
         sorted({participant.entity_id for assertion in drawn for participant in assertion.participants})
     )
-    operators = relevant_operators(relation_families, lens_record, registries)
+    # Operators are read from each drawn assertion's own operator (registry id or declared name), never
+    # inferred from a relation family shared with another tradition (see own_operator_ids): a Figure-A
+    # assertion carrying a foreign operator names no Figure-T operator here, whatever family its
+    # relation shares with one.
+    operator_ids_by_assertion = {
+        assertion.id: own_operator_ids(assertion, lens_record, registries) for assertion in drawn
+    }
+    operators = tuple(sorted({operator_id for ids in operator_ids_by_assertion.values() for operator_id in ids}))
+    # A wheel is not a Lullian relation unless Figure T grounds it: the two wheel topologies are
+    # emitted only when at least one drawn assertion actually names a registered Figure-T operator.
+    figure_t_grounded = any(operator_ids_by_assertion[assertion.id] for assertion in drawn)
     ranking_features = tuple(
         sorted(
             (
@@ -53,16 +63,23 @@ def project(
     )
     provenance = tuple(sorted(assertion.id for assertion in drawn))
     provenance_axes = {assertion.id: assertion.axes for assertion in drawn}
+    layout = build_layout(lens_record, registries) if figure_t_grounded else ()
+    basis = (
+        "admitted assertions touching the lull.figure_a primitive set and the lull.figure_t operator set"
+        if figure_t_grounded
+        else "no Figure-T grounding: admitted assertions touch the lull.figure_a primitive set but name "
+        "no registered Figure-T operator, so a wheel is not a Lullian relation here"
+    )
     return LensProjection(
         lens_id=activation.lens_id,
         version=activation.version,
-        derivation_key=projection_derivation_key(activation, plan, lens_record, registries),
+        derivation_key=projection_derivation_key(activation, plan, lens_record, registries, drawn),
         preferred_entities=preferred_entities,
         relation_families=relation_families,
         operators=operators,
         ranking_features=ranking_features,
-        layout=build_layout(lens_record, registries),
+        layout=layout,
         provenance=provenance,
         provenance_axes=provenance_axes,
-        basis="admitted assertions touching the lull.figure_a primitive set and the lull.figure_t operator set",
+        basis=basis,
     )

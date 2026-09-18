@@ -14,8 +14,8 @@ from ..lens_runtime import (
     RankingFeature,
     build_layout,
     lens_owns_assertion,
+    own_operator_ids,
     projection_derivation_key,
-    relevant_operators,
 )
 from ..registry import Registries
 
@@ -41,7 +41,12 @@ def project(
     preferred_entities = tuple(
         sorted({participant.entity_id for assertion in drawn for participant in assertion.participants})
     )
-    operators = relevant_operators(relation_families, lens_record, registries)
+    # Operators are read from each drawn assertion's own operator (registry id or declared name), never
+    # inferred from a relation family shared with another tradition (see own_operator_ids).
+    operator_ids_by_assertion = {
+        assertion.id: own_operator_ids(assertion, lens_record, registries) for assertion in drawn
+    }
+    operators = tuple(sorted({operator_id for ids in operator_ids_by_assertion.values() for operator_id in ids}))
     ranking_features = tuple(
         sorted(
             (
@@ -56,7 +61,7 @@ def project(
     return LensProjection(
         lens_id=activation.lens_id,
         version=activation.version,
-        derivation_key=projection_derivation_key(activation, plan, lens_record, registries),
+        derivation_key=projection_derivation_key(activation, plan, lens_record, registries, drawn),
         preferred_entities=preferred_entities,
         relation_families=relation_families,
         operators=operators,

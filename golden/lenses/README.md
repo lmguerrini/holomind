@@ -1,10 +1,20 @@
 # Lens-runtime golden fixtures
 
-All material here is synthetic. `fixtures.json` carries one seed of four synthetic assertions over two
+All material here is synthetic. `fixtures.json` carries one seed of five synthetic assertions over two
 synthetic traditions -- Pythagorean ratio claims (`pythagorean-fifth-fourth`) and Lullian figure claims
 (`lullian-bonitas-magnitudo`) -- plus one approved, academically grounded `Correspondence`-like assertion
-spanning both traditions (`correspondence-fifth-bonitas`) and one non-approved row
-(`non-approved-octave-gloria`) that touches both traditions' primitives but never becomes evidence.
+spanning both traditions (`correspondence-fifth-bonitas`) and two non-approved (`status: candidate`) rows
+that never become evidence under any mode: `non-approved-octave-gloria`, whose participants span *both*
+traditions (excluded from either lens's own reading by the ownership rule, whatever its status), and
+`non-approved-single-tradition`, whose participants (`ratios.unison`, `ratios.tone`) sit entirely inside
+one tradition -- the row `tests/unit/mathesis/test_one_seed_n_lenses.py` uses to prove that status alone,
+not tradition span, is what keeps a non-approved assertion out of activation and out of provenance.
+
+Each approved assertion's citation carries a `content_digest` computed from a pinned synthetic master
+recorded under `masters` (keyed by citation id): `start_byte`/`end_byte` delimit `quoted_text` exactly
+within that master, byte for byte. `test_one_seed_n_lenses.py` re-encodes each master, slices it, and
+compares, then reads the same range back through a `MasterBlobReader` over a temporary store it builds
+from the fixture -- the same verification `approve()` runs on a real citation.
 
 `expected` records: which lenses activate over the seed and why (`active_lenses`), the two lenses'
 projections (`projections`, keyed by lens id: disjoint `provenance`, disjoint `preferred_entities`, and
