@@ -12,3 +12,7 @@ Architecture decision records are added here together with the work that realise
 
 ADR-004 records the mathesis layer: versioned primitive, operator, topology, lens and metric registries, a topology
 library of checkable invariants, and the separation of historical diagram, abstract topology, lens and visual layout.
+
+ADR-005 records the lens runtime: a deterministic planner and execution engine over the same canonical state, two
+registered lenses (Pythagorean harmony, Lullian combinatory), and the policy refusals that keep a projection derived,
+regenerable and never a rewrite of assertion authority.
