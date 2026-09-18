@@ -483,6 +483,24 @@ class DerivedArtifactRepository(_AppendOnlyRepository[DerivedArtifact]):
             if isinstance(record, Mapping)
         )
 
+    def normalisation_artifacts(self) -> tuple[DerivedArtifact, ...]:
+        """Return persisted normalisation artifacts in ledger order.
+
+        Hybrid retrieval indexing uses this bounded ledger view to locate the normalised master an
+        admitted manifestation's segmentation artifact descends from, never by a filesystem path.
+        """
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                "select record from derived_artifact where record ->> 'transform_kind' = 'normalisation' "
+                "order by recorded_at asc, id asc"
+            )
+            rows = cursor.fetchall()
+        return tuple(
+            DerivedArtifact.model_validate(record, strict=False)
+            for (record,) in rows
+            if isinstance(record, Mapping)
+        )
+
 
 class ManifestationRepository(_AppendOnlyRepository[DigitalManifestation]):
     table = "digital_manifestation"

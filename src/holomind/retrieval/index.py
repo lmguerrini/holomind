@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..corpus.derivatives import admitted_master, verify_passage_bytes
 from ..corpus.persistence import ManifestationRegistryRepository, SourceRegistryRepository
-from ..corpus.registry import CanonicalRegistry
+from ..corpus.registry import CanonicalRegistry, ManifestationRecord, SourceRecord
 from ..corpus.segment import PassageDerivative
 from ..corpus.storage import DerivedStore, StorageUri
 from ..persistence.database import Database
@@ -226,6 +226,33 @@ def _verify_admitted_bytes(passage: Mapping[str, object], reader: BlobReader) ->
         )
 
 
+def _normalised_digest(
+    repository: DerivedArtifactRepository,
+    *,
+    source_id: str,
+    manifestation_id: str,
+    manifestation_sha256: str,
+    ledger_digest: str,
+) -> str:
+    """Resolve the normalised content digest the admission's normalisation artifact records.
+
+    The normalisation artifact is the one written by ``persist_corpus_derivatives`` with parent
+    digests ``(manifestation.sha256, ledger_digest)``; its own content hash, not the ledger digest,
+    is what the segmentation artifact was actually persisted against.
+    """
+    parents = (manifestation_sha256, ledger_digest)
+    matches = tuple(
+        artifact
+        for artifact in repository.normalisation_artifacts()
+        if artifact.parent_digests == parents
+    )
+    if len(matches) > 1:
+        raise ValueError(f"multiple normalisation artifacts match {source_id}/{manifestation_id}")
+    if not matches:
+        raise ValueError(f"no normalisation artifact is recorded for {source_id}/{manifestation_id}")
+    return matches[0].artifact_content_hash
+
+
 def _passages_for_admission(
     repository: DerivedArtifactRepository,
     derived_store: DerivedStore,
@@ -234,7 +261,12 @@ def _passages_for_admission(
     manifestation_id: str,
     master_digest: str,
 ) -> tuple[Mapping[str, object], ...]:
-    """Find one persisted passages artifact by its admitted JSONL provenance, not a disk path."""
+    """Find one persisted passages artifact by its admitted JSONL provenance, not a disk path.
+
+    ``master_digest`` names the digest a segmentation artifact's ``parent_digests`` must equal --
+    the caller resolves which digest that is (the normalised digest of the admission's bound
+    normalisation artifact), this function only matches against it.
+    """
     matches: list[tuple[Mapping[str, object], ...]] = []
     for artifact in repository.segmentation_artifacts():
         if artifact.parent_digests != (master_digest,):
@@ -263,6 +295,39 @@ def _passages_for_admission(
     return matches[0]
 
 
+def _admitted_passages(
+    repository: DerivedArtifactRepository,
+    derived_store: DerivedStore,
+    database: Database,
+    *,
+    source: SourceRecord,
+    manifestation: ManifestationRecord,
+) -> tuple[Mapping[str, object], ...]:
+    """Resolve one admission's persisted passages through its full normalisation lineage.
+
+    The one path every caller must share: an admitted sha256, the ledger master digest, the
+    normalisation artifact bound to both, and the segmentation artifact persisted against that
+    normalisation artifact's own content digest -- never the ledger digest directly.
+    """
+    if manifestation.sha256 is None:
+        raise ValueError("admitted manifestation requires a sha256 for derivative lineage")
+    _uri, ledger_digest = admitted_master(database, source.source_id, manifestation.manifestation_id)
+    normalised_digest = _normalised_digest(
+        repository,
+        source_id=source.source_id,
+        manifestation_id=manifestation.manifestation_id,
+        manifestation_sha256=manifestation.sha256,
+        ledger_digest=ledger_digest,
+    )
+    return _passages_for_admission(
+        repository,
+        derived_store,
+        source_id=source.source_id,
+        manifestation_id=manifestation.manifestation_id,
+        master_digest=normalised_digest,
+    )
+
+
 def build_index(
     database: Database,
     derived_store: DerivedStore,
@@ -289,13 +354,8 @@ def build_index(
         if stored is None:
             raise ValueError(f"manifestation is not admitted in the canonical registry: {manifestation_id}")
         source, manifestation = registry.admission(stored.source_id, manifestation_id)
-        _uri, master_digest = admitted_master(database, source.source_id, manifestation.manifestation_id)
-        for passage in _passages_for_admission(
-            artifacts,
-            derived_store,
-            source_id=source.source_id,
-            manifestation_id=manifestation.manifestation_id,
-            master_digest=master_digest,
+        for passage in _admitted_passages(
+            artifacts, derived_store, database, source=source, manifestation=manifestation
         ):
             _verify_admitted_bytes(passage, reader)
             selected.append((passage, source.tier, manifestation.rights_class, manifestation.public_export_allowed))
