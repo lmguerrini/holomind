@@ -84,7 +84,6 @@ IDENTIFIER_COLUMNS: frozenset[tuple[str, str]] = frozenset(
         ("workflow_checkpoint", "run_id"),
         ("workflow_checkpoint", "event_id"),
         ("assertion_candidate", "id"),
-        ("assertion_candidate", "supersedes"),
         ("candidate_event", "id"),
         ("candidate_event", "candidate_id"),
     }
@@ -316,7 +315,7 @@ def test_identifier_column_manifest_matches_reflection(database: Database) -> No
             """
         )
         reflected = {(table, column) for table, column in cursor.fetchall()}
-    assert len(IDENTIFIER_COLUMNS) == 59
+    assert len(IDENTIFIER_COLUMNS) == 58
     assert reflected == IDENTIFIER_COLUMNS
 
 

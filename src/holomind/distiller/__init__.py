@@ -6,6 +6,7 @@ from .ledger import AssertionCandidateRepository, CandidateEventRepository
 from .persistence import PostgresCheckpoints, PostgresWorkflowLedger
 from .policy_validator import citation_status, validate
 from .provenance import provenance_jsonl
+from .review import citation_admission
 from .runtime import LocalWorkflowAdapter, UnsupportedAthanorNode, citrinitas, rubedo
 
 __all__ = (
@@ -21,6 +22,7 @@ __all__ = (
     "RatioTableExtractor",
     "Refusal",
     "UnsupportedAthanorNode",
+    "citation_admission",
     "citation_status",
     "citrinitas",
     "provenance_jsonl",

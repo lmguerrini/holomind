@@ -19,14 +19,9 @@ create table assertion_candidate (
   id text primary key constraint assertion_candidate_id_identifier_check
     check (id ~ '^[^ \t\n\r\f\v\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+$'),
   recorded_at timestamptz not null default now(),
-  supersedes text null references assertion_candidate(id),
   disposition text not null check (disposition in ('proposed', 'accepted', 'rejected', 'deferred', 'UNDETERMINED')),
   record jsonb not null
 );
-alter table assertion_candidate add constraint assertion_candidate_supersedes_not_self_check
-  check (supersedes is null or supersedes <> id);
-alter table assertion_candidate add constraint assertion_candidate_supersedes_identifier_check
-  check (supersedes ~ '^[^ \t\n\r\f\v\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+$');
 create index assertion_candidate_disposition_idx on assertion_candidate (disposition);
 
 create table candidate_event (

@@ -80,6 +80,7 @@ SUPERSEDES_TABLES: tuple[str, ...] = tuple(
         "distillation_event",
         "workflow_checkpoint",
         "candidate_event",
+        "assertion_candidate",
     )
 )
 
@@ -255,7 +256,7 @@ def test_the_supersedes_manifest_and_information_schema_agree_in_both_directions
             """
         )
         reflected = {row[0] for row in cursor.fetchall()}
-    assert len(SUPERSEDES_TABLES) == 19
+    assert len(SUPERSEDES_TABLES) == 18
     assert reflected == set(SUPERSEDES_TABLES)
 
 

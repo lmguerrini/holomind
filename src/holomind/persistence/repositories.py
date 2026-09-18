@@ -128,7 +128,6 @@ _CANONICAL_RECORD_TABLES: tuple[str, ...] = (
     "projection_event",
     "source_record",
     "manifestation_record",
-    "assertion_candidate",
 )
 
 
@@ -504,6 +503,19 @@ class AssertionRepository(_AppendOnlyRepository[Assertion]):
         payload = record.model_dump(mode="json")
         evidence_ids = [citation["id"] for citation in payload["evidence"]]
         with self._db.transaction() as cursor:
+            if record.status == "approved":
+                reviewer = record.provenance.reviewer_id
+                if reviewer is None:
+                    raise ValueError("approved assertion requires an accepted review decision naming its candidate and reviewer")
+                cursor.execute(
+                    """select exists(select 1 from review_decision
+                       where record->>'candidate_id' = %s
+                         and record->>'decision' = 'accepted'
+                         and record->>'reviewer_id' = %s)""",
+                    (record.id, reviewer),
+                )
+                if not cursor.fetchone()[0]:
+                    raise ValueError("approved assertion requires an accepted review decision naming its candidate and reviewer")
             # The evidence column is an array of citation ids with no foreign key behind it; the read
             # side (_from_row) refuses an id with no stored row, so the write side must never admit one.
             _refuse_absent(cursor, "assertion", record.id, ("citation",), evidence_ids, "cites", "citation")
