@@ -59,6 +59,8 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "workflow_checkpoint",
     "assertion_candidate",
     "candidate_event",
+    "passage_index",
+    "index_build",
 )
 MUTABLE_TABLES: tuple[str, ...] = ("operational_pointer",)
 BOOKKEEPING_TABLES: tuple[str, ...] = ("schema_migrations",)
@@ -81,6 +83,8 @@ SUPERSEDES_TABLES: tuple[str, ...] = tuple(
         "workflow_checkpoint",
         "candidate_event",
         "assertion_candidate",
+        "passage_index",
+        "index_build",
     )
 )
 
@@ -91,8 +95,8 @@ _STAMP_FUNCTION: dict[str, str] = {"projection_event_consumption": "stamp_consum
 _TRUNCATE_STATEMENT: dict[str, str] = {
     "projection_event": "truncate projection_event, projection_event_consumption",
     "job": "truncate job, job_event",
-    "source_record": "truncate source_record, manifestation_record, distillation_event, workflow_checkpoint",
-    "manifestation_record": "truncate manifestation_record, distillation_event, workflow_checkpoint",
+    "source_record": "truncate source_record, manifestation_record, distillation_event, workflow_checkpoint, passage_index",
+    "manifestation_record": "truncate manifestation_record, distillation_event, workflow_checkpoint, passage_index",
     "distillation_run": "truncate distillation_run, distillation_event, workflow_checkpoint",
     "distillation_event": "truncate distillation_event, workflow_checkpoint",
     "assertion_candidate": "truncate assertion_candidate, candidate_event",
@@ -212,6 +216,41 @@ def _minimal_columns(database: Database, table: str) -> dict[str, object]:
             "kind": "PROPOSED",
             "record": Jsonb({}),
         }
+    if table == "passage_index":
+        source_id = _seed(database, "source_record")
+        manifestation_id = mint_id()
+        _insert(
+            database,
+            "manifestation_record",
+            {"id": manifestation_id, "source_id": source_id, "record": Jsonb({})},
+        )
+        return {
+            "id": mint_id(),
+            "passage_id": mint_id(),
+            "derivation_key": hashlib.sha256(mint_id().encode()).hexdigest(),
+            "manifestation_id": manifestation_id,
+            "source_id": source_id,
+            "content_digest": hashlib.sha256(mint_id().encode()).hexdigest(),
+            "start_byte": 0,
+            "end_byte": 1,
+            "language": "en",
+            "tier": "TIER_0",
+            "rights_class": "ORIGINAL",
+            "public_export_allowed": False,
+            "tsv": "'synthetic':1",
+            "embedding": "[" + ",".join("0" for _ in range(384)) + "]",
+            "index_fingerprint": hashlib.sha256(mint_id().encode()).hexdigest(),
+            "record": Jsonb({}),
+        }
+    if table == "index_build":
+        return {
+            "id": mint_id(),
+            "index_fingerprint": hashlib.sha256(mint_id().encode()).hexdigest(),
+            "corpus_revision_digest": hashlib.sha256(mint_id().encode()).hexdigest(),
+            "row_count": 0,
+            "parameters": Jsonb({}),
+            "record": Jsonb({}),
+        }
     return {"id": mint_id(), "record": Jsonb({})}
 
 
@@ -241,7 +280,7 @@ def _tables(database: Database) -> set[str]:
 
 
 def test_the_append_only_manifest_and_pg_tables_agree_in_both_directions(database: Database) -> None:
-    assert len(APPEND_ONLY_TABLES) == 25
+    assert len(APPEND_ONLY_TABLES) == 27
     assert _tables(database) == set(APPEND_ONLY_TABLES) | set(MUTABLE_TABLES) | set(BOOKKEEPING_TABLES)
 
 

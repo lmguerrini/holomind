@@ -465,6 +465,24 @@ class DerivedArtifactRepository(_AppendOnlyRepository[DerivedArtifact]):
             artifacts.append(DerivedArtifact.model_validate(record, strict=False))
         return tuple(artifacts)
 
+    def segmentation_artifacts(self) -> tuple[DerivedArtifact, ...]:
+        """Return persisted segmentation artifacts in ledger order.
+
+        CAP-008 uses this bounded ledger view to locate a ``passages.jsonl``
+        object by its embedded admitted provenance, never by a filesystem path.
+        """
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                "select record from derived_artifact where record ->> 'transform_kind' = 'segmentation' "
+                "order by recorded_at asc, id asc"
+            )
+            rows = cursor.fetchall()
+        return tuple(
+            DerivedArtifact.model_validate(record, strict=False)
+            for (record,) in rows
+            if isinstance(record, Mapping)
+        )
+
 
 class ManifestationRepository(_AppendOnlyRepository[DigitalManifestation]):
     table = "digital_manifestation"

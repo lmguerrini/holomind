@@ -1,1 +1,6 @@
-"""Retrieval: lexical and vector index ports with PostgreSQL adapters, provenance-constrained filters, the citation validator and the retrieval modes."""
+"""Hybrid retrieval over admitted, byte-addressed corpus passages."""
+
+from .embeddings import HashingBackend, OnnxSentenceTransformerBackend
+from .ports import RetrievalFilters, SeedHit
+
+__all__ = ("HashingBackend", "OnnxSentenceTransformerBackend", "RetrievalFilters", "SeedHit")

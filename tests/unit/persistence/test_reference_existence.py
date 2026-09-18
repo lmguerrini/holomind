@@ -24,6 +24,25 @@ from holomind.persistence.repositories import (
     ProjectionEventRepository,
 )
 
+
+def test_passage_index_provenance_references_are_backed_by_foreign_keys(database: Database) -> None:
+    """The retrieval projection cannot name source or manifestation rows that the store lacks."""
+    with database.transaction() as cursor:
+        cursor.execute(
+            """
+            select a.attname, target.relname
+            from pg_constraint pc
+            join pg_class local_table on local_table.oid = pc.conrelid
+            join pg_class target on target.oid = pc.confrelid
+            join unnest(pc.conkey) with ordinality as keys(attnum, position) on true
+            join pg_attribute a on a.attrelid = local_table.oid and a.attnum = keys.attnum
+            where local_table.relname = 'passage_index' and pc.contype = 'f'
+            order by a.attname
+            """
+        )
+        references = set(cursor.fetchall())
+    assert references == {("manifestation_id", "manifestation_record"), ("source_id", "source_record")}
+
 _AXES = EpistemicAxes(
     historical_evidence="UNKNOWN",
     noetic_authority="UNKNOWN",
