@@ -387,18 +387,41 @@ class DerivedArtifactRepository(_AppendOnlyRepository[DerivedArtifact]):
         return DerivedArtifact.model_validate(record, strict=False)
 
     def find_by_derivation_key(self, key: str) -> DerivedArtifact | None:
+        rows = self.rows_by_derivation_key(key)
+        return rows[0] if rows else None
+
+    def rows_by_derivation_key(self, key: str) -> tuple[DerivedArtifact, ...]:
+        """Return every append-only row for ``key``, in deterministic row order."""
         with self._db.transaction() as cursor:
             cursor.execute(
-                "select record from derived_artifact where record ->> 'derivation_key' = %s order by recorded_at asc, id asc limit 1",
+                "select record from derived_artifact where record ->> 'derivation_key' = %s "
+                "order by recorded_at asc, id asc",
                 (key,),
             )
-            row = cursor.fetchone()
-        if row is None:
-            return None
-        record = row[0]
-        if not isinstance(record, Mapping):
-            raise TypeError("derived_artifact row has no object record")
-        return DerivedArtifact.model_validate(record, strict=False)
+            rows = cursor.fetchall()
+        artifacts: list[DerivedArtifact] = []
+        for (record,) in rows:
+            if not isinstance(record, Mapping):
+                raise TypeError("derived_artifact row has no object record")
+            artifacts.append(DerivedArtifact.model_validate(record, strict=False))
+        return tuple(artifacts)
+
+    def find_by_content_hash(self, transform_kind: str, content_hash: str) -> tuple[DerivedArtifact, ...]:
+        """Return every persisted artifact of ``transform_kind`` with ``content_hash``."""
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                "select record from derived_artifact "
+                "where record ->> 'transform_kind' = %s and record ->> 'artifact_content_hash' = %s "
+                "order by recorded_at asc, id asc",
+                (transform_kind, content_hash),
+            )
+            rows = cursor.fetchall()
+        artifacts: list[DerivedArtifact] = []
+        for (record,) in rows:
+            if not isinstance(record, Mapping):
+                raise TypeError("derived_artifact row has no object record")
+            artifacts.append(DerivedArtifact.model_validate(record, strict=False))
+        return tuple(artifacts)
 
 
 class ManifestationRepository(_AppendOnlyRepository[DigitalManifestation]):

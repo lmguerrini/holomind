@@ -4,13 +4,16 @@ The JSONL is deliberately clock-free; persistence is the only layer that adds a
 server-recorded time to append-only artifact rows.  CAP-004 ``quote_lint`` is a
 tolerant reading aid, not the exactness guard: ``read_back`` always performs
 the byte-exact check as well.
+
+In-memory ``derive_corpus`` output is not an authority artifact.  Only
+ledger-bound ``persist_corpus_derivatives`` and persistence-bound
+``passage_citation`` confer canonical-registry facts.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,9 +26,16 @@ from ..persistence.repositories import DerivedArtifactRepository
 from ..provenance.blob import STORAGE_URI_PATTERN, BlobOffline, BlobReader
 from ..provenance.quote_lint import QuoteLintResult, quote_lint
 from .figures import FigureDerivative, figures
-from .normalise import NormalisationConfig, NormalisedMaster, normalise_master
+from .normalise import NormalisationConfig, NormalisedMaster, normalise_master, require_semver
+from .persistence import ManifestationRegistryRepository, SourceRegistryRepository
 from .registry import CanonicalRegistry, ManifestationRecord, SourceRecord
-from .segment import PassageDerivative, SegmentationRule, _refuse_path_shaped, declared_language, segment
+from .segment import (
+    PassageDerivative,
+    SegmentationRule,
+    _refuse_path_shaped,
+    declared_language,
+    segment,
+)
 from .storage import DerivedStore, StorageUri
 
 
@@ -33,14 +43,6 @@ def _line(value: object) -> bytes:
     return (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode(
         "ascii"
     )
-
-
-_SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", re.ASCII)
-
-
-def _require_tool_version(value: str) -> None:
-    if not isinstance(value, str) or _SEMVER.fullmatch(value) is None:
-        raise ValueError("tool_version must match major.minor.patch")
 
 
 def _passage_payload(passage: PassageDerivative) -> dict[str, object]:
@@ -66,8 +68,6 @@ class CorpusDerivatives:
     tool_version: str
     source_id: str
     manifestation_id: str
-    rights_class: str
-    public_export_allowed: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,8 +97,8 @@ def derive_corpus(
         raise TypeError("derive_corpus requires a NormalisationConfig")
     _refuse_path_shaped(source.source_id, "source_id")
     _refuse_path_shaped(manifestation.manifestation_id, "manifestation_id")
-    _require_tool_version(config.version)
-    _require_tool_version(tool_version)
+    require_semver(config.version, "config.version")
+    require_semver(tool_version)
     normalised = normalise_master(master_bytes, config)
     passages = segment(
         normalised,
@@ -109,13 +109,7 @@ def derive_corpus(
     )
     figure_rows = figures(manifestation)
     language = declared_language(source)
-    admitted_page_range = (
-        f"{manifestation.page_anchor_start}..{manifestation.page_anchor_end}"
-        if rule == "page_anchored_blocks_v1"
-        and manifestation.page_anchor_start
-        and manifestation.page_anchor_end
-        else None
-    )
+    page_range = passages[0].human_anchor.page if passages else None
     authority_facts = {
         "source_id": source.source_id,
         "manifestation_id": manifestation.manifestation_id,
@@ -137,9 +131,10 @@ def derive_corpus(
         **config.model_dump(mode="python"),
         "config_fingerprint": config.fingerprint,
         "rule": rule,
-        "page_range": admitted_page_range,
+        "page_range": page_range,
         "tool_version": tool_version,
         "language_fingerprint": language.fingerprint,
+        "unidata_version": unicodedata.unidata_version,
         **authority_facts,
     }
     json_keys = {
@@ -222,8 +217,6 @@ def derive_corpus(
         tool_version=tool_version,
         source_id=source.source_id,
         manifestation_id=manifestation.manifestation_id,
-        rights_class=manifestation.rights_class,
-        public_export_allowed=manifestation.public_export_allowed,
     )
 
 
@@ -243,7 +236,14 @@ def _artifact(
 def _same_artifact(existing: DerivedArtifact, candidate: DerivedArtifact) -> bool:
     return all(
         getattr(existing, field) == getattr(candidate, field)
-        for field in ("id", "parent_digests", "transform_kind", "transform_version", "artifact_content_hash")
+        for field in (
+            "id",
+            "parent_digests",
+            "transform_kind",
+            "transform_version",
+            "derivation_key",
+            "artifact_content_hash",
+        )
     )
 
 
@@ -258,7 +258,7 @@ def _ledger_master(database: Database, source_id: str, manifestation_id: str) ->
               and node_name = 'albedo_normalise'
               and kind = 'NODE_COMPLETED'
               and storage_uri is not null
-            order by sequence desc, recorded_at desc, id desc
+            order by recorded_at desc, sequence desc, id desc
             limit 1
             """,
             (source_id, manifestation_id),
@@ -272,9 +272,7 @@ def _ledger_master(database: Database, source_id: str, manifestation_id: str) ->
 def persist_corpus_derivatives(
     *,
     database: Database,
-    registry: CanonicalRegistry,
     derived_store: DerivedStore,
-    repository: DerivedArtifactRepository,
     source_id: str,
     manifestation_id: str,
     config: NormalisationConfig,
@@ -284,8 +282,10 @@ def persist_corpus_derivatives(
     """Re-derive from the ledger-bound normalised master, then persist atomically by key check."""
     if not isinstance(database, Database):
         raise TypeError("persist_corpus_derivatives requires a Database")
-    if not isinstance(registry, CanonicalRegistry):
-        raise TypeError("persist_corpus_derivatives requires a CanonicalRegistry")
+    registry = CanonicalRegistry(
+        SourceRegistryRepository(database), ManifestationRegistryRepository(database)
+    )
+    repository = DerivedArtifactRepository(database)
     source, manifestation = registry.admission(source_id, manifestation_id)
     if manifestation.sha256 is None:
         raise ValueError("admitted manifestation requires a sha256 for derivative lineage")
@@ -344,7 +344,10 @@ def persist_corpus_derivatives(
     )
     existing_by_name: dict[str, DerivedArtifact | None] = {}
     for name, _, candidate in candidates:
-        existing = repository.find_by_derivation_key(candidate.derivation_key)
+        existing_rows = repository.rows_by_derivation_key(candidate.derivation_key)
+        if len(existing_rows) > 1:
+            raise ValueError(f"derivation key collision: {candidate.derivation_key}")
+        existing = existing_rows[0] if existing_rows else None
         if existing is not None and not _same_artifact(existing, candidate):
             raise ValueError(f"derivation key collision: {candidate.derivation_key}")
         existing_by_name[name] = existing
@@ -397,7 +400,10 @@ class MasterBlobReader(BlobReader):
         if not 0 <= start < end:
             raise ValueError("MasterBlobReader requires 0 <= start < end")
         try:
-            with self._path(storage_uri).open("rb") as stream:
+            path = self._path(storage_uri)
+            if end > path.stat().st_size:
+                raise ValueError("MasterBlobReader end must not exceed the master length")
+            with path.open("rb") as stream:
                 stream.seek(start)
                 return stream.read(end - start)
         except BlobOffline:
@@ -462,19 +468,31 @@ def read_back(passage: PassageDerivative, reader: BlobReader) -> QuoteLintResult
 def passage_citation(
     passage: PassageDerivative,
     *,
-    registry: CanonicalRegistry,
+    database: Database,
     recorded_at: str,
 ) -> Citation:
     """Build the CAP-004 citation whose range quote-lint resolves through the master reader."""
     if not isinstance(passage, PassageDerivative):
         raise TypeError("passage must be a PassageDerivative")
-    if not isinstance(registry, CanonicalRegistry):
-        raise TypeError("passage_citation requires a CanonicalRegistry")
+    if not isinstance(database, Database):
+        raise TypeError("passage_citation requires a Database")
+    registry = CanonicalRegistry(
+        SourceRegistryRepository(database), ManifestationRegistryRepository(database)
+    )
+    repository = DerivedArtifactRepository(database)
     source, manifestation = registry.admission(passage.source_id, passage.manifestation_id)
     if passage.source_id != source.source_id or passage.manifestation_id != manifestation.manifestation_id:
         raise ValueError("passage ids do not match the canonical admission")
     if hashlib.sha256(passage.master).hexdigest() != passage.content_digest:
         raise ValueError("passage content_digest does not match the canonical admission")
+    if manifestation.sha256 is None:
+        raise ValueError("admitted manifestation requires a sha256 for citation provenance")
+    _master_uri, ledger_digest = _ledger_master(database, passage.source_id, passage.manifestation_id)
+    matching_artifacts = repository.find_by_content_hash("normalisation", passage.content_digest)
+    if not any(
+        artifact.parent_digests == (manifestation.sha256, ledger_digest) for artifact in matching_artifacts
+    ):
+        raise ValueError("passage master is not a persisted derivative of the admitted manifestation")
     if source.work is None or source.edition is None:
         raise ValueError("citation requires source work and edition")
     return Citation(

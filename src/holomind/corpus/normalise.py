@@ -8,10 +8,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, field_validator
+
+_SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", re.ASCII)
+
+
+def require_semver(value: str, field: str = "tool_version") -> str:
+    """Require the one frozen ASCII ``major.minor.patch`` spelling used by corpus transforms."""
+    if not isinstance(value, str) or _SEMVER.fullmatch(value) is None:
+        raise ValueError(f"{field} must match major.minor.patch")
+    return value
 
 
 class NormalisationConfig(BaseModel):
@@ -22,7 +32,12 @@ class NormalisationConfig(BaseModel):
     unicode_form: Literal["NFC"] = "NFC"
     line_endings: Literal["LF"] = "LF"
     strip_bom: bool = True
-    version: str = Field(default="1.0.0", pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+    version: str = "1.0.0"
+
+    @field_validator("version")
+    @classmethod
+    def version_is_semver(cls, value: str) -> str:
+        return require_semver(value, "version")
 
     @property
     def fingerprint(self) -> str:

@@ -15,12 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..domain.documentary import HumanAnchor
 from ..domain.identity import derivation_key
-from .normalise import NormalisedMaster
+from .normalise import NormalisedMaster, require_semver
 from .registry import ManifestationRecord, SourceRecord
 
 SegmentationRule = Literal["paragraph_blocks_v1", "page_anchored_blocks_v1", "synthetic_witness_v1"]
 _DECLARED_RULE = "declared-rule:registry-source-language-v1"
-_SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", re.ASCII)
 
 
 def _refuse_path_shaped(value: str, field: str) -> None:
@@ -31,15 +30,11 @@ def _refuse_path_shaped(value: str, field: str) -> None:
         or value.startswith(("/", "~", "\\"))
         or "/" in value
         or "\\" in value
+        or ".." in value
         or value.lower().startswith("file:")
         or re.match(r"^[A-Za-z]:", value) is not None
     ):
         raise ValueError(f"{field} must not be path-shaped")
-
-
-def _require_tool_version(value: str) -> None:
-    if not isinstance(value, str) or _SEMVER.fullmatch(value) is None:
-        raise ValueError("tool_version must match major.minor.patch")
 
 
 class LanguageRecord(BaseModel):
@@ -195,7 +190,7 @@ def segment(
         raise ValueError("unknown segmentation rule")
     _refuse_path_shaped(source.source_id, "source_id")
     _refuse_path_shaped(manifestation.manifestation_id, "manifestation_id")
-    _require_tool_version(tool_version)
+    require_semver(tool_version)
     language = declared_language(source)
     page = _admitted_page_range(manifestation) if rule == "page_anchored_blocks_v1" else None
     result: list[PassageDerivative] = []
