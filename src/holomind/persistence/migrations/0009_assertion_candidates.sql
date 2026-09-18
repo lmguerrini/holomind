@@ -50,16 +50,29 @@ create trigger refuse_mutation before update or delete on candidate_event
   for each row execute function refuse_canonical_mutation();
 
 -- An assertion row is a store invariant, not merely an application-layer promise: approval requires an
--- accepted review decision naming the very row being written, checked here so a caller composing
--- repositories directly (or a raw SQL insert) cannot state an approval the review path never made.
+-- active, transaction-scoped approval context naming the very row being written (set only by
+-- ``holomind.distiller.review.approve``, and gone again at commit or rollback), a validated candidate row
+-- with no recorded refusals, and an accepted review decision naming both the candidate and its reviewer --
+-- so a caller composing repositories directly (or a raw SQL insert) cannot state an approval the review
+-- path never made.
 create or replace function refuse_unreviewed_approval() returns trigger as $$
 begin
-  if new.status = 'approved' and not exists (
-    select 1 from review_decision
-    where record->>'candidate_id' = new.id
-      and record->>'decision' = 'accepted'
+  if new.status = 'approved' and not (
+    current_setting('holomind.review_verified', true) = new.id
+    and exists (
+      select 1 from assertion_candidate
+      where id = new.id
+        and disposition = 'proposed'
+        and jsonb_array_length(record->'refusals') = 0
+    )
+    and exists (
+      select 1 from review_decision
+      where record->>'candidate_id' = new.id
+        and record->>'decision' = 'accepted'
+        and record->>'reviewer_id' = new.provenance->>'reviewer_id'
+    )
   ) then
-    raise exception 'assertion % is approved without an accepted review decision naming it', new.id;
+    raise exception 'assertion % is approved without an active, reviewed approval', new.id;
   end if;
   return new;
 end;

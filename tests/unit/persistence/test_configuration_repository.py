@@ -47,6 +47,28 @@ def test_configuration_insert_round_trips_and_stamps_temporal_columns(database, 
         assert cursor.fetchone() == ("2000-01-01", "undetermined")
 
 
+def test_configuration_citation_content_differing_from_its_stored_row_is_refused(
+    database, stored_manifestation_id
+) -> None:
+    from holomind.persistence.repositories import CitationRepository
+
+    stored = CitationRepository(database).insert(
+        Citation(
+            id=f"citation.synthetic.configuration.{mint_id()}", manifestation_id=stored_manifestation_id,
+            content_digest="0" * 64, start_byte=0, end_byte=1, quoted_text="S", language="en",
+            temporal_answer="undetermined", recorded_at="1970-01-01T00:00:00Z", work="Synthetic",
+            edition="Synthetic",
+        )
+    )
+    substituted = stored.model_copy(update={"quoted_text": "A different substituted quote."})
+    record = _configuration(substituted)
+    with pytest.raises(ValueError, match="configuration citation differs from its stored row"):
+        ConfigurationRepository(database).insert(record)
+    with database.transaction() as cursor:
+        cursor.execute("select count(*) from configuration where id = %s", (record.id,))
+        assert cursor.fetchone()[0] == 0
+
+
 def test_configuration_absent_citation_is_refused_without_a_row(database, stored_manifestation_id) -> None:
     citation = Citation(
         id=f"citation.synthetic.absent.{mint_id()}", manifestation_id=stored_manifestation_id, content_digest="0" * 64,

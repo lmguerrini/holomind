@@ -203,9 +203,9 @@ def test_a_citation_naming_a_stored_manifestation_round_trips(
 def test_a_citation_naming_an_admitted_registry_manifestation_round_trips(database: Database) -> None:
     source_id = mint_id()
     manifestation_id = mint_id()
-    # The store binds a citation's rights facts to the named registry manifestation's own record (D-141):
-    # this fixture's manifestation_record row carries the same rights shape ``_citation``'s defaults do,
-    # so the round trip below exercises reference existence, not that (separately pinned) rights guard.
+    # The store binds a citation's rights facts to the named registry manifestation's own record: this
+    # fixture's manifestation_record row carries the same rights shape ``_citation``'s defaults do, so
+    # the round trip below exercises reference existence, not that (separately pinned) rights guard.
     with database.transaction() as cursor:
         cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
         cursor.execute(

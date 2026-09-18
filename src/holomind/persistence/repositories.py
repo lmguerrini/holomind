@@ -544,32 +544,56 @@ class AssertionRepository(_AppendOnlyRepository[Assertion]):
                 )
                 if not cursor.fetchone()[0]:
                     raise ValueError("approved assertion requires an accepted review decision naming its candidate and reviewer")
-                cursor.execute("select record from assertion_candidate where id = %s", (record.id,))
+                # Only a transaction that has run every one of ``review.approve``'s own checks -- the sole
+                # place that sets this transaction-local setting -- may write an approved row; a caller
+                # composing repositories directly, or in a later transaction, finds it gone (it vanishes at
+                # commit or rollback, and nothing else in the product sets it).
+                cursor.execute("select current_setting('holomind.review_verified', true)")
+                (context,) = cursor.fetchone()
+                if context != record.id:
+                    raise ValueError("approved assertion requires an active review approval")
+                cursor.execute("select disposition, record from assertion_candidate where id = %s", (record.id,))
                 candidate_row = cursor.fetchone()
-                if candidate_row is None or not isinstance(candidate_row[0], Mapping):
+                if candidate_row is None or not isinstance(candidate_row[1], Mapping):
                     raise ValueError("approved assertion must match its validated candidate")
-                candidate_record = candidate_row[0]
-                # A refused or later-altered candidate can then not be promoted by composing repositories
-                # directly: the stored candidate's own validated shape must equal the assertion being
-                # written, field for field, compared as JSON so a nested reordering does not fool it.
-                if candidate_record.get("refusals"):
+                disposition, candidate_record = candidate_row
+                # A refused, unproposed or later-altered candidate can then not be promoted by composing
+                # repositories directly: the stored candidate's own validated shape must equal the
+                # assertion being written, field for field, compared as JSON so a nested reordering does
+                # not fool it -- every field the candidate declares, not only a subset of them.
+                if disposition != "proposed" or candidate_record.get("refusals"):
                     raise ValueError("approved assertion must match its validated candidate")
-                matched_scalars = ("statement", "claim_type", "grounding_mode", "reading_layer")
+                matched_fields = (
+                    "statement", "predicate", "participants", "claim_type", "reading_layer",
+                    "grounding_mode", "axes", "noetic_facet", "temporal", "interpretation_boundary",
+                    "visibility", "rights_class", "public_export_allowed",
+                )
                 candidate_evidence = candidate_record.get("evidence")
                 candidate_evidence_ids = (
                     [item.get("id") for item in candidate_evidence if isinstance(item, Mapping)]
                     if isinstance(candidate_evidence, list)
                     else None
                 )
-                matches = all(
+                candidate_evidence_by_id = (
+                    {item.get("id"): item for item in candidate_evidence if isinstance(item, Mapping)}
+                    if isinstance(candidate_evidence, list)
+                    else {}
+                )
+                _excluded_citation_fields = {"recorded_at", "supersedes"}
+                evidence_matches = json.dumps(candidate_evidence_ids) == json.dumps(evidence_ids) and all(
+                    {key: value for key, value in citation.items() if key not in _excluded_citation_fields}
+                    == {
+                        key: value
+                        for key, value in candidate_evidence_by_id.get(citation.get("id"), {}).items()
+                        if key not in _excluded_citation_fields
+                    }
+                    for citation in payload["evidence"]
+                )
+                matches = evidence_matches and all(
                     json.dumps(candidate_record.get(field), sort_keys=True)
-                    == json.dumps(getattr(record, field), sort_keys=True)
-                    for field in matched_scalars
-                ) and json.dumps(candidate_record.get("predicate"), sort_keys=True) == json.dumps(
-                    payload["predicate"], sort_keys=True
-                ) and json.dumps(candidate_record.get("participants"), sort_keys=True) == json.dumps(
-                    payload["participants"], sort_keys=True
-                ) and json.dumps(candidate_evidence_ids) == json.dumps(evidence_ids)
+                    == json.dumps(payload.get(field), sort_keys=True)
+                    for field in matched_fields
+                )
                 if not matches:
                     raise ValueError("approved assertion must match its validated candidate")
             # The evidence column is an array of citation ids with no foreign key behind it; the read
@@ -736,6 +760,17 @@ class ConfigurationRepository(_AppendOnlyRepository[Configuration]):
                 "cites",
                 "citation",
             )
+            # A configuration embeds its own copy of each citation it cites; the store already refuses an
+            # id no citation row holds (above), and here refuses one whose embedded content differs from
+            # the row stored under that id -- a configuration can otherwise carry a different digest,
+            # quote, range or rights fact under a citation id a reader would trust as the reviewed one.
+            citations = CitationRepository(self._db)
+            for citation in record.evidence:
+                stored_citation = citations.get(citation.id)
+                if stored_citation is not None and stored_citation.model_dump(
+                    mode="json", exclude={"recorded_at", "supersedes"}
+                ) != citation.model_dump(mode="json", exclude={"recorded_at", "supersedes"}):
+                    raise ValueError("configuration citation differs from its stored row")
             cursor.execute(
                 """
                 insert into configuration (
