@@ -203,13 +203,87 @@ def test_a_citation_naming_a_stored_manifestation_round_trips(
 def test_a_citation_naming_an_admitted_registry_manifestation_round_trips(database: Database) -> None:
     source_id = mint_id()
     manifestation_id = mint_id()
+    # The store binds a citation's rights facts to the named registry manifestation's own record (D-141):
+    # this fixture's manifestation_record row carries the same rights shape ``_citation``'s defaults do,
+    # so the round trip below exercises reference existence, not that (separately pinned) rights guard.
     with database.transaction() as cursor:
         cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
         cursor.execute(
             "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
-            (manifestation_id, source_id, Jsonb({})),
+            (
+                manifestation_id,
+                source_id,
+                Jsonb(
+                    {
+                        "rights_class": "RIGHTS_REVIEW_REQUIRED",
+                        "public_export_allowed": False,
+                        "licence_id": None,
+                        "rights_statement": None,
+                        "rights_evidence": None,
+                    }
+                ),
+            ),
         )
     inserted = CitationRepository(database).insert(_citation(manifestation_id))
+    assert CitationRepository(database).get(inserted.id) == inserted
+
+
+def test_a_citation_inventing_public_rights_on_a_private_registry_manifestation_is_refused(
+    database: Database,
+) -> None:
+    source_id = mint_id()
+    manifestation_id = mint_id()
+    with database.transaction() as cursor:
+        cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
+        cursor.execute(
+            "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
+            (
+                manifestation_id,
+                source_id,
+                Jsonb(
+                    {
+                        "rights_class": "PRIVATE_RESEARCH_ONLY",
+                        "public_export_allowed": False,
+                        "licence_id": None,
+                        "rights_statement": None,
+                        "rights_evidence": None,
+                    }
+                ),
+            ),
+        )
+    invented = _citation(manifestation_id, rights_class="PUBLIC_DOMAIN", public_export_allowed=True)
+    with pytest.raises(ValueError, match="citation rights_class differs from admitted manifestation"):
+        CitationRepository(database).insert(invented)
+    assert _row_count(database, "citation", invented.id) == 0
+
+
+def test_a_citation_naming_a_retired_registry_manifestation_is_refused(database: Database) -> None:
+    source_id = mint_id()
+    retired_id = mint_id()
+    active_id = mint_id()
+    rights = {
+        "rights_class": "RIGHTS_REVIEW_REQUIRED",
+        "public_export_allowed": False,
+        "licence_id": None,
+        "rights_statement": None,
+        "rights_evidence": None,
+    }
+    with database.transaction() as cursor:
+        cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
+        cursor.execute(
+            "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
+            (retired_id, source_id, Jsonb(rights)),
+        )
+        cursor.execute(
+            "insert into manifestation_record (id, supersedes, source_id, record) values (%s, %s, %s, %s)",
+            (active_id, retired_id, source_id, Jsonb(rights)),
+        )
+    retired_citation = _citation(retired_id)
+    with pytest.raises(ValueError, match="citation names a retired manifestation"):
+        CitationRepository(database).insert(retired_citation)
+    assert _row_count(database, "citation", retired_citation.id) == 0
+    active_citation = _citation(active_id)
+    inserted = CitationRepository(database).insert(active_citation)
     assert CitationRepository(database).get(inserted.id) == inserted
 
 

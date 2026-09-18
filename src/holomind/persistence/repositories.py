@@ -20,6 +20,7 @@ did not see stored.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
@@ -271,6 +272,33 @@ class CitationRepository(_AppendOnlyRepository[Citation]):
                 "names",
                 "manifestation",
             )
+            # A citation naming a registry manifestation (as opposed to a CDM digital_manifestation, whose
+            # semantics are unchanged) is bound to that manifestation's own facts here, at the write
+            # itself: an approval path that skipped this check could otherwise mint a citation with
+            # invented public rights, or one still pointing at a manifestation a later admission retired.
+            cursor.execute(
+                "select record from manifestation_record where id = %s", (record.manifestation_id,)
+            )
+            manifestation_row = cursor.fetchone()
+            if manifestation_row is not None:
+                cursor.execute(
+                    "select exists(select 1 from manifestation_record where supersedes = %s)",
+                    (record.manifestation_id,),
+                )
+                if cursor.fetchone()[0]:
+                    raise ValueError("citation names a retired manifestation")
+                manifestation_record = manifestation_row[0]
+                if not isinstance(manifestation_record, Mapping):
+                    raise TypeError("manifestation_record row has no object record")
+                for field in (
+                    "rights_class",
+                    "public_export_allowed",
+                    "licence_id",
+                    "rights_statement",
+                    "rights_evidence",
+                ):
+                    if getattr(record, field) != manifestation_record.get(field):
+                        raise ValueError(f"citation {field} differs from admitted manifestation")
             if record.translation_segment_id is not None:
                 _refuse_absent(
                     cursor,
@@ -516,6 +544,34 @@ class AssertionRepository(_AppendOnlyRepository[Assertion]):
                 )
                 if not cursor.fetchone()[0]:
                     raise ValueError("approved assertion requires an accepted review decision naming its candidate and reviewer")
+                cursor.execute("select record from assertion_candidate where id = %s", (record.id,))
+                candidate_row = cursor.fetchone()
+                if candidate_row is None or not isinstance(candidate_row[0], Mapping):
+                    raise ValueError("approved assertion must match its validated candidate")
+                candidate_record = candidate_row[0]
+                # A refused or later-altered candidate can then not be promoted by composing repositories
+                # directly: the stored candidate's own validated shape must equal the assertion being
+                # written, field for field, compared as JSON so a nested reordering does not fool it.
+                if candidate_record.get("refusals"):
+                    raise ValueError("approved assertion must match its validated candidate")
+                matched_scalars = ("statement", "claim_type", "grounding_mode", "reading_layer")
+                candidate_evidence = candidate_record.get("evidence")
+                candidate_evidence_ids = (
+                    [item.get("id") for item in candidate_evidence if isinstance(item, Mapping)]
+                    if isinstance(candidate_evidence, list)
+                    else None
+                )
+                matches = all(
+                    json.dumps(candidate_record.get(field), sort_keys=True)
+                    == json.dumps(getattr(record, field), sort_keys=True)
+                    for field in matched_scalars
+                ) and json.dumps(candidate_record.get("predicate"), sort_keys=True) == json.dumps(
+                    payload["predicate"], sort_keys=True
+                ) and json.dumps(candidate_record.get("participants"), sort_keys=True) == json.dumps(
+                    payload["participants"], sort_keys=True
+                ) and json.dumps(candidate_evidence_ids) == json.dumps(evidence_ids)
+                if not matches:
+                    raise ValueError("approved assertion must match its validated candidate")
             # The evidence column is an array of citation ids with no foreign key behind it; the read
             # side (_from_row) refuses an id with no stored row, so the write side must never admit one.
             _refuse_absent(cursor, "assertion", record.id, ("citation",), evidence_ids, "cites", "citation")

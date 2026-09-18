@@ -298,7 +298,11 @@ def test_a_forged_stamp_is_replaced_by_the_server_instant(database: Database, ta
 def test_every_append_only_table_carries_its_three_guard_triggers(database: Database, table: str) -> None:
     """refuse_mutation (before update or delete, per row), refuse_truncate (before truncate, per
     statement) and the stamping trigger (before insert, per row), each bound to its own function --
-    pinned by reflection so a trigger dropped from a table a pair statement masks is still caught."""
+    pinned by reflection so a trigger dropped from a table a pair statement masks is still caught.
+
+    ``assertion`` carries a fourth guard, ``refuse_unreviewed_approval`` (before insert or update, per
+    row): an approved row is a store invariant at the table itself, not only through the repository that
+    usually writes it."""
     with database.transaction() as cursor:
         cursor.execute(
             """
@@ -312,7 +316,10 @@ def test_every_append_only_table_carries_its_three_guard_triggers(database: Data
         )
         triggers = {name: (tgtype, function) for name, tgtype, function in cursor.fetchall()}
     stamp_function = _STAMP_FUNCTION.get(table, "stamp_recorded_at")
-    assert set(triggers) == {"refuse_mutation", "refuse_truncate", stamp_function}
+    expected = {"refuse_mutation", "refuse_truncate", stamp_function}
+    if table == "assertion":
+        expected.add("refuse_unreviewed_approval")
+    assert set(triggers) == expected
     mutation_type, mutation_function = triggers["refuse_mutation"]
     assert mutation_type & (_ROW | _BEFORE | _UPDATE | _DELETE) == _ROW | _BEFORE | _UPDATE | _DELETE
     assert mutation_function == "refuse_canonical_mutation"
@@ -323,6 +330,10 @@ def test_every_append_only_table_carries_its_three_guard_triggers(database: Data
     stamp_type, stamp_bound_function = triggers[stamp_function]
     assert stamp_type & (_ROW | _BEFORE | _INSERT) == _ROW | _BEFORE | _INSERT
     assert stamp_bound_function == stamp_function
+    if table == "assertion":
+        approval_type, approval_function = triggers["refuse_unreviewed_approval"]
+        assert approval_type & (_ROW | _BEFORE | _INSERT | _UPDATE) == _ROW | _BEFORE | _INSERT | _UPDATE
+        assert approval_function == "refuse_unreviewed_approval"
 
 
 def test_operational_pointer_is_the_single_mutable_table(database: Database) -> None:

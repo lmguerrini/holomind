@@ -269,6 +269,12 @@ def _ledger_master(database: Database, source_id: str, manifestation_id: str) ->
     return StorageUri.parse(str(row[0])), str(row[1])
 
 
+def admitted_master(database: Database, source_id: str, manifestation_id: str) -> tuple[StorageUri, str]:
+    """Public name for :func:`_ledger_master`: the ledger-bound normalised master's storage location and
+    content digest, for callers outside this module that need to bind against the same lineage."""
+    return _ledger_master(database, source_id, manifestation_id)
+
+
 def persist_corpus_derivatives(
     *,
     database: Database,

@@ -48,3 +48,22 @@ create trigger refuse_truncate before truncate on candidate_event
   for each statement execute function refuse_canonical_mutation();
 create trigger refuse_mutation before update or delete on candidate_event
   for each row execute function refuse_canonical_mutation();
+
+-- An assertion row is a store invariant, not merely an application-layer promise: approval requires an
+-- accepted review decision naming the very row being written, checked here so a caller composing
+-- repositories directly (or a raw SQL insert) cannot state an approval the review path never made.
+create or replace function refuse_unreviewed_approval() returns trigger as $$
+begin
+  if new.status = 'approved' and not exists (
+    select 1 from review_decision
+    where record->>'candidate_id' = new.id
+      and record->>'decision' = 'accepted'
+  ) then
+    raise exception 'assertion % is approved without an accepted review decision naming it', new.id;
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger refuse_unreviewed_approval before insert or update on assertion
+  for each row execute function refuse_unreviewed_approval();
