@@ -3,7 +3,7 @@
     {
       "conditions": {
         "corpus_revision_digest": "f88305267541ec54d95916584be441db01a10ff5895a40563599ca87b9919197",
-        "fingerprint": "676d520927d69d2613e5531a87a95691ad5d751902321f47feaf28b1cc02f2a1",
+        "index_fingerprint": "676d520927d69d2613e5531a87a95691ad5d751902321f47feaf28b1cc02f2a1",
         "k": 10
       },
       "forbidden_hits": [],
@@ -13,7 +13,7 @@
     {
       "conditions": {
         "corpus_revision_digest": "f88305267541ec54d95916584be441db01a10ff5895a40563599ca87b9919197",
-        "fingerprint": "676d520927d69d2613e5531a87a95691ad5d751902321f47feaf28b1cc02f2a1",
+        "index_fingerprint": "676d520927d69d2613e5531a87a95691ad5d751902321f47feaf28b1cc02f2a1",
         "k": 10
       },
       "forbidden_hits": [],
@@ -23,7 +23,7 @@
     {
       "conditions": {
         "corpus_revision_digest": "f88305267541ec54d95916584be441db01a10ff5895a40563599ca87b9919197",
-        "fingerprint": "676d520927d69d2613e5531a87a95691ad5d751902321f47feaf28b1cc02f2a1",
+        "index_fingerprint": "676d520927d69d2613e5531a87a95691ad5d751902321f47feaf28b1cc02f2a1",
         "k": 10
       },
       "forbidden_hits": [],

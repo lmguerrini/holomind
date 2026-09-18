@@ -10,12 +10,14 @@ from datetime import UTC, datetime
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..corpus.derivatives import admitted_master
+from ..corpus.derivatives import admitted_master, verify_passage_bytes
 from ..corpus.persistence import ManifestationRegistryRepository, SourceRegistryRepository
 from ..corpus.registry import CanonicalRegistry
+from ..corpus.segment import PassageDerivative
 from ..corpus.storage import DerivedStore, StorageUri
 from ..persistence.database import Database
 from ..persistence.repositories import DerivedArtifactRepository
+from ..provenance.blob import BlobReader
 from .embeddings import EmbeddingBackend
 
 _BATCH_SIZE = 64
@@ -182,14 +184,46 @@ _PASSAGE_FIELDS = frozenset(
         "id",
         "source_id",
         "manifestation_id",
+        "extraction_revision",
         "content_digest",
         "start_byte",
         "end_byte",
+        "human_anchor",
         "language",
         "text",
         "derivation_key",
     )
 )
+
+
+def _verify_admitted_bytes(passage: Mapping[str, object], reader: BlobReader) -> None:
+    """Independently prove the persisted row still reproduces the admitted master bytes.
+
+    ``PassageDerivative.model_construct`` shapes the persisted row into the type
+    ``verify_passage_bytes`` requires without re-deriving trust from the row's own
+    fields (there is no ``master`` to validate against here); the reader alone,
+    resolving the manifestation's admitted content_digest, decides GREEN or RED.
+    """
+    derivative = PassageDerivative.model_construct(
+        id=str(passage["id"]),
+        source_id=str(passage["source_id"]),
+        manifestation_id=str(passage["manifestation_id"]),
+        extraction_revision=str(passage["extraction_revision"]),
+        content_digest=str(passage["content_digest"]),
+        start_byte=int(passage["start_byte"]),
+        end_byte=int(passage["end_byte"]),
+        human_anchor=passage.get("human_anchor"),
+        language=passage["language"],
+        aliases=tuple(passage.get("aliases", ())),
+        text=str(passage["text"]),
+        derivation_key=str(passage["derivation_key"]),
+        master=b"",
+    )
+    result = verify_passage_bytes(derivative, reader)
+    if result.status != "GREEN":
+        raise ValueError(
+            f"passage {derivative.id} failed byte verification: {result.status} ({result.detail})"
+        )
 
 
 def _passages_for_admission(
@@ -209,8 +243,10 @@ def _passages_for_admission(
         try:
             with derived_store.open(uri) as stream:
                 rows = tuple(json.loads(line) for line in stream.read().splitlines() if line)
-        except (OSError, ValueError, json.JSONDecodeError):
-            continue
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            raise ValueError(
+                f"a segmentation artifact for {source_id}/{manifestation_id} could not be read or parsed: {error}"
+            ) from error
         if not rows or not all(isinstance(row, Mapping) and _PASSAGE_FIELDS <= set(row) for row in rows):
             continue
         if all(
@@ -222,7 +258,9 @@ def _passages_for_admission(
             matches.append(rows)
     if len(matches) > 1:
         raise ValueError(f"multiple persisted passages artifacts match {source_id}/{manifestation_id}")
-    return matches[0] if matches else ()
+    if not matches:
+        raise ValueError(f"no persisted passages artifact is recorded for {source_id}/{manifestation_id}")
+    return matches[0]
 
 
 def build_index(
@@ -231,8 +269,14 @@ def build_index(
     backend: EmbeddingBackend,
     *,
     manifestation_ids: tuple[str, ...],
+    reader: BlobReader,
 ) -> IndexBuild:
-    """Append admitted CAP-007 passages for ``backend`` and return its idempotent build ledger row."""
+    """Append admitted CAP-007 passages for ``backend`` and return its idempotent build ledger row.
+
+    ``reader`` resolves the admitted master bytes independently of the persisted passages
+    artifact: every selected passage must reproduce its byte range there (GREEN) before it is
+    ever embedded or inserted, so a shifted or otherwise wrong locator refuses the whole build.
+    """
     if backend.dimension != 384:
         raise ValueError("the passage index requires 384-dimensional embeddings")
     sources = SourceRegistryRepository(database)
@@ -253,6 +297,7 @@ def build_index(
             manifestation_id=manifestation.manifestation_id,
             master_digest=master_digest,
         ):
+            _verify_admitted_bytes(passage, reader)
             selected.append((passage, source.tier, manifestation.rights_class, manifestation.public_export_allowed))
     selected.sort(key=lambda item: str(item[0]["derivation_key"]))
     passage_repository = PassageIndexRepository(database)

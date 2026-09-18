@@ -74,6 +74,8 @@ class OnnxSentenceTransformerBackend:
         file_name: str = "onnx/model.onnx",
         provider: str = "CPUExecutionProvider",
     ) -> None:
+        if provider != "CPUExecutionProvider":
+            raise ValueError("only the CPU execution provider is permitted")
         self._snapshot_dir = Path(snapshot_dir)
         self._model_id = model_id
         self._revision = revision

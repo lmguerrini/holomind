@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -25,18 +26,44 @@ def test_onnx_backend_refuses_an_absent_snapshot(tmp_path: Path) -> None:
         OnnxSentenceTransformerBackend(tmp_path / "missing", model_id="fixture", revision="fixture")
 
 
+def test_onnx_backend_refuses_a_non_cpu_provider_before_importing_sentence_transformers(
+    tmp_path: Path, monkeypatch
+) -> None:
+    snapshot = tmp_path / "snapshot"
+    (snapshot / "onnx").mkdir(parents=True)
+    (snapshot / "onnx" / "model.onnx").write_bytes(b"")
+    (snapshot / "tokenizer.json").write_text("{}", encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "sentence_transformers", raising=False)
+    with pytest.raises(ValueError, match="only the CPU execution provider is permitted"):
+        OnnxSentenceTransformerBackend(
+            snapshot, model_id="fixture", revision="fixture", provider="CUDAExecutionProvider"
+        )
+    assert "sentence_transformers" not in sys.modules
+
+
 @pytest.mark.skipif(
     os.environ.get("HOLOMIND_EMBEDDING_SNAPSHOT") is None,
     reason="local ONNX snapshot is not configured",
 )
 def test_onnx_backend_uses_the_configured_snapshot_offline() -> None:
     # If the environment is set, construction is intentionally not guarded: a bad cache must fail.
+    os.environ.pop("HF_HUB_OFFLINE", None)
+    os.environ.pop("TRANSFORMERS_OFFLINE", None)
     snapshot = Path(os.environ["HOLOMIND_EMBEDDING_SNAPSHOT"])
     backend = OnnxSentenceTransformerBackend(
         snapshot,
         model_id="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         revision="local",
     )
+    assert os.environ["HF_HUB_OFFLINE"] == "1"
+    assert os.environ["TRANSFORMERS_OFFLINE"] == "1"
+    second = OnnxSentenceTransformerBackend(
+        snapshot,
+        model_id="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        revision="local",
+    )
+    assert backend.fingerprint == second.fingerprint
+    assert backend._provider == "CPUExecutionProvider"
     (vector,) = backend.embed(("synthetic offline retrieval check",))
     assert len(vector) == 384
     assert sum(value * value for value in vector) == pytest.approx(1.0)

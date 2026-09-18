@@ -6,6 +6,7 @@ or a truth score; its scores only describe this reproducible index operation.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -51,7 +52,7 @@ class SeedHit(BaseModel):
 class LexicalIndexPort(Protocol):
     """The lexical half of a derived-passage index."""
 
-    def index(self, passages: tuple[object, ...]) -> None: ...
+    def index(self, passages: tuple[Mapping[str, object], ...]) -> None: ...
 
     def search(
         self, query: str, filters: RetrievalFilters | None, k: int
@@ -61,7 +62,7 @@ class LexicalIndexPort(Protocol):
 class VectorIndexPort(Protocol):
     """The vector half of a derived-passage index."""
 
-    def index(self, passages: tuple[object, ...]) -> None: ...
+    def index(self, passages: tuple[Mapping[str, object], ...]) -> None: ...
 
     def search(
         self, query: str, filters: RetrievalFilters | None, k: int
