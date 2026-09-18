@@ -15,6 +15,7 @@ from ..lens_runtime import (
     build_layout,
     lens_owns_assertion,
     own_operator_ids,
+    passage_locators_of,
     projection_derivation_key,
 )
 from ..registry import Registries
@@ -81,5 +82,6 @@ def project(
         layout=layout,
         provenance=provenance,
         provenance_axes=provenance_axes,
+        passage_locators=passage_locators_of(drawn),
         basis=basis,
     )

@@ -15,6 +15,7 @@ from ..lens_runtime import (
     build_layout,
     lens_owns_assertion,
     own_operator_ids,
+    passage_locators_of,
     projection_derivation_key,
 )
 from ..registry import Registries
@@ -69,5 +70,6 @@ def project(
         layout=build_layout(lens_record, registries),
         provenance=provenance,
         provenance_axes=provenance_axes,
+        passage_locators=passage_locators_of(drawn),
         basis="admitted assertions touching the pythagorean.ratios primitive and operator sets",
     )

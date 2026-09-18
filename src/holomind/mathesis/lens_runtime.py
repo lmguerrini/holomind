@@ -2,25 +2,28 @@
 second store and never an author of assertions.
 
 ``LensPlanner`` reads a seed (a heterogeneous sequence of admitted ``Assertion`` rows and/or bare concept
-ids) and the mathesis registries, narrows any seed assertion to what the chosen mode's own
-``view`` admits as evidence (a bare concept id is never subject to this narrowing; the excluded ones are
-recorded on the plan as ``excluded_seed_ids``, with why), activates every registered lens whose primitive
-or operator sets the admitted seed touches -- or that an explicit ``user_override`` names -- and emits a
-deterministic ``LensExecutionPlan`` carrying one ``LensActivation`` per active lens. ``ExecutionEngine``
-first refuses the whole plan, before running anything, on any L1/L2 finding (``PolicyValidator.validate_plan``);
-it then narrows the assertions it was handed the same way, refusing a duplicate id among them outright, and
+ids), refuses a duplicate assertion id among them outright, and narrows any seed assertion to what the
+chosen mode's own ``view`` admits as evidence (a bare concept id is never subject to this narrowing; the
+excluded ones are recorded on the plan as ``excluded_seed_ids``, with why), activates every registered
+lens whose primitive or operator sets the admitted seed touches -- or that an explicit ``user_override``
+names -- and emits a deterministic ``LensExecutionPlan`` carrying one ``LensActivation`` per active lens.
+``ExecutionEngine`` first refuses the whole plan, before running anything, on any L1/L2 finding
+(``PolicyValidator.validate_plan``); it then narrows the assertions it was handed the same way, refusing
+a duplicate id among them outright, and
 runs each active lens as a pure function of ``(plan, admitted assertions, registries)``, returning one
 ``LensProjection`` per lens, positionally aligned with ``plan.active_lenses`` (an entry the engine could
 not produce -- an unregistered lens, a version mismatch, or no registered project function -- is ``None``
 at that position, never omitted). ``PolicyValidator`` refuses a plan or its projections against five rules
-(L1-L5): no activation reason; an unregistered or version-mismatched lens; a canonical record standing in
-for a projection; a projection whose carried axis copy or axis-named ranking feature diverges from an
-assertion's own live axes, is incomplete, or names an id absent from the inputs; and a merged
-cross-tradition identity claim lacking an approved, academically grounded Correspondence assertion
-(``predicate.relation_family == "corresponds_to"``) among its provenance or its own ``correspondence_provenance``
--- or the same Correspondence duplicated into more than one projection's ordinary provenance instead of
-that field. None of the two classes raises on a merely-invalid policy state; every refusal is a returned,
-typed value.
+(L1-L5): no activation reason; an unregistered or version-mismatched lens, or registries that have
+drifted from the digest the plan was computed against; a canonical record standing in for a projection; a
+projection whose carried axis copy or axis-named ranking feature diverges from an assertion's own live
+axes, is incomplete, or names an ordinary or correspondence provenance id that the plan's own mode does
+not admit as evidence (every such id is resolved against ``view(assertions, plan.mode)``, never the raw
+sequence handed in); and a merged cross-tradition identity claim lacking an approved, academically
+grounded Correspondence assertion (``predicate.relation_family == "corresponds_to"``) among its provenance
+or its own ``correspondence_provenance`` -- or the same Correspondence duplicated into more than one
+projection's ordinary provenance instead of that field. None of the two classes raises on a
+merely-invalid policy state; every refusal is a returned, typed value.
 
 The engine holds no database handle anywhere in this module: it reads registries and an in-memory
 sequence of assertions and returns values, nothing more. A ``LensExecutionPlan`` here is a runtime model,
@@ -47,6 +50,7 @@ from ..epistemic.bridges import (
     cross_tradition_identity_without_academic,
 )
 from ..epistemic.modes import view
+from ..provenance.locator import Locator
 from .interfaces import LensRecord, ParameterName, ParameterValue, VersionInt
 from .registry import Registries
 from .topologies import TOPOLOGY_CLASSES
@@ -131,6 +135,11 @@ class LensProjection(BaseModel):
     grounded Correspondence assertion(s) that ground a merged cross-tradition reading this projection
     carries (L5). A Correspondence belongs here, never duplicated into the ordinary ``provenance`` of
     more than one projection -- ``PolicyValidator`` refuses that duplication by name.
+
+    ``passage_locators`` names the byte-range address of every citation behind the assertions this
+    projection drew on (``holomind.provenance.locator.Locator``, the same locator every other passage
+    address in the product uses -- never a bespoke field): filled deterministically, ordered by drawn
+    assertion id then citation id, so two runs over the same drawn content produce the identical tuple.
     """
 
     model_config = _MODEL_CONFIG
@@ -146,7 +155,7 @@ class LensProjection(BaseModel):
     provenance: tuple[CanonicalId, ...]
     provenance_axes: Mapping[CanonicalId, EpistemicAxes] = Field(default_factory=dict)
     correspondence_provenance: tuple[CanonicalId, ...] = ()
-    passage_locators: tuple[str, ...] = ()
+    passage_locators: tuple[Locator, ...] = ()
     regenerable: Literal[True] = True
     basis: str = Field(min_length=1)
 
@@ -300,11 +309,23 @@ def build_layout(lens_record: LensRecord, registries: Registries) -> tuple[LensL
     return tuple(layouts)
 
 
+def passage_locators_of(drawn_assertions: Iterable[Assertion]) -> tuple[Locator, ...]:
+    """One ``Locator`` per citation of every assertion in ``drawn_assertions``, ordered by the
+    assertion's own id then the citation's own id -- deterministic across runs, and derived from
+    nothing but the citations the drawn assertions themselves already carry."""
+    return tuple(
+        Locator.from_citation(citation)
+        for assertion in sorted(drawn_assertions, key=lambda assertion: assertion.id)
+        for citation in sorted(assertion.evidence, key=lambda citation: citation.id)
+    )
+
+
 def _assertion_content_digest(assertion: Assertion) -> dict[str, object]:
     """The fields of ``assertion`` a plan's corpus revision actually depends on: ids, statements,
-    predicates, participants, axes, status and evidence citation ids -- everything a lens could read to
-    build a projection from, nothing a plan never looks at (``recorded_at``, ``provenance``,
-    ``temporal``, and the rest are free to change without moving this digest)."""
+    predicates, participants, axes, status, grounding mode, claim type, reading layer, noetic facet,
+    visibility and evidence citation ids -- everything a lens (or the epistemic mode a plan was drawn
+    under) could read to build a projection from, nothing a plan never looks at (``recorded_at``,
+    ``provenance``, ``temporal``, and the rest are free to change without moving this digest)."""
     return {
         "id": assertion.id,
         "statement": assertion.statement,
@@ -312,6 +333,11 @@ def _assertion_content_digest(assertion: Assertion) -> dict[str, object]:
         "participants": [participant.model_dump(mode="json") for participant in assertion.participants],
         "axes": assertion.axes.model_dump(mode="json"),
         "status": assertion.status,
+        "grounding_mode": assertion.grounding_mode,
+        "claim_type": assertion.claim_type,
+        "reading_layer": assertion.reading_layer,
+        "noetic_facet": assertion.noetic_facet,
+        "visibility": assertion.visibility,
         "evidence_citation_ids": [citation.id for citation in assertion.evidence],
     }
 
@@ -320,7 +346,8 @@ def corpus_revision_digest_of(assertions: Iterable[Assertion]) -> str:
     """A sha256 over the canonical JSON of the admitted assertions actually considered: the corpus
     revision of the plan (or the content a lens actually drew on), never the registries (see
     ``registries_digest_of`` for that). Two revisions differing in even one participant, statement,
-    predicate, axis, status or evidence citation id never share this digest."""
+    predicate, axis, status, grounding mode, claim type, reading layer, noetic facet, visibility or
+    evidence citation id never share this digest."""
     payload = [_assertion_content_digest(assertion) for assertion in sorted(assertions, key=lambda assertion: assertion.id)]
     return content_hash({"admitted_assertions": payload})
 
@@ -431,7 +458,20 @@ def _cross_tradition_identity_refusal(
         return None
     traditions = _traditions(projection.preferred_entities)
     if len(traditions) < 2:
-        return None
+        unresolved = any(_tradition_of(entity_id) is None for entity_id in projection.preferred_entities)
+        if not (unresolved and len(set(projection.preferred_entities)) > 1):
+            return None
+        # The CDM participant carries no tradition of its own (the same fact the epistemic bridge
+        # layer's own B6 heuristic is built against): an identity-like merge naming more than one
+        # distinct entity id the registry does not shape into a recognised tradition is refused outright
+        # here, the same over-refusal B6 applies -- there is no recognised tradition set left for an
+        # approved Correspondence to certify reaching, so nothing can ground it.
+        return LensRefusal(
+            rule="L5",
+            lens_id=projection.lens_id,
+            message="a merged identity spanning entity ids the registry does not shape into a "
+            "tradition cannot be grounded",
+        )
     candidate_ids = tuple(projection.provenance) + tuple(projection.correspondence_provenance)
     grounded = any(
         _grounds_correspondence(assertions_by_id[assertion_id], traditions)
@@ -485,36 +525,47 @@ class LensPlanner:
         """Activate every registered lens whose primitive or operator sets the seed's *admitted*
         material touches, unless ``user_override`` suppresses it (``"-" + lens_id``) or forces a
         different lens on, recorded verbatim either way. ``seed`` may mix ``Assertion`` rows and bare
-        concept ids; the plan's own ``seed`` field carries only their ids, in the given order. Every
-        ``Assertion`` in ``seed`` is narrowed through CAP-014's own ``view(seed_assertions, mode)``
-        first: only what the mode admits as evidence contributes to activation, and a non-admitted one
-        is recorded on the plan as an ``excluded_seed_ids`` entry, with why -- a bare concept id is
-        never subject to this narrowing, it carries no status of its own."""
+        concept ids; the plan's own ``seed`` field carries only their ids, in the given order. A
+        duplicate assertion id among the seed's own ``Assertion`` rows is refused by name before
+        anything else runs (mirroring the engine's own ``_admitted_pool``), never silently resolved by
+        picking one of the rows. Once every id is confirmed unique, every ``Assertion`` in ``seed`` is
+        narrowed through the epistemic layer's own ``view(seed_assertions, mode)`` first: activation,
+        ``excluded_seed_ids`` and the corpus revision digest are all derived exclusively from the
+        unique admitted objects the view returns (looked up by id in the unique seed map), never by
+        re-scanning the raw seed against an admitted-id set -- only what the mode admits as evidence
+        contributes to activation, and a non-admitted one is recorded on the plan as an
+        ``excluded_seed_ids`` entry, with why -- a bare concept id is never subject to this narrowing,
+        it carries no status of its own."""
         if mode not in EPISTEMIC_MODE:
             raise ValueError("mode is outside the pinned epistemic vocabulary")
         seed_items = tuple(seed)
         seed_ids = tuple(item.id if isinstance(item, Assertion) else item for item in seed_items)
         seed_assertions = tuple(item for item in seed_items if isinstance(item, Assertion))
-        admitted_ids = set(view(seed_assertions, mode).evidence_ids) if seed_assertions else set()
-        admitted_by_id: dict[str, Assertion] = {}
+
+        by_id: dict[str, Assertion] = {}
         for assertion in seed_assertions:
-            if assertion.id in admitted_ids and assertion.id not in admitted_by_id:
-                admitted_by_id[assertion.id] = assertion
+            if assertion.id in by_id:
+                raise ValueError(f"duplicate assertion id {assertion.id!r} among seed assertions")
+            by_id[assertion.id] = assertion
+
+        admitted_ids = view(seed_assertions, mode).evidence_ids if seed_assertions else ()
+        admitted_pool = tuple(by_id[assertion_id] for assertion_id in admitted_ids)
+        admitted_id_set = frozenset(admitted_ids)
 
         touched: list[str] = []
         excluded: list[ExcludedSeedItem] = []
-        for item in seed_items:
-            if isinstance(item, Assertion):
-                if item.id not in admitted_ids:
-                    excluded.append(
-                        ExcludedSeedItem(
-                            assertion_id=item.id,
-                            reason=f"status {item.status!r} is not admitted as evidence under mode {mode!r}",
-                        )
+        for assertion_id, assertion in by_id.items():
+            if assertion_id not in admitted_id_set:
+                excluded.append(
+                    ExcludedSeedItem(
+                        assertion_id=assertion_id,
+                        reason=f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}",
                     )
-                    continue
-                touched.extend(assertion_touch_ids(item))
-            else:
+                )
+        for assertion in admitted_pool:
+            touched.extend(assertion_touch_ids(assertion))
+        for item in seed_items:
+            if not isinstance(item, Assertion):
                 touched.append(item)
 
         overrides = tuple(user_override) if user_override else ()
@@ -541,15 +592,12 @@ class LensPlanner:
                         activation_reason="matched " + ", ".join(matches),
                     )
                 )
-        for name, reason in forced_on.items():
-            if name not in known_ids:
-                # A user override may name a lens the registry does not know; the version is a
-                # placeholder (the registry has none to offer), and PolicyValidator flags L2 once the
-                # engine cannot produce a matching projection for it.
-                activations.append(LensActivation(lens_id=name, version=1, activation_reason=reason))
+        unknown_forced_on = sorted(set(forced_on) - known_ids)
+        if unknown_forced_on:
+            raise ValueError(f"user_override forces on a lens the registry does not know: {unknown_forced_on}")
 
         activations = tuple(sorted(activations, key=lambda activation: activation.lens_id))
-        corpus_revision_digest = corpus_revision_digest_of(admitted_by_id.values())
+        corpus_revision_digest = corpus_revision_digest_of(admitted_pool)
         registries_digest = registries_digest_of(registries)
         derivation_key = content_hash(
             {
@@ -665,6 +713,22 @@ def _ranking_feature_axis_refusal(feature: RankingFeature, assertions_by_id: Map
     return getattr(live.axes, feature.name) != feature.value
 
 
+def _registries_digest_refusal(plan: LensExecutionPlan, registries: Registries) -> LensRefusal | None:
+    """L2's registries-digest clause: the plan carries the digest of the registries it was planned
+    against, so a caller handing ``execute`` or ``validate`` a registries value that has since drifted
+    -- a renamed operator, most concretely -- is refused by name rather than silently planned and
+    validated against content the plan never actually saw."""
+    actual_digest = registries_digest_of(registries)
+    if actual_digest == plan.registries_digest:
+        return None
+    return LensRefusal(
+        rule="L2",
+        lens_id=None,
+        message=f"registries digest {actual_digest!r} does not match the plan's own "
+        f"{plan.registries_digest!r}",
+    )
+
+
 class PolicyValidator:
     """Refuses a plan or its projections against L1-L5. Every check returns typed refusals; none of
     them raises on a merely-invalid policy state (an already-malformed input is a defect for the
@@ -673,12 +737,16 @@ class PolicyValidator:
     @staticmethod
     def validate_plan(plan: LensExecutionPlan, registries: Registries) -> tuple[LensRefusal, ...]:
         """L1 and L2, computable from the plan and the registries alone, before any lens ever runs: an
-        activation with no stated reason, and a lens the registry does not carry or whose version does
-        not match the plan's own activation. ``ExecutionEngine.execute`` calls this first and refuses
-        the whole plan on any hit (raising ``LensRefused``), so neither ever reaches a lens function --
-        the design's planner -> validator -> engine order."""
+        activation with no stated reason, a lens the registry does not carry or whose version does not
+        match the plan's own activation, and the registries themselves having drifted from the digest
+        the plan was computed against. ``ExecutionEngine.execute`` calls this first and refuses the
+        whole plan on any hit (raising ``LensRefused``), so neither ever reaches a lens function -- the
+        design's planner -> validator -> engine order."""
         lenses_by_id = {lens.id: lens for lens in registries.lenses}
         refusals: list[LensRefusal] = []
+        digest_refusal = _registries_digest_refusal(plan, registries)
+        if digest_refusal is not None:
+            refusals.append(digest_refusal)
         for activation in plan.active_lenses:
             if not activation.activation_reason.strip():
                 refusals.append(
@@ -708,8 +776,13 @@ class PolicyValidator:
     ) -> tuple[LensRefusal, ...]:
         if len(projections) != len(plan.active_lenses):
             raise ValueError("projections must carry exactly one entry per active lens, in the same order")
-        assertions_by_id = {assertion.id: assertion for assertion in assertions}
+        admitted_pool = _admitted_pool(assertions, plan.mode)
+        assertions_by_id = {assertion.id: assertion for assertion in admitted_pool}
+        lenses_by_id = {lens.id: lens for lens in registries.lenses}
         refusals: list[LensRefusal] = []
+        digest_refusal = _registries_digest_refusal(plan, registries)
+        if digest_refusal is not None:
+            refusals.append(digest_refusal)
         accepted: list[LensProjection] = []
         for activation, projection in zip(plan.active_lenses, projections, strict=True):
             if not activation.activation_reason.strip():
@@ -730,6 +803,20 @@ class PolicyValidator:
                     )
                 )
                 continue
+            # ``validate`` alone (never only ``validate_plan``) must catch a non-None projection sitting
+            # at an activation the registry does not carry, or whose version does not match -- a caller
+            # could otherwise hand ``validate`` a plan/projections pair the engine itself never produced.
+            lens_record = lenses_by_id.get(activation.lens_id)
+            if lens_record is None or lens_record.version != activation.version:
+                refusals.append(
+                    LensRefusal(
+                        rule="L2",
+                        lens_id=activation.lens_id,
+                        message="a non-None projection sits at an activation the registry does not "
+                        "carry, or whose version does not match",
+                    )
+                )
+                continue
             # The first disjunct (a genuine CanonicalRecord) is subsumed by the second for every type
             # actually reachable here -- no CanonicalRecord subclass is also a LensProjection -- and is
             # kept only for a hypothetical dual subclass, and for the clearer, more specific message a
@@ -740,6 +827,16 @@ class PolicyValidator:
                         rule="L3",
                         lens_id=activation.lens_id,
                         message="a lens must return a derived LensProjection, never a canonical record",
+                    )
+                )
+                continue
+            if projection.lens_id != activation.lens_id or projection.version != activation.version:
+                refusals.append(
+                    LensRefusal(
+                        rule="L2",
+                        lens_id=activation.lens_id,
+                        message="a projection's own lens_id/version diverges from its positional "
+                        "activation",
                     )
                 )
                 continue
@@ -761,7 +858,18 @@ class PolicyValidator:
                         LensRefusal(
                             rule="L4",
                             lens_id=activation.lens_id,
-                            message=f"provenance names {assertion_id}, which is absent from the inputs",
+                            message=f"provenance names {assertion_id}, which is not admitted as "
+                            "evidence under the plan's mode",
+                        )
+                    )
+            for assertion_id in projection.correspondence_provenance:
+                if assertion_id not in assertions_by_id:
+                    refusals.append(
+                        LensRefusal(
+                            rule="L4",
+                            lens_id=activation.lens_id,
+                            message=f"correspondence_provenance names {assertion_id}, which is not "
+                            "admitted as evidence under the plan's mode",
                         )
                     )
             for assertion_id, snapshot in projection.provenance_axes.items():

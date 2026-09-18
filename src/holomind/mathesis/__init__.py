@@ -1,7 +1,9 @@
-"""Mathesis: versioned registries of primitives, operators, topologies, lenses and metrics, and the
-topology library those registries declare against. There is no lens runtime here and no execution
-plan: a ``LensRecord`` names the primitive sets, operator sets, topologies and metrics a lens draws
-on, it does not run anything."""
+"""Mathesis: versioned registries of primitives, operators, topologies, lenses and metrics, the
+topology library those registries declare against, and the lens runtime (``lens_runtime``, ``lenses``)
+that plans and executes a registered lens as a pure, database-free projection over the same canonical
+state -- never a second store, never an author of assertions. A ``LensRecord`` here still only names
+the primitive sets, operator sets, topologies and metrics a lens draws on; it carries no plan of its
+own."""
 
 from __future__ import annotations
 
