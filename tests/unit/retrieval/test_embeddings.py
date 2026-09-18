@@ -21,6 +21,17 @@ def test_hashing_backend_is_deterministic_and_l2_normalised() -> None:
     assert sum(value * value for value in first[0]) == pytest.approx(1.0)
 
 
+def test_hashing_backend_maps_cancelling_tokens_to_a_fixed_unit_vector() -> None:
+    """Two tokens hashed into the same bucket with opposite sign cancel to the zero vector before
+    normalisation; the fixed unit vector at bucket 0 keeps the backend's output unit-norm rather than
+    handing pgvector's cosine distance an undefined direction."""
+    backend = HashingBackend()
+    (vector,) = backend.embed(("w25 w35",))
+    assert sum(value * value for value in vector) == pytest.approx(1.0)
+    assert vector[0] == pytest.approx(1.0)
+    assert all(value == pytest.approx(0.0) for value in vector[1:])
+
+
 def test_onnx_backend_refuses_an_absent_snapshot(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         OnnxSentenceTransformerBackend(tmp_path / "missing", model_id="fixture", revision="fixture")

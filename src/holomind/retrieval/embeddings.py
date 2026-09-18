@@ -27,9 +27,16 @@ class EmbeddingBackend(Protocol):
 
 
 def _normalise(vector: list[float]) -> tuple[float, ...]:
+    """L2-normalise ``vector``; a vector whose hashed features cancel to exactly zero (e.g. two tokens
+    landing in the same bucket with opposite sign) has no direction to normalise, so it maps to the
+    fixed unit vector with a single 1.0 at bucket 0 rather than returning the zero vector -- pgvector's
+    HNSW index and exact scan both treat a zero vector as undefined for cosine distance."""
     length = math.sqrt(sum(value * value for value in vector))
     if length == 0.0:
-        return tuple(vector)
+        unit = [0.0] * len(vector)
+        if unit:
+            unit[0] = 1.0
+        return tuple(unit)
     return tuple(value / length for value in vector)
 
 

@@ -468,7 +468,7 @@ class DerivedArtifactRepository(_AppendOnlyRepository[DerivedArtifact]):
     def segmentation_artifacts(self) -> tuple[DerivedArtifact, ...]:
         """Return persisted segmentation artifacts in ledger order.
 
-        CAP-008 uses this bounded ledger view to locate a ``passages.jsonl``
+        Hybrid retrieval indexing uses this bounded ledger view to locate a ``passages.jsonl``
         object by its embedded admitted provenance, never by a filesystem path.
         """
         with self._db.transaction() as cursor:

@@ -50,7 +50,8 @@ class SeedHit(BaseModel):
 
 
 class LexicalIndexPort(Protocol):
-    """The lexical half of a derived-passage index."""
+    """The lexical half of a derived-passage index; ``index`` and ``search`` both act on the one
+    shared passage index table, never a channel-specific copy."""
 
     def index(self, passages: tuple[Mapping[str, object], ...]) -> None: ...
 
@@ -60,7 +61,8 @@ class LexicalIndexPort(Protocol):
 
 
 class VectorIndexPort(Protocol):
-    """The vector half of a derived-passage index."""
+    """The vector half of a derived-passage index; ``index`` and ``search`` both act on the one
+    shared passage index table, never a channel-specific copy."""
 
     def index(self, passages: tuple[Mapping[str, object], ...]) -> None: ...
 

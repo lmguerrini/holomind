@@ -7,6 +7,10 @@ and re-limits to ``k`` -- so under a restrictive filter it may contribute fewer 
 ``search()`` composes both real ports over one database; ``search_with_ports`` is the same
 composition over any ``LexicalIndexPort``/``VectorIndexPort``, the seam a fake port can stand in
 for without a database.
+
+Both ports also implement ``index(passages)`` over the single shared ``passage_index`` table: each
+calls the same enrichment-checked insert, so indexing the same rows through either port (or both)
+inserts each row once, under the table's (derivation_key, index_fingerprint) uniqueness.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..persistence.database import Database
 from .embeddings import EmbeddingBackend
-from .index import _vector_literal
+from .index import PassageIndexRepository, _vector_literal
 from .ports import LexicalIndexPort, RetrievalFilters, SeedHit, VectorIndexPort
 
 _RRF_K = 60
@@ -28,17 +32,20 @@ _CANDIDATE_COLUMNS = (
     "passage_id, manifestation_id, source_id, content_digest, start_byte, end_byte, derivation_key, "
     "index_fingerprint, language, tier, rights_class, public_export_allowed"
 )
+_DERIVATION_KEY_COLUMN = 6
+_ENRICHMENT_FIELDS = frozenset(("tier", "rights_class", "public_export_allowed", "index_fingerprint"))
 
 
 class RecallQuery(BaseModel):
-    """The measured overlap of one approximate vector result with its exact counterpart."""
+    """The measured overlap of one approximate vector result with its exact counterpart, identified by
+    ``derivation_key`` (unique per row per fingerprint; two rows can share a ``passage_id``)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     query: str
     recall_at_k: float = Field(ge=0.0, le=1.0)
-    approximate_passage_ids: tuple[str, ...]
-    exact_passage_ids: tuple[str, ...]
+    approximate_derivation_keys: tuple[str, ...]
+    exact_derivation_keys: tuple[str, ...]
 
 
 class RecallRecord(BaseModel):
@@ -129,6 +136,31 @@ def _candidate_hit(
     )
 
 
+def _index_enriched_passages(
+    database: Database, backend: EmbeddingBackend, passages: tuple[Mapping[str, object], ...]
+) -> None:
+    """The one insert both ports' ``index()`` share: each ``passage`` must already carry the
+    build-time enrichment (``tier``, ``rights_class``, ``public_export_allowed``, ``index_fingerprint``)
+    that ``_where`` filters on, refusing a row that does not. The embedding is computed here, by
+    whichever port's backend is calling: two ports (or two calls) indexing the same enriched rows under
+    the same fingerprint insert each row once, under ``passage_index``'s (derivation_key,
+    index_fingerprint) uniqueness -- there is only ever one table, never a channel-specific copy."""
+    repository = PassageIndexRepository(database)
+    for passage in passages:
+        missing = sorted(_ENRICHMENT_FIELDS - set(passage))
+        if missing:
+            raise ValueError(f"passage is missing index enrichment fields: {missing}")
+        (embedding,) = backend.embed((str(passage["text"]),))
+        repository.insert(
+            passage=passage,
+            tier=str(passage["tier"]),
+            rights_class=str(passage["rights_class"]),
+            public_export_allowed=bool(passage["public_export_allowed"]),
+            fingerprint=str(passage["index_fingerprint"]),
+            embedding=embedding,
+        )
+
+
 class PostgresLexicalIndex:
     """The real ``LexicalIndexPort`` seam: an exact GIN scan over the shared SQL filters."""
 
@@ -137,7 +169,7 @@ class PostgresLexicalIndex:
         self._backend = backend
 
     def index(self, passages: tuple[Mapping[str, object], ...]) -> None:
-        raise NotImplementedError("indexing is build_index's ledger-bound responsibility, not this port's")
+        _index_enriched_passages(self._database, self._backend, passages)
 
     def search(self, query: str, filters: RetrievalFilters | None, k: int) -> tuple[SeedHit, ...]:
         _validated_k(k)
@@ -166,7 +198,7 @@ class PostgresVectorIndex:
         self._backend = backend
 
     def index(self, passages: tuple[Mapping[str, object], ...]) -> None:
-        raise NotImplementedError("indexing is build_index's ledger-bound responsibility, not this port's")
+        _index_enriched_passages(self._database, self._backend, passages)
 
     def search(self, query: str, filters: RetrievalFilters | None, k: int) -> tuple[SeedHit, ...]:
         _validated_k(k)
@@ -251,8 +283,32 @@ def _table_scan_node(nodes: Iterable[Mapping[str, object]]) -> Mapping[str, obje
     return None
 
 
+def _current_setting(cursor: Cursor, name: str) -> str:
+    """Read back a GUC the measuring transaction itself set, rather than assume the SQL that set it
+    took effect."""
+    cursor.execute("select current_setting(%s)", (name,))
+    (value,) = cursor.fetchone()
+    return value
+
+
+def _guc_bool(value: str) -> bool:
+    return value == "on"
+
+
+def _pin_recall_ef_search(cursor: Cursor) -> None:
+    cursor.execute(f"set local hnsw.ef_search = {_HNSW_EF_SEARCH}")
+
+
 def _hnsw_reloptions(cursor: Cursor) -> dict[str, str]:
-    cursor.execute("select reloptions from pg_class where relname = %s", (_HNSW_INDEX_NAME,))
+    """The HNSW index's own ``m``/``ef_construction``, bound to the current schema: two isolated test
+    schemas (or another session's) may each hold an index of this name, so the lookup joins
+    ``pg_namespace`` and matches ``current_schema()`` rather than trusting ``relname`` alone to be
+    unique."""
+    cursor.execute(
+        "select reloptions from pg_class join pg_namespace on pg_namespace.oid = pg_class.relnamespace "
+        "where pg_namespace.nspname = current_schema() and pg_class.relname = %s",
+        (_HNSW_INDEX_NAME,),
+    )
     row = cursor.fetchone()
     if row is None or row[0] is None:
         raise ValueError("recall measurement invalid: no reloptions are recorded for the HNSW index")
@@ -271,8 +327,8 @@ def _verify_approximate_plan(cursor: Cursor, statement: str, params: list[object
     return {
         "node": scan["Node Type"],
         "index": scan["Index Name"],
-        "candidates": _HNSW_EF_SEARCH,
-        "enable_seqscan": False,
+        "candidates": int(_current_setting(cursor, "hnsw.ef_search")),
+        "enable_seqscan": _guc_bool(_current_setting(cursor, "enable_seqscan")),
     }
 
 
@@ -288,7 +344,11 @@ def _verify_exact_plan(cursor: Cursor, statement: str, params: list[object]) -> 
     scan = _table_scan_node(nodes)
     if scan is None:
         raise ValueError("recall measurement invalid: the exact plan never scanned passage_index")
-    return {"node": scan["Node Type"], "enable_indexscan": False, "enable_bitmapscan": False}
+    return {
+        "node": scan["Node Type"],
+        "enable_indexscan": _guc_bool(_current_setting(cursor, "enable_indexscan")),
+        "enable_bitmapscan": _guc_bool(_current_setting(cursor, "enable_bitmapscan")),
+    }
 
 
 def recall_at_k(
@@ -304,10 +364,24 @@ def recall_at_k(
     each run's ``explain (format json)`` plan is checked before the measurement is trusted: the
     approximate plan must show an Index Scan on ``passage_index_embedding_hnsw_idx`` and no
     sequential scan; the exact plan must show no index or bitmap scan. Either violation raises
-    rather than reporting an exact-vs-exact comparison as HNSW-vs-exact.
+    rather than reporting an exact-vs-exact comparison as HNSW-vs-exact. Every recorded GUC
+    (``hnsw.ef_search``, ``enable_seqscan``, ``enable_indexscan``, ``enable_bitmapscan``) is read back
+    with ``current_setting`` inside the transaction that used it, never assumed from the literal this
+    module asked the server to set. A measurement never runs over nothing: an empty ``queries``
+    collection, an empty index for ``backend``'s fingerprint, or a query whose exact scan returns no
+    rows each refuse. Recall identity is ``derivation_key`` (unique per row per fingerprint, matching
+    the fusion identity), never ``passage_id``, which two rows can share.
     """
     _validated_k(k)
+    queries = tuple(queries)
+    if not queries:
+        raise ValueError("recall measurement invalid: no queries were given")
     where, values = _where(None, backend.fingerprint)
+    with database.transaction() as cursor:
+        cursor.execute("select count(*) from passage_index where index_fingerprint = %s", (backend.fingerprint,))
+        (rows,) = cursor.fetchone()
+    if rows == 0:
+        raise ValueError("recall measurement invalid: the index has no rows for this fingerprint")
     approximate_sql = _vector_candidate_sql(_CANDIDATE_COLUMNS, where)
     exact_sql = _exact_vector_sql(_CANDIDATE_COLUMNS, where)
     measurements: list[RecallQuery] = []
@@ -319,39 +393,39 @@ def recall_at_k(
         (vector,) = backend.embed((query,))
         vector_literal = _vector_literal(vector)
         with database.transaction() as cursor:
-            cursor.execute(f"set local hnsw.ef_search = {_HNSW_EF_SEARCH}")
+            _pin_recall_ef_search(cursor)
             cursor.execute("set local enable_seqscan = off")
             approximate_params = [vector_literal, vector_literal, _HNSW_EF_SEARCH, *values, k]
             approximate_conditions = _verify_approximate_plan(cursor, approximate_sql, approximate_params)
             cursor.execute(approximate_sql, approximate_params)
-            approximate = tuple(str(row[0]) for row in cursor.fetchall())
+            approximate = tuple(str(row[_DERIVATION_KEY_COLUMN]) for row in cursor.fetchall())
         with database.transaction() as cursor:
             cursor.execute("set local enable_indexscan = off")
             cursor.execute("set local enable_bitmapscan = off")
             exact_params = [vector_literal, *values, k]
             exact_conditions = _verify_exact_plan(cursor, exact_sql, exact_params)
             cursor.execute(exact_sql, exact_params)
-            exact = tuple(str(row[0]) for row in cursor.fetchall())
-        recall = len(set(approximate) & set(exact)) / len(exact) if exact else 1.0
+            exact = tuple(str(row[_DERIVATION_KEY_COLUMN]) for row in cursor.fetchall())
+        if not exact:
+            raise ValueError("recall measurement invalid: the exact scan returned no rows")
+        recall = len(set(approximate) & set(exact)) / len(exact)
         measurements.append(
             RecallQuery(
                 query=query,
                 recall_at_k=recall,
-                approximate_passage_ids=approximate,
-                exact_passage_ids=exact,
+                approximate_derivation_keys=approximate,
+                exact_derivation_keys=exact,
             )
         )
-    mean = sum(item.recall_at_k for item in measurements) / len(measurements) if measurements else 0.0
+    mean = sum(item.recall_at_k for item in measurements) / len(measurements)
     with database.transaction() as cursor:
-        cursor.execute("select count(*) from passage_index where index_fingerprint = %s", (backend.fingerprint,))
-        (rows,) = cursor.fetchone()
         reloptions = _hnsw_reloptions(cursor)
     return RecallRecord(
         mean_recall=mean,
         per_query=tuple(measurements),
         conditions={
             "k": k,
-            "hnsw.ef_search": _HNSW_EF_SEARCH,
+            "hnsw.ef_search": approximate_conditions["candidates"],
             "hnsw.m": int(reloptions["m"]),
             "hnsw.ef_construction": int(reloptions["ef_construction"]),
             "rows": int(rows),

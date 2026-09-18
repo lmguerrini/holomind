@@ -1,4 +1,4 @@
-"""The CAP-008 migration is included in the immutable migration bundle."""
+"""The hybrid retrieval index migration is included in the immutable migration bundle."""
 
 import hashlib
 

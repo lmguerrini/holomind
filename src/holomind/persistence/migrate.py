@@ -43,7 +43,7 @@ MIGRATION_MANIFEST: dict[str, str] = {
     "0007_source_registry": "80374f1e8d29e4ac341bb0f11456a129fb0dd03583090568205e57987d6f7393",
     "0008_distillation_runtime": "3f2e3296f6ed40e3589cc165c62142dc78bd70d26c0c0499f0892b330de62bd3",
     "0009_assertion_candidates": "5e770de98545d03cbdada3d70de76ba342ca360b55b1a69d49938606dc321e37",
-    "0010_passage_index": "602875722998491cc3a8e19b2d3b4872e0147e29847f6445c4f4699fcdd77580",
+    "0010_passage_index": "34fa119dbcb69eda7bf73cc0e32aafe528900f32cbe5653316b7dd67c59c948e",
 }
 _DEFAULT_MANIFEST = object()
 

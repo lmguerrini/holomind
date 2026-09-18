@@ -1,4 +1,5 @@
--- Append-only hybrid retrieval index over admitted CAP-007 passage derivatives.
+-- Append-only hybrid retrieval index over admitted passage derivatives.
+-- tsv carries the passage's lexemes with positions by design (a search index, not the passage text).
 do $$
 begin
   if exists (

@@ -1,4 +1,4 @@
-"""Build the append-only hybrid index from CAP-007 ledger-bound passage derivatives."""
+"""Build the append-only hybrid index from ledger-bound passage derivatives."""
 
 from __future__ import annotations
 
@@ -271,7 +271,7 @@ def build_index(
     manifestation_ids: tuple[str, ...],
     reader: BlobReader,
 ) -> IndexBuild:
-    """Append admitted CAP-007 passages for ``backend`` and return its idempotent build ledger row.
+    """Append admitted passages for ``backend`` and return its idempotent build ledger row.
 
     ``reader`` resolves the admitted master bytes independently of the persisted passages
     artifact: every selected passage must reproduce its byte range there (GREEN) before it is
