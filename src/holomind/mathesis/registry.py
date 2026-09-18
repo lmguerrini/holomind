@@ -316,15 +316,40 @@ def _load_registry[T: CanonicalRecord](path: Path, record_type: type[T]) -> Regi
     return Registry(registry_version=payload["registry_version"], entries=tuple(entries))
 
 
+def _refuse_lens_cross_references(registries: Registries) -> None:
+    """Refuse a ``LensRecord`` naming a primitive set, operator set, topology or metric that no other
+    registry actually carries: a lens's references are checked for their shape at construction time
+    (``interfaces.py``), and for their existence here, once every registry has loaded."""
+    primitive_sets = {entry.primitive_set for entry in registries.primitives}
+    operator_sets = {entry.operator_set for entry in registries.operators}
+    topology_ids = {entry.id for entry in registries.topologies}
+    metric_ids = {entry.id for entry in registries.metrics}
+    for lens in registries.lenses:
+        for reference in lens.primitive_sets:
+            if reference not in primitive_sets:
+                raise RegistryRefusal(f"{lens.id}: primitive_sets reference {reference!r} does not exist")
+        for reference in lens.operator_sets:
+            if reference not in operator_sets:
+                raise RegistryRefusal(f"{lens.id}: operator_sets reference {reference!r} does not exist")
+        for reference in lens.topologies:
+            if reference not in topology_ids:
+                raise RegistryRefusal(f"{lens.id}: topologies reference {reference!r} does not exist")
+        for reference in lens.metrics:
+            if reference not in metric_ids:
+                raise RegistryRefusal(f"{lens.id}: metrics reference {reference!r} does not exist")
+
+
 def load_registries(root: Path) -> Registries:
     mathesis_dir = Path(root) / "fixtures" / "mathesis"
-    return Registries(
+    registries = Registries(
         primitives=_load_registry(mathesis_dir / REGISTRY_FILE_NAMES["primitives"], PrimitiveRecord),
         operators=_load_registry(mathesis_dir / REGISTRY_FILE_NAMES["operators"], OperatorRecord),
         topologies=_load_registry(mathesis_dir / REGISTRY_FILE_NAMES["topologies"], TopologyRecord),
         lenses=_load_registry(mathesis_dir / REGISTRY_FILE_NAMES["lenses"], LensRecord),
         metrics=_load_registry(mathesis_dir / REGISTRY_FILE_NAMES["metrics"], MetricRecord),
     )
+    _refuse_lens_cross_references(registries)
+    return registries
 
 
 def report(registries: Registries) -> RegistryReport:

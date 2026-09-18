@@ -51,6 +51,10 @@ FORBIDDEN_MODULES = {
 
 FORBIDDEN_CLASS_NAME_SUBSTRINGS = ("Runtime", "Executor", "Plan")
 
+# The lens runtime is the one authorized runtime-shaped module inside mathesis. Every other file in
+# the package still carries no such class.
+AUTHORIZED_RUNTIME_MODULES = frozenset({MATHESIS_ROOT / "lens_runtime.py"})
+
 
 def _find_layout_keys(value: object, found: set[str]) -> None:
     if isinstance(value, dict):
@@ -147,6 +151,8 @@ def test_relative_import_resolution_matches_a_real_import_in_the_package():
 
 def test_package_declares_no_runtime_shaped_class():
     for path in MATHESIS_ROOT.rglob("*.py"):
+        if path in AUTHORIZED_RUNTIME_MODULES:
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef):
@@ -154,6 +160,19 @@ def test_package_declares_no_runtime_shaped_class():
                     path,
                     node.name,
                 )
+
+
+def test_the_only_authorized_runtime_module_is_the_lens_runtime():
+    """The carve-out above is exactly one file, and that file is the reason it exists: it declares a
+    class whose name would otherwise be refused (``LensExecutionPlan``, ``LensPlanner``)."""
+    assert AUTHORIZED_RUNTIME_MODULES == {MATHESIS_ROOT / "lens_runtime.py"}
+    (lens_runtime_path,) = AUTHORIZED_RUNTIME_MODULES
+    tree = ast.parse(lens_runtime_path.read_text(encoding="utf-8"))
+    names = {node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
+    forbidden_names = {
+        name for name in names if any(substring in name for substring in FORBIDDEN_CLASS_NAME_SUBSTRINGS)
+    }
+    assert forbidden_names == {"LensExecutionPlan", "LensPlanner"}
 
 
 def test_lens_record_is_registry_only_and_carries_no_execution_plan_field():
