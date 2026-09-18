@@ -29,7 +29,7 @@ from psycopg.types.json import Jsonb
 from ..domain._base import CanonicalRecord
 from ..domain.derived import DerivedArtifact, ProjectionEvent
 from ..domain.documentary import Citation, DigitalManifestation
-from ..domain.epistemic import Assertion
+from ..domain.epistemic import Assertion, Configuration, ReviewDecision
 from ..domain.identity import mint_id
 from .database import Database
 
@@ -128,6 +128,7 @@ _CANONICAL_RECORD_TABLES: tuple[str, ...] = (
     "projection_event",
     "source_record",
     "manifestation_record",
+    "assertion_candidate",
 )
 
 
@@ -254,6 +255,8 @@ class _AppendOnlyRepository[T: CanonicalRecord]:
 
 
 class CitationRepository(_AppendOnlyRepository[Citation]):
+    """A citation names a CDM digital manifestation or an admitted registry manifestation."""
+
     table = "citation"
     record_type = Citation
 
@@ -264,7 +267,7 @@ class CitationRepository(_AppendOnlyRepository[Citation]):
                 cursor,
                 "citation",
                 record.id,
-                ("digital_manifestation",),
+                ("digital_manifestation", "manifestation_record"),
                 [record.manifestation_id],
                 "names",
                 "manifestation",
@@ -596,6 +599,106 @@ class AssertionRepository(_AppendOnlyRepository[Assertion]):
             },
             strict=False,
         )
+
+
+class ReviewDecisionRepository(_AppendOnlyRepository[ReviewDecision]):
+    """Store human review records in the pre-existing canonical ``review_decision`` ledger."""
+
+    table = "review_decision"
+    record_type = ReviewDecision
+
+    def _write(self, record: ReviewDecision, supersedes: str | None) -> datetime:
+        with self._db.transaction() as cursor:
+            _refuse_absent(
+                cursor,
+                "review decision",
+                record.id,
+                ("assertion_candidate",),
+                [record.candidate_id],
+                "names",
+                "candidate",
+            )
+            cursor.execute(
+                """
+                insert into review_decision (
+                  id, supersedes, valid_from, valid_to, valid_from_text, valid_to_text, temporal_answer, record
+                ) values (
+                  %(id)s, %(supersedes)s, %(valid_from)s, %(valid_to)s, %(valid_from_text)s,
+                  %(valid_to_text)s, %(temporal_answer)s, %(record)s
+                ) returning recorded_at
+                """,
+                {
+                    "id": record.id,
+                    "supersedes": supersedes,
+                    "valid_from": _instant(record.temporal.valid_from)
+                    if record.temporal.valid_from
+                    else None,
+                    "valid_to": _instant(record.temporal.valid_to) if record.temporal.valid_to else None,
+                    "valid_from_text": record.temporal.valid_from,
+                    "valid_to_text": record.temporal.valid_to,
+                    "temporal_answer": record.temporal.temporal_answer,
+                    "record": Jsonb(record.model_dump(mode="json")),
+                },
+            )
+            return cursor.fetchone()[0]
+
+    def _from_row(self, row: Mapping[str, object]) -> ReviewDecision:
+        record = row["record"]
+        if not isinstance(record, Mapping):
+            raise TypeError("review_decision row has no object record")
+        payload = dict(record)
+        payload["recorded_at"] = _rfc3339(row["recorded_at"])
+        return ReviewDecision.model_validate(payload, strict=False)
+
+
+class ConfigurationRepository(_AppendOnlyRepository[Configuration]):
+    """Store ordered configurations in the canonical append-only ledger."""
+
+    table = "configuration"
+    record_type = Configuration
+
+    def _write(self, record: Configuration, supersedes: str | None) -> datetime:
+        with self._db.transaction() as cursor:
+            _refuse_absent(
+                cursor,
+                "configuration",
+                record.id,
+                ("citation",),
+                [citation.id for citation in record.evidence],
+                "cites",
+                "citation",
+            )
+            cursor.execute(
+                """
+                insert into configuration (
+                  id, supersedes, valid_from, valid_to, valid_from_text, valid_to_text, temporal_answer, record
+                ) values (
+                  %(id)s, %(supersedes)s, %(valid_from)s, %(valid_to)s, %(valid_from_text)s,
+                  %(valid_to_text)s, %(temporal_answer)s, %(record)s
+                ) returning recorded_at
+                """,
+                {
+                    "id": record.id,
+                    "supersedes": supersedes,
+                    "valid_from": _instant(record.temporal.valid_from)
+                    if record.temporal.valid_from
+                    else None,
+                    "valid_to": _instant(record.temporal.valid_to) if record.temporal.valid_to else None,
+                    "valid_from_text": record.temporal.valid_from,
+                    "valid_to_text": record.temporal.valid_to,
+                    "temporal_answer": record.temporal.temporal_answer,
+                    "record": Jsonb(record.model_dump(mode="json")),
+                },
+            )
+            return cursor.fetchone()[0]
+
+    def _from_row(self, row: Mapping[str, object]) -> Configuration:
+        record = row["record"]
+        if not isinstance(record, Mapping):
+            raise TypeError("configuration row has no object record")
+        payload = dict(record)
+        payload["recorded_at"] = _rfc3339(row["recorded_at"])
+        return Configuration.model_validate(payload, strict=False)
 
 
 class ProjectionEventRepository(_AppendOnlyRepository[ProjectionEvent]):

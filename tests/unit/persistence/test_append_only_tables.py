@@ -57,6 +57,8 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "manifestation_record",
     "distillation_event",
     "workflow_checkpoint",
+    "assertion_candidate",
+    "candidate_event",
 )
 MUTABLE_TABLES: tuple[str, ...] = ("operational_pointer",)
 BOOKKEEPING_TABLES: tuple[str, ...] = ("schema_migrations",)
@@ -71,7 +73,14 @@ SUPERSEDES_TABLES: tuple[str, ...] = tuple(
     table
     for table in APPEND_ONLY_TABLES
     if table
-    not in ("projection_event_consumption", "job", "job_event", "distillation_event", "workflow_checkpoint")
+    not in (
+        "projection_event_consumption",
+        "job",
+        "job_event",
+        "distillation_event",
+        "workflow_checkpoint",
+        "candidate_event",
+    )
 )
 
 # The column stamp_recorded_at / stamp_consumed_at overwrites on insert.
@@ -85,6 +94,7 @@ _TRUNCATE_STATEMENT: dict[str, str] = {
     "manifestation_record": "truncate manifestation_record, distillation_event, workflow_checkpoint",
     "distillation_run": "truncate distillation_run, distillation_event, workflow_checkpoint",
     "distillation_event": "truncate distillation_event, workflow_checkpoint",
+    "assertion_candidate": "truncate assertion_candidate, candidate_event",
 }
 
 # tgtype bits (pg_trigger): row-level, before, and the events the trigger fires on.
@@ -192,6 +202,15 @@ def _minimal_columns(database: Database, table: str) -> dict[str, object]:
             "derivation_key": "0" * 64,
             "record": Jsonb({}),
         }
+    if table == "assertion_candidate":
+        return {"id": mint_id(), "disposition": "proposed", "record": Jsonb({})}
+    if table == "candidate_event":
+        return {
+            "id": mint_id(),
+            "candidate_id": _seed(database, "assertion_candidate"),
+            "kind": "PROPOSED",
+            "record": Jsonb({}),
+        }
     return {"id": mint_id(), "record": Jsonb({})}
 
 
@@ -221,7 +240,7 @@ def _tables(database: Database) -> set[str]:
 
 
 def test_the_append_only_manifest_and_pg_tables_agree_in_both_directions(database: Database) -> None:
-    assert len(APPEND_ONLY_TABLES) == 23
+    assert len(APPEND_ONLY_TABLES) == 25
     assert _tables(database) == set(APPEND_ONLY_TABLES) | set(MUTABLE_TABLES) | set(BOOKKEEPING_TABLES)
 
 
@@ -236,7 +255,7 @@ def test_the_supersedes_manifest_and_information_schema_agree_in_both_directions
             """
         )
         reflected = {row[0] for row in cursor.fetchall()}
-    assert len(SUPERSEDES_TABLES) == 18
+    assert len(SUPERSEDES_TABLES) == 19
     assert reflected == set(SUPERSEDES_TABLES)
 
 

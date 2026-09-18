@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from psycopg.types.json import Jsonb
 
 from holomind.domain.documentary import Citation
 from holomind.domain.epistemic import EpistemicAxes, Participant, Predicate, Provenance, Temporal
@@ -199,6 +200,19 @@ def test_a_citation_naming_a_stored_manifestation_round_trips(
     assert fetched.manifestation_id == stored_manifestation_id
 
 
+def test_a_citation_naming_an_admitted_registry_manifestation_round_trips(database: Database) -> None:
+    source_id = mint_id()
+    manifestation_id = mint_id()
+    with database.transaction() as cursor:
+        cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
+        cursor.execute(
+            "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
+            (manifestation_id, source_id, Jsonb({})),
+        )
+    inserted = CitationRepository(database).insert(_citation(manifestation_id))
+    assert CitationRepository(database).get(inserted.id) == inserted
+
+
 def test_a_citation_naming_an_absent_translation_segment_is_refused(
     database: Database, stored_manifestation_id: str
 ) -> None:
@@ -324,4 +338,4 @@ def test_the_canonical_record_tables_match_the_schema(database: Database) -> Non
         )
         reflected = {row[0] for row in cursor.fetchall()}
     assert set(_CANONICAL_RECORD_TABLES) == reflected
-    assert len(_CANONICAL_RECORD_TABLES) == len(set(_CANONICAL_RECORD_TABLES)) == 18
+    assert len(_CANONICAL_RECORD_TABLES) == len(set(_CANONICAL_RECORD_TABLES)) == 19

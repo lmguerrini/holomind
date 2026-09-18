@@ -510,4 +510,7 @@ def passage_citation(
         edition=source.edition,
         rights_class=manifestation.rights_class,
         public_export_allowed=manifestation.public_export_allowed,
+        licence_id=manifestation.licence_id,
+        rights_statement=manifestation.rights_statement,
+        rights_evidence=manifestation.rights_evidence,
     )
