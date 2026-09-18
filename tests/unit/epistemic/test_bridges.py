@@ -1,5 +1,7 @@
 """Each bridge refusal is narrow, deterministic, and paired with an allowed case."""
 
+import pytest
+
 from holomind.domain.documentary import Citation
 from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Predicate, Provenance, Temporal
 from holomind.epistemic.bridges import (
@@ -30,6 +32,18 @@ def _assertion(
 def test_similarity_only_refuses_only_similarity_without_support() -> None:
     assert similarity_only({"basis": "vector_similarity"}).rule == "B1"  # type: ignore[union-attr]
     assert similarity_only({"basis": "vector_similarity", "evidence_ids": ("citation.synthetic",)}) is None
+
+
+@pytest.mark.parametrize("support", (True, 1, {"x": 1}, [], ("",)))
+def test_similarity_only_refuses_non_preservable_support_shapes(support: object) -> None:
+    """A truthy value that is not itself a non-empty tuple/list of non-empty strings is not preservable
+    evidence and must not suppress the similarity-only refusal."""
+    assert similarity_only({"basis": "vector_similarity", "evidence_ids": support}).rule == "B1"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("support", (("citation.synthetic",), ["citation.synthetic", "citation.other"]))
+def test_similarity_only_preserved_by_a_non_empty_sequence_of_ids(support: object) -> None:
+    assert similarity_only({"basis": "vector_similarity", "evidence_ids": support}) is None
 
 
 def test_historical_without_evidence_refuses_only_ungrounded_history() -> None:

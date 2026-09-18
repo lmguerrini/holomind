@@ -5,8 +5,9 @@ same state, never separate truth pipelines.
 
 - **Noetic-perennial** is the default holistic reading. It presents the three facets together while
   retaining the provenance of each facet separately.
-- **Academic-historical** admits historical dependence as evidence only when it is grounded in a primary
-  text or academic work. It refuses noetic correspondence as proof of historical dependence.
+- **Academic-historical** refuses every noetic- or analogically-grounded assertion as proof, whatever it
+  claims, keeping it as a reading rather than as evidence. It admits as evidence only historical claims
+  grounded in a primary text or academic work.
 - **Comparative** places readings from each facet side by side and makes no synthesis.
 - **Source-literal** presents literal-textual readings only. It refuses perennial, symbolic, and other
   non-literal interpretation in that presentation.
@@ -22,6 +23,8 @@ neither a low value nor something that can be ordered. There is no truth score a
 Any ranking is derived from an explicit basis, can be regenerated, and is never persisted as canonical
 authority.
 
-Two rules hold across all modes: only approved assertions can count as evidence, and provenance is never
-merged across facets. The modes may present or refuse material; they do not approve assertions, change
-canonical state, or turn a correspondence into historical dependence.
+Two constitutional rules hold across every mode: noetic authority is never demoted to match historical
+evidence, and noetic correspondence is never evidence of historical dependence. Two further implementation
+rules hold across all modes: only approved assertions can count as evidence, and provenance is never merged
+across facets. The modes may present or refuse material; they do not approve assertions or change canonical
+state.

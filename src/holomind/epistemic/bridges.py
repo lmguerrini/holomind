@@ -28,13 +28,22 @@ def _field(value: object, name: str, default: object = None) -> object:
     return value.get(name, default) if isinstance(value, Mapping) else getattr(value, name, default)
 
 
+def _preservable_support(support: object) -> bool:
+    """Preservable support is a non-empty tuple or list of non-empty strings -- citation or evidence ids
+    that could actually be looked up again. Anything else (``True``, ``1``, a mapping, an empty list) is
+    not evidence at all and must not stand in for it."""
+    return isinstance(support, (tuple, list)) and len(support) > 0 and all(
+        isinstance(item, str) and item != "" for item in support
+    )
+
+
 def similarity_only(link: object) -> BridgeRefusal | None:
     """Refuse a bridge whose only stated support is vector or semantic similarity."""
     basis = str(_field(link, "basis", _field(link, "kind", ""))).casefold().replace("-", "_")
     explicit = _field(link, "similarity_only", False) is True
     similarity = "similar" in basis or "vector" in basis or "embedding" in basis
     support = _field(link, "evidence", _field(link, "evidence_ids", _field(link, "citations", ())))
-    if explicit or (similarity and not support):
+    if explicit or (similarity and not _preservable_support(support)):
         return _refusal("B1", "similarity alone is not a preservable bridge basis")
     return None
 

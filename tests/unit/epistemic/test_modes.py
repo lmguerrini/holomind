@@ -1,5 +1,7 @@
 """Properties of the pure epistemic mode policies."""
 
+import pytest
+
 from holomind.domain.documentary import Citation
 from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Predicate, Provenance, Temporal
 from holomind.epistemic.modes import view
@@ -81,3 +83,104 @@ def test_view_is_deterministic_and_sorts_identifiers() -> None:
     second = _assertion("assertion.a")
     assert view((first, second), "COMPARATIVE") == view((first, second), "COMPARATIVE")
     assert view((first, second), "COMPARATIVE").evidence_ids == ("assertion.a", "assertion.z")
+
+
+def test_only_approved_counts_under_academic_historical() -> None:
+    approved = _assertion(
+        "assertion.academic.approved", claim_type="historical", grounding_mode="primary_text", facet=None, status="approved"
+    )
+    candidate = _assertion(
+        "assertion.academic.candidate", claim_type="historical", grounding_mode="primary_text", facet=None, status="candidate"
+    )
+    result = view((approved, candidate), "ACADEMIC_HISTORICAL")
+    assert result.evidence_ids == (approved.id,)
+    assert result.readings == {"NOT_APPLICABLE": (approved.id,)}
+    assert result.refusals == ()
+
+
+def test_only_approved_counts_under_source_literal() -> None:
+    approved = _assertion(
+        "assertion.literal.approved", reading_layer="literal_textual", grounding_mode="primary_text", facet=None, status="approved"
+    )
+    candidate = _assertion(
+        "assertion.literal.candidate", reading_layer="literal_textual", grounding_mode="primary_text", facet=None, status="candidate"
+    )
+    result = view((approved, candidate), "SOURCE_LITERAL")
+    assert result.evidence_ids == (approved.id,)
+    assert result.readings == {"NOT_APPLICABLE": (approved.id,)}
+    assert result.refusals == ()
+
+
+def test_source_literal_exposes_no_facet_even_when_one_is_set() -> None:
+    literal = _assertion(
+        "assertion.literal.faceted", reading_layer="literal_textual", grounding_mode="primary_text", facet="perennial_traditional"
+    )
+    result = view((literal,), "SOURCE_LITERAL")
+    assert result.readings == {"NOT_APPLICABLE": (literal.id,)}
+    assert result.refusals == ()
+
+
+def test_creative_generative_marks_history_not_evidence() -> None:
+    historical = _assertion("assertion.creative.history", claim_type="historical", grounding_mode="primary_text", facet=None)
+    creative = _assertion("assertion.creative.made", claim_type="creative", grounding_mode="symbolic_analogical", facet="symbolic_analogical")
+    result = view((historical, creative), "CREATIVE_GENERATIVE")
+    assert result.evidence_ids == (creative.id,)
+    assert [(refusal.assertion_id, refusal.rule) for refusal in result.refusals] == [(historical.id, "M4")]
+
+
+def test_an_out_of_vocabulary_requested_facet_is_refused_m3_without_naming_an_assertion() -> None:
+    assertion = _assertion("assertion.creative.plain")
+    result = view((assertion,), "CREATIVE_GENERATIVE", facets=("bogus_facet",))
+    assert [(refusal.assertion_id, refusal.rule, refusal.facet) for refusal in result.refusals] == [(None, "M3", "bogus_facet")]
+    assert result.evidence_ids == ()
+
+
+def test_readings_and_provenance_are_sorted_with_two_ids_per_facet() -> None:
+    first = _assertion("assertion.sort.b", facet="perennial_traditional")
+    second = _assertion("assertion.sort.a", facet="perennial_traditional")
+    forward = view((first, second), "NOETIC_PERENNIAL")
+    backward = view((second, first), "NOETIC_PERENNIAL")
+    assert forward == backward
+    assert forward.readings == {"perennial_traditional": ("assertion.sort.a", "assertion.sort.b")}
+    assert forward.synthesis is not None
+    assert forward.synthesis.provenance_by_facet == {"perennial_traditional": ("assertion.sort.a", "assertion.sort.b")}
+
+
+def test_an_assertion_facet_outside_the_pinned_vocabulary_is_refused_m3_and_excluded_everywhere() -> None:
+    """Reachable only through an in-process ``model_copy`` bypass; the store never holds such a row."""
+    bad = _assertion("assertion.facet.bad").model_copy(update={"noetic_facet": "outside_vocab"})
+    result = view((bad,), "NOETIC_PERENNIAL")
+    assert result.evidence_ids == ()
+    assert result.readings == {}
+    assert result.synthesis is not None and result.synthesis.provenance_by_facet == {}
+    assert [(refusal.assertion_id, refusal.rule, refusal.facet) for refusal in result.refusals] == [(bad.id, "M3", None)]
+
+
+@pytest.mark.parametrize("mode", ("NOETIC_PERENNIAL", "COMPARATIVE", "SOURCE_LITERAL", "ACADEMIC_HISTORICAL", "CREATIVE_GENERATIVE"))
+def test_duplicate_assertion_ids_yield_one_canonical_view_under_every_mode(mode: str) -> None:
+    """A repeated id -- even carrying a different statement, the shape a genuinely duplicated proposal
+    could take -- never doubles an id in ``evidence_ids`` or in any ``readings`` tuple, and never raises
+    (NOETIC_PERENNIAL's synthesis validator used to reject the resulting duplicated provenance sets)."""
+    first = _assertion(
+        "assertion.dup", reading_layer="literal_textual", grounding_mode="primary_text", claim_type="textual", facet=None
+    )
+    duplicate = first.model_copy(update={"statement": "A duplicate copy of the same id."})
+    for pair in ((first, duplicate), (duplicate, first)):
+        result = view(pair, mode)
+        assert result.evidence_ids.count(first.id) <= 1
+        assert all(ids.count(first.id) <= 1 for ids in result.readings.values())
+
+
+@pytest.mark.parametrize("mode", ("NOETIC_PERENNIAL", "COMPARATIVE", "SOURCE_LITERAL", "ACADEMIC_HISTORICAL", "CREATIVE_GENERATIVE"))
+def test_an_exact_duplicate_is_indistinguishable_from_a_single_occurrence(mode: str) -> None:
+    first = _assertion(
+        "assertion.dup.exact", reading_layer="literal_textual", grounding_mode="primary_text", claim_type="textual", facet=None
+    )
+    exact_copy = first.model_copy()
+    assert view((first, exact_copy), mode) == view((first,), mode)
+    assert view((exact_copy, first), mode) == view((first,), mode)
+
+
+def test_empty_facets_tuple_means_no_narrowing() -> None:
+    assertion = _assertion("assertion.facets.empty")
+    assert view((assertion,), "NOETIC_PERENNIAL", facets=()) == view((assertion,), "NOETIC_PERENNIAL", facets=None)

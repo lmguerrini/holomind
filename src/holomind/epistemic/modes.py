@@ -19,13 +19,19 @@ _HISTORICAL_GROUNDING: frozenset[str] = frozenset({"primary_text", "academic"})
 
 
 class ModeRefusal(BaseModel):
-    """A mode's explanation for withholding an assertion from a presentation."""
+    """A mode's explanation for withholding an assertion from a presentation.
+
+    ``assertion_id`` names the refused assertion when one exists. A caller-supplied facet outside the
+    pinned vocabulary (passed to ``view`` itself, not carried by any assertion) has no assertion to name:
+    ``assertion_id`` is then ``None`` and ``facet`` names the offending value instead.
+    """
 
     model_config = _MODEL_CONFIG
 
-    assertion_id: str
+    assertion_id: str | None
     rule: Literal["M1", "M2", "M3", "M4"]
     message: str
+    facet: str | None = None
 
 
 class Synthesis(BaseModel):
@@ -77,20 +83,63 @@ def _group_readings(assertions: Sequence[Assertion]) -> dict[str, tuple[str, ...
 def _requested_assertions(
     assertions: Sequence[Assertion], facets: Sequence[NoeticFacet] | None
 ) -> tuple[list[Assertion], tuple[ModeRefusal, ...]]:
-    if facets is None:
+    """``facets=None`` and ``facets=()`` both mean no narrowing: an empty sequence names no facet to
+    narrow to, so it is never mistaken for a request that excludes everything."""
+    if not facets:
         return list(assertions), ()
     requested = tuple(str(facet) for facet in facets)
     invalid = tuple(sorted(set(requested).difference(NOETIC_FACET)))
     refusals = tuple(
         ModeRefusal(
-            assertion_id=facet,
+            assertion_id=None,
             rule="M3",
+            facet=facet,
             message="the requested facet is outside the pinned noetic vocabulary",
         )
         for facet in invalid
     )
     allowed = set(requested).intersection(NOETIC_FACET)
     return [assertion for assertion in assertions if _facet(assertion) in allowed], refusals
+
+
+def _deduplicated(assertions: Sequence[Assertion]) -> list[Assertion]:
+    """First occurrence wins for a repeated id, so every mode returns one canonical view for a sequence
+    that names the same assertion more than once."""
+    seen: set[str] = set()
+    deduplicated: list[Assertion] = []
+    for assertion in assertions:
+        if assertion.id in seen:
+            continue
+        seen.add(assertion.id)
+        deduplicated.append(assertion)
+    return deduplicated
+
+
+def _facet_is_valid(assertion: Assertion) -> bool:
+    facet = assertion.noetic_facet
+    return facet is None or facet in NOETIC_FACET
+
+
+def _validated_facets(assertions: Sequence[Assertion]) -> tuple[list[Assertion], tuple[ModeRefusal, ...]]:
+    """Refuse -- and exclude from evidence, readings and synthesis alike -- any assertion whose own
+    ``noetic_facet`` is outside the pinned vocabulary (reachable only through an in-process bypass; the
+    store never holds such a row)."""
+    valid: list[Assertion] = []
+    refusals: list[ModeRefusal] = []
+    for assertion in assertions:
+        if _facet_is_valid(assertion):
+            valid.append(assertion)
+        else:
+            refusals.append(
+                ModeRefusal(assertion_id=assertion.id, rule="M3", message="facet outside the pinned vocabulary")
+            )
+    return valid, tuple(refusals)
+
+
+def _sorted_refusals(refusals: Sequence[ModeRefusal]) -> tuple[ModeRefusal, ...]:
+    return tuple(
+        sorted(refusals, key=lambda refusal: (refusal.assertion_id is None, refusal.assertion_id or "", refusal.facet or "", refusal.rule))
+    )
 
 
 def _historical_refusal(assertion: Assertion) -> ModeRefusal:
@@ -114,11 +163,15 @@ def view(
     """
     if mode not in EPISTEMIC_MODE:
         raise ValueError("mode is outside the pinned epistemic vocabulary")
-    selected, facet_refusals = _requested_assertions(assertions, facets)
+    deduplicated = _deduplicated(assertions)
+    facet_valid, facet_invalid_refusals = _validated_facets(deduplicated)
+    selected, requested_refusals = _requested_assertions(facet_valid, facets)
     selected = sorted(selected, key=lambda assertion: assertion.id)
+    facet_refusals = facet_invalid_refusals + requested_refusals
+    approved = [assertion for assertion in selected if assertion.status == "approved"]
 
     if mode == "SOURCE_LITERAL":
-        literal = [assertion for assertion in selected if assertion.reading_layer == "literal_textual"]
+        literal_approved = [assertion for assertion in approved if assertion.reading_layer == "literal_textual"]
         refusals = list(facet_refusals)
         refusals.extend(
             ModeRefusal(
@@ -129,22 +182,20 @@ def view(
             for assertion in selected
             if assertion.reading_layer != "literal_textual"
         )
-        evidence = tuple(sorted(assertion.id for assertion in literal if assertion.status == "approved"))
+        evidence = tuple(sorted(assertion.id for assertion in literal_approved))
         return ModeView(
             mode=mode,
             evidence_ids=evidence,
-            readings={"NOT_APPLICABLE": tuple(sorted(assertion.id for assertion in literal))},
-            refusals=tuple(sorted(refusals, key=lambda refusal: (refusal.assertion_id, refusal.rule))),
+            readings={"NOT_APPLICABLE": evidence},
+            refusals=_sorted_refusals(refusals),
             synthesis=None,
         )
 
-    readings = _group_readings(selected)
+    readings = _group_readings(approved)
     if mode == "ACADEMIC_HISTORICAL":
         refusals = list(facet_refusals)
         evidence: list[str] = []
-        for assertion in selected:
-            if assertion.status != "approved":
-                continue
+        for assertion in approved:
             # A noetic correspondence is refused as proof whatever it claims: it stays a reading, never
             # evidence, under this mode. Only a historical claim with historical grounding is evidence.
             if assertion.grounding_mode in {"mystical_perennial", "symbolic_analogical"}:
@@ -155,7 +206,7 @@ def view(
             mode=mode,
             evidence_ids=tuple(sorted(evidence)),
             readings=readings,
-            refusals=tuple(sorted(refusals, key=lambda refusal: (refusal.assertion_id, refusal.rule))),
+            refusals=_sorted_refusals(refusals),
             synthesis=None,
         )
 
@@ -170,40 +221,34 @@ def view(
                         message="historical claims are not evidence under CREATIVE_GENERATIVE",
                     )
                 )
-        evidence = tuple(
-            sorted(
-                assertion.id
-                for assertion in selected
-                if assertion.status == "approved" and assertion.claim_type != "historical"
-            )
-        )
+        evidence = tuple(sorted(assertion.id for assertion in approved if assertion.claim_type != "historical"))
         return ModeView(
             mode=mode,
             evidence_ids=evidence,
             readings=readings,
-            refusals=tuple(sorted(refusals, key=lambda refusal: (refusal.assertion_id, refusal.rule))),
+            refusals=_sorted_refusals(refusals),
             synthesis=None,
         )
 
-    evidence = tuple(sorted(assertion.id for assertion in selected if assertion.status == "approved"))
+    evidence = tuple(sorted(assertion.id for assertion in approved))
     if mode == "COMPARATIVE":
         return ModeView(
             mode=mode,
             evidence_ids=evidence,
             readings=readings,
-            refusals=facet_refusals,
+            refusals=_sorted_refusals(facet_refusals),
             synthesis=None,
         )
 
     # NOETIC_PERENNIAL is holistic: its provenance is carried by each facet, never flattened into a
     # synthetic fourth facet.  NOT_APPLICABLE remains a reading category when supplied by canonical state.
     provenance = {facet: ids for facet, ids in readings.items()}
-    statements = {assertion.statement for assertion in selected}
+    statements = {assertion.statement for assertion in approved}
     seed = next(iter(statements)) if len(statements) == 1 else None
     return ModeView(
         mode=mode,
         evidence_ids=evidence,
         readings=readings,
-        refusals=facet_refusals,
+        refusals=_sorted_refusals(facet_refusals),
         synthesis=Synthesis(seed=seed, provenance_by_facet=provenance),
     )
