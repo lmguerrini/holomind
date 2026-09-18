@@ -277,7 +277,7 @@ class CitationRepository(_AppendOnlyRepository[Citation]):
             # itself: an approval path that skipped this check could otherwise mint a citation with
             # invented public rights, or one still pointing at a manifestation a later admission retired.
             cursor.execute(
-                "select record from manifestation_record where id = %s", (record.manifestation_id,)
+                "select record, source_id from manifestation_record where id = %s", (record.manifestation_id,)
             )
             manifestation_row = cursor.fetchone()
             if manifestation_row is not None:
@@ -299,6 +299,18 @@ class CitationRepository(_AppendOnlyRepository[Citation]):
                 ):
                     if getattr(record, field) != manifestation_record.get(field):
                         raise ValueError(f"citation {field} differs from admitted manifestation")
+                # ``work``/``edition`` name the owning source_record, not the manifestation itself: a
+                # citation naming a registry manifestation is bound to its source's own bibliographic
+                # facts the same way it is bound to the manifestation's rights facts above, so a false
+                # attribution on otherwise genuine, admitted bytes cannot enter the store.
+                cursor.execute("select record from source_record where id = %s", (manifestation_row[1],))
+                source_row = cursor.fetchone()
+                source_record = source_row[0] if source_row is not None else {}
+                if not isinstance(source_record, Mapping):
+                    raise TypeError("source_record row has no object record")
+                for field in ("work", "edition"):
+                    if getattr(record, field) != source_record.get(field):
+                        raise ValueError(f"citation {field} differs from admitted source")
             if record.translation_segment_id is not None:
                 _refuse_absent(
                     cursor,

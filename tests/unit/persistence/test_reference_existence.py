@@ -203,11 +203,15 @@ def test_a_citation_naming_a_stored_manifestation_round_trips(
 def test_a_citation_naming_an_admitted_registry_manifestation_round_trips(database: Database) -> None:
     source_id = mint_id()
     manifestation_id = mint_id()
-    # The store binds a citation's rights facts to the named registry manifestation's own record: this
-    # fixture's manifestation_record row carries the same rights shape ``_citation``'s defaults do, so
-    # the round trip below exercises reference existence, not that (separately pinned) rights guard.
+    # The store binds a citation's rights facts to the named registry manifestation's own record and its
+    # bibliographic facts to the owning source_record's own record: this fixture's rows carry the same
+    # rights and work/edition shape ``_citation``'s defaults do, so the round trip below exercises
+    # reference existence, not those (separately pinned) rights/attribution guards.
     with database.transaction() as cursor:
-        cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
+        cursor.execute(
+            "insert into source_record (id, record) values (%s, %s)",
+            (source_id, Jsonb({"work": "Synthetic work", "edition": "Synthetic edition"})),
+        )
         cursor.execute(
             "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
             (
@@ -257,6 +261,47 @@ def test_a_citation_inventing_public_rights_on_a_private_registry_manifestation_
     assert _row_count(database, "citation", invented.id) == 0
 
 
+def test_a_citation_inventing_the_admitted_sources_work_is_refused(database: Database) -> None:
+    """Genuine bytes and genuine rights are not proof of attribution: a citation naming an admitted
+    registry manifestation but a false ``work`` must be refused at the store, not merely at approval."""
+    source_id = mint_id()
+    manifestation_id = mint_id()
+    with database.transaction() as cursor:
+        cursor.execute(
+            "insert into source_record (id, record) values (%s, %s)",
+            (source_id, Jsonb({"work": "Synthetic work", "edition": "Synthetic edition"})),
+        )
+        cursor.execute(
+            "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
+            (
+                manifestation_id,
+                source_id,
+                Jsonb(
+                    {
+                        "rights_class": "RIGHTS_REVIEW_REQUIRED",
+                        "public_export_allowed": False,
+                        "licence_id": None,
+                        "rights_statement": None,
+                        "rights_evidence": None,
+                    }
+                ),
+            ),
+        )
+    false_work = _citation(manifestation_id, work="A falsely attributed work")
+    with pytest.raises(ValueError, match="citation work differs from admitted source"):
+        CitationRepository(database).insert(false_work)
+    assert _row_count(database, "citation", false_work.id) == 0
+
+    false_edition = _citation(manifestation_id, edition="A falsely attributed edition")
+    with pytest.raises(ValueError, match="citation edition differs from admitted source"):
+        CitationRepository(database).insert(false_edition)
+    assert _row_count(database, "citation", false_edition.id) == 0
+
+    genuine = _citation(manifestation_id)
+    inserted = CitationRepository(database).insert(genuine)
+    assert CitationRepository(database).get(inserted.id) == inserted
+
+
 def test_a_citation_naming_a_retired_registry_manifestation_is_refused(database: Database) -> None:
     source_id = mint_id()
     retired_id = mint_id()
@@ -269,7 +314,10 @@ def test_a_citation_naming_a_retired_registry_manifestation_is_refused(database:
         "rights_evidence": None,
     }
     with database.transaction() as cursor:
-        cursor.execute("insert into source_record (id, record) values (%s, %s)", (source_id, Jsonb({})))
+        cursor.execute(
+            "insert into source_record (id, record) values (%s, %s)",
+            (source_id, Jsonb({"work": "Synthetic work", "edition": "Synthetic edition"})),
+        )
         cursor.execute(
             "insert into manifestation_record (id, source_id, record) values (%s, %s, %s)",
             (retired_id, source_id, Jsonb(rights)),
