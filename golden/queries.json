@@ -1,5 +1,27 @@
 {
   "schema": "holomind-golden-queries-1",
   "note": "Golden queries are authored from independent reading before the retrieval that answers them exists; each carries expected and forbidden outcomes. A recorded result is never turned into an expectation.",
-  "queries": []
+  "queries": [
+    {
+      "id": "retrieval-factual",
+      "kind": "factual",
+      "query": "synthetic factual marker",
+      "expected": ["fixture.manifestation.retrieval-public"],
+      "forbidden": ["fixture.manifestation.retrieval-private"]
+    },
+    {
+      "id": "retrieval-provenance",
+      "kind": "provenance",
+      "query": "synthetic provenance marker",
+      "expected": ["locator-reproduces-bytes"],
+      "forbidden": ["assertion-or-truth-score"]
+    },
+    {
+      "id": "retrieval-negative-epistemic",
+      "kind": "negative_epistemic",
+      "query": "synthetic private marker",
+      "expected": ["fixture.manifestation.retrieval-public"],
+      "forbidden": ["fixture.manifestation.retrieval-private", "assertion-or-truth-score"]
+    }
+  ]
 }
