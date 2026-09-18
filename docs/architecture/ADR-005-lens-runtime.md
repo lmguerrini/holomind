@@ -39,9 +39,12 @@ the computation-free domain shell of the same name, which stays untouched — ca
 ids, the active lenses' ids and versions, `corpus_revision_digest`, `registries_digest`, the mode, and the
 override. `corpus_revision_digest` is a content digest of the admitted seed assertions actually
 considered (their ids, statements, predicates, participants, axes, status, grounding mode, claim type,
-reading layer, noetic facet, visibility and evidence citation ids) — the corpus revision of this plan;
-`registries_digest` is the separate digest of the whole registry contents, kept in its own field, so a
-change to either one is never lost inside the other.
+reading layer, noetic facet, visibility and, per citation, its id together with the locator fields it
+resolves to — manifestation id, content digest, byte range and human anchor) — the corpus revision of
+this plan. Under canonical inputs (citation rows are append-only; a corrected citation is a new id), two
+revisions differing in even a citation's own bytes never share this digest. `registries_digest` is the
+separate digest of the whole registry contents, kept in its own field, so a change to either one is never
+lost inside the other.
 
 `ExecutionEngine.execute(plan, assertions, registries)` first calls
 `PolicyValidator.validate_plan(plan, registries)` and raises `LensRefused` on any L1 or L2 finding,

@@ -273,7 +273,11 @@ def _operator_declared_name(operator_id: str) -> str:
 def own_operator_ids(assertion: Assertion, lens_record: LensRecord, registries: Registries) -> tuple[str, ...]:
     """The operator registry ids of ``lens_record``'s own operator set that ``assertion``'s own operator
     names -- by the full registry id or by the operator's declared name -- checked against
-    ``predicate.normalized_operator`` and ``predicate.historical_operator`` alike.
+    ``predicate.normalized_operator`` and ``predicate.historical_operator`` alike. Both sides of the
+    comparison are folded through ``_normalise_operator`` (the epistemic bridge layer's own casefold and
+    hyphen/space-to-underscore normalisation), so a source assertion's own spelling of a declared name
+    (``rank_by_ratio`` for the registry's own ``rank-by-ratio``) still matches; a spelling that does not
+    normalise to the same value still projects nothing.
 
     Deliberately never inferred from ``predicate.relation_family`` (see ``matched_references``): two
     lenses can declare an operator that normalizes to the same family, so grounding a lens's own
@@ -281,14 +285,22 @@ def own_operator_ids(assertion: Assertion, lens_record: LensRecord, registries: 
     operator borrow this lens's vocabulary -- a wheel projected for an operator that was never Figure-T
     at all, most concretely (the Lullian guardrail this function exists to hold)."""
     slugs = set(lens_record.operator_sets)
-    named = {value for value in (assertion.predicate.normalized_operator, assertion.predicate.historical_operator) if value}
+    named = {
+        _normalise_operator(value)
+        for value in (assertion.predicate.normalized_operator, assertion.predicate.historical_operator)
+        if value
+    }
     if not named:
         return ()
     return tuple(
         sorted(
             entry.id
             for entry in registries.operators
-            if entry.operator_set in slugs and (entry.id in named or _operator_declared_name(entry.id) in named)
+            if entry.operator_set in slugs
+            and (
+                _normalise_operator(entry.id) in named
+                or _normalise_operator(_operator_declared_name(entry.id)) in named
+            )
         )
     )
 
@@ -323,9 +335,12 @@ def passage_locators_of(drawn_assertions: Iterable[Assertion]) -> tuple[Locator,
 def _assertion_content_digest(assertion: Assertion) -> dict[str, object]:
     """The fields of ``assertion`` a plan's corpus revision actually depends on: ids, statements,
     predicates, participants, axes, status, grounding mode, claim type, reading layer, noetic facet,
-    visibility and evidence citation ids -- everything a lens (or the epistemic mode a plan was drawn
-    under) could read to build a projection from, nothing a plan never looks at (``recorded_at``,
-    ``provenance``, ``temporal``, and the rest are free to change without moving this digest)."""
+    visibility and, per citation, its id together with the locator fields
+    (``manifestation_id``, ``content_digest``, byte range and human anchor) that citation resolves to --
+    everything a lens (or the epistemic mode a plan was drawn under) could read to build a projection
+    from, nothing a plan never looks at (``recorded_at``, ``provenance``, ``temporal``, and the rest are
+    free to change without moving this digest). Digesting the locator fields, not only the citation id,
+    means two citations sharing an id never share this digest once their resolved bytes diverge."""
     return {
         "id": assertion.id,
         "statement": assertion.statement,
@@ -338,7 +353,10 @@ def _assertion_content_digest(assertion: Assertion) -> dict[str, object]:
         "reading_layer": assertion.reading_layer,
         "noetic_facet": assertion.noetic_facet,
         "visibility": assertion.visibility,
-        "evidence_citation_ids": [citation.id for citation in assertion.evidence],
+        "evidence_citations": [
+            {"id": citation.id, **Locator.from_citation(citation).model_dump(mode="json")}
+            for citation in assertion.evidence
+        ],
     }
 
 
@@ -353,11 +371,16 @@ def corpus_revision_digest_of(assertions: Iterable[Assertion]) -> str:
 
 
 def registries_digest_of(registries: Registries) -> str:
-    """A sha256 over the canonical JSON of every registry's entries: the same registries always produce
-    the same digest, so a plan computed against them is reproducible. Recorded on the plan as its own
-    ``registries_digest`` field, kept separate from ``corpus_revision_digest``."""
+    """A sha256 over the canonical JSON of every registry's own ``registry_version`` and its entries:
+    the same registries always produce the same digest, so a plan computed against them is reproducible.
+    ``registry_version`` is folded in alongside the entries, so a bare version bump changes this digest
+    even when every entry is otherwise identical. Recorded on the plan as its own ``registries_digest``
+    field, kept separate from ``corpus_revision_digest``."""
     payload = {
-        name: [entry.model_dump(mode="json") for entry in registry]
+        name: {
+            "registry_version": registry.registry_version,
+            "entries": [entry.model_dump(mode="json") for entry in registry],
+        }
         for name, registry in (
             ("primitives", registries.primitives),
             ("operators", registries.operators),
@@ -490,24 +513,40 @@ def _cross_tradition_identity_refusal(
 
 def _cross_projection_provenance_refusals(projections: Sequence[LensProjection]) -> tuple[LensRefusal, ...]:
     """L5's cross-projection clause: an assertion id may stand in the ordinary ``provenance`` of at most
-    one projection. A Correspondence assertion grounding a merged reading belongs in that projection's
-    own ``correspondence_provenance`` instead (see ``_cross_tradition_identity_refusal``); finding the
-    same id in two lenses' ordinary provenance is exactly the silent cross-tradition absorption the
-    ownership rule and this check together exist to refuse."""
-    owners: dict[str, list[str]] = {}
+    one projection, and, separately, in the ``correspondence_provenance`` of at most one projection. A
+    Correspondence assertion grounding a merged reading belongs in that projection's own
+    ``correspondence_provenance`` instead of ordinary provenance (see
+    ``_cross_tradition_identity_refusal``); finding the same id in either field of two lenses at once is
+    exactly the silent cross-tradition absorption the ownership rule and this check together exist to
+    refuse -- one Correspondence grounds one merged reading, never two."""
+    provenance_owners: dict[str, list[str]] = {}
+    correspondence_owners: dict[str, list[str]] = {}
     for projection in projections:
         for assertion_id in projection.provenance:
-            owners.setdefault(assertion_id, []).append(projection.lens_id)
-    return tuple(
+            provenance_owners.setdefault(assertion_id, []).append(projection.lens_id)
+        for assertion_id in projection.correspondence_provenance:
+            correspondence_owners.setdefault(assertion_id, []).append(projection.lens_id)
+    refusals = [
         LensRefusal(
             rule="L5",
             lens_id=None,
             message=f"assertion {assertion_id} appears in the ordinary provenance of more than one "
             f"projection: {sorted(set(lens_ids))}",
         )
-        for assertion_id, lens_ids in sorted(owners.items())
+        for assertion_id, lens_ids in sorted(provenance_owners.items())
+        if len(lens_ids) > 1
+    ]
+    refusals.extend(
+        LensRefusal(
+            rule="L5",
+            lens_id=None,
+            message=f"assertion {assertion_id} appears in the correspondence provenance of more than "
+            f"one projection: {sorted(set(lens_ids))}",
+        )
+        for assertion_id, lens_ids in sorted(correspondence_owners.items())
         if len(lens_ids) > 1
     )
+    return tuple(refusals)
 
 
 class LensPlanner:
@@ -548,20 +587,25 @@ class LensPlanner:
                 raise ValueError(f"duplicate assertion id {assertion.id!r} among seed assertions")
             by_id[assertion.id] = assertion
 
-        admitted_ids = view(seed_assertions, mode).evidence_ids if seed_assertions else ()
+        mode_view = view(seed_assertions, mode) if seed_assertions else None
+        admitted_ids = mode_view.evidence_ids if mode_view is not None else ()
         admitted_pool = tuple(by_id[assertion_id] for assertion_id in admitted_ids)
         admitted_id_set = frozenset(admitted_ids)
+
+        mode_refusal_reasons: dict[str, str] = {}
+        if mode_view is not None:
+            for refusal in mode_view.refusals:
+                if refusal.assertion_id is not None:
+                    mode_refusal_reasons.setdefault(refusal.assertion_id, refusal.message)
 
         touched: list[str] = []
         excluded: list[ExcludedSeedItem] = []
         for assertion_id, assertion in by_id.items():
             if assertion_id not in admitted_id_set:
-                excluded.append(
-                    ExcludedSeedItem(
-                        assertion_id=assertion_id,
-                        reason=f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}",
-                    )
+                reason = mode_refusal_reasons.get(
+                    assertion_id, f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}"
                 )
+                excluded.append(ExcludedSeedItem(assertion_id=assertion_id, reason=reason))
         for assertion in admitted_pool:
             touched.extend(assertion_touch_ids(assertion))
         for item in seed_items:
@@ -702,15 +746,18 @@ def _ranking_feature_axis_refusal(feature: RankingFeature, assertions_by_id: Map
     diverges from that same axis on the live assertion its ``basis`` names -- the same "a carried copy
     must match the live value" rule L4 already applies to ``provenance_axes``, extended to a ranking
     feature that could otherwise smuggle an elevated (or lowered) axis value under a name the
-    ``provenance_axes`` comparison never looks at. An unresolvable ``basis`` is refused the same way an
-    unresolvable ``provenance`` id is: an axis claim with nothing live behind it is not a carried copy
-    of anything."""
-    if feature.name not in _AXIS_NAMES:
+    ``provenance_axes`` comparison never looks at. ``feature.name`` is folded through
+    ``_normalise_operator`` before the axis-name check, so a casefold or hyphen/space spelling of an
+    axis name (``Historical-Evidence``) is caught the same way the canonical spelling already is. An
+    unresolvable ``basis`` is refused the same way an unresolvable ``provenance`` id is: an axis claim
+    with nothing live behind it is not a carried copy of anything."""
+    normalised_name = _normalise_operator(feature.name)
+    if normalised_name not in _AXIS_NAMES:
         return False
     live = assertions_by_id.get(feature.basis)
     if live is None:
         return True
-    return getattr(live.axes, feature.name) != feature.value
+    return getattr(live.axes, normalised_name) != feature.value
 
 
 def _registries_digest_refusal(plan: LensExecutionPlan, registries: Registries) -> LensRefusal | None:

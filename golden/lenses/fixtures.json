@@ -14,8 +14,8 @@
     ],
     "disjoint_provenance": true,
     "no_merged_facet": true,
-    "plan_trace_digest": "8522869cbd473a71337a91fa6495a37e470d61aaeb1773cfc560f772a96fba0a",
-    "projection_diffs_digest": "48f4a98cb2001722fda90d0c31d0dc10eb778c74a76377533caeaa23fb701558",
+    "plan_trace_digest": "6bd766e082a70974264b08c58ded603161b4489e2ca79b275ac5b2ad36af5b13",
+    "projection_diffs_digest": "aec54fac7bd8f2107864fc584b79812557e3032eb69ffec29b1f854b87e97138",
     "projections": {
       "hm.lens.lullian-combinatory": {
         "operators": [

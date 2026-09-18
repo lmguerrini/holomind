@@ -238,7 +238,11 @@ def _normalised_digest(
 
     The normalisation artifact is the one written by ``persist_corpus_derivatives`` with parent
     digests ``(manifestation.sha256, ledger_digest)``; its own content hash, not the ledger digest,
-    is what the segmentation artifact was actually persisted against.
+    is what the segmentation artifact was actually persisted against. Two admissions with
+    byte-identical masters carry the same parent digests (their own derivation keys still differ, since
+    those fold in each admission's own source and manifestation id, so both are genuinely persisted),
+    so more than one row can legitimately match the same pair; only distinct content hashes among the
+    matches are a genuine ambiguity.
     """
     parents = (manifestation_sha256, ledger_digest)
     matches = tuple(
@@ -246,11 +250,13 @@ def _normalised_digest(
         for artifact in repository.normalisation_artifacts()
         if artifact.parent_digests == parents
     )
-    if len(matches) > 1:
+    distinct_digests = {artifact.artifact_content_hash for artifact in matches}
+    if len(distinct_digests) > 1:
         raise ValueError(f"multiple normalisation artifacts match {source_id}/{manifestation_id}")
-    if not matches:
+    if not distinct_digests:
         raise ValueError(f"no normalisation artifact is recorded for {source_id}/{manifestation_id}")
-    return matches[0].artifact_content_hash
+    (digest,) = distinct_digests
+    return digest
 
 
 def _passages_for_admission(
