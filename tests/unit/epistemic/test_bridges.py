@@ -216,6 +216,34 @@ def test_grounds_correspondence_refuses_a_non_academic_cross_tradition_identity_
     assert grounds_correspondence(identity_like, _TRADITIONS, admitted_ids=_admits(identity_like)) is False
 
 
+def test_grounds_correspondence_refuses_via_the_b2_historical_without_evidence_loop_predicate() -> None:
+    """An otherwise clean bridge, refused only by B2 (a historical claim stated on grounding the rule
+    does not accept) inside ``grounds_correspondence``'s own predicate loop -- never merely tested
+    against ``historical_without_evidence`` in isolation, the way the predicate-level tests above already
+    do. Removing the loop entirely would let this one ground, since nothing else here refuses it."""
+    historical_wrong_grounding = _bridge(
+        "bridge.b2-loop", status="approved", claim_type="historical", grounding_mode="mystical_perennial"
+    )
+    assert (
+        grounds_correspondence(
+            historical_wrong_grounding, _TRADITIONS, admitted_ids=_admits(historical_wrong_grounding)
+        )
+        is False
+    )
+
+
+def test_grounds_correspondence_refuses_via_the_b4_evidence_not_preservable_loop_predicate() -> None:
+    """An otherwise clean bridge, refused only by B4 (no citation left to preserve) inside the loop."""
+    no_evidence = _bridge("bridge.b4-loop", status="approved", evidence=False)
+    assert grounds_correspondence(no_evidence, _TRADITIONS, admitted_ids=_admits(no_evidence)) is False
+
+
+def test_grounds_correspondence_refuses_via_the_b5_research_support_only_loop_predicate() -> None:
+    """An otherwise clean bridge, refused only by B5 (research-support-only material) inside the loop."""
+    research_only = _bridge("bridge.b5-loop", status="approved", rights_class="PRIVATE_RESEARCH_ONLY")
+    assert grounds_correspondence(research_only, _TRADITIONS, admitted_ids=_admits(research_only)) is False
+
+
 def test_grounds_correspondence_refuses_an_assertion_the_mode_did_not_admit() -> None:
     """Admission through ``admitted_ids`` is a separate gate from status and relation family: an
     otherwise perfectly shaped bridge still grounds nothing when the caller's mode withheld it."""

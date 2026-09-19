@@ -30,6 +30,7 @@ _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True, regex_engin
 
 _NO_ASSERTION_REASON = "no approved assertion names this node"
 _NO_SOURCE_REASON = "no citation admitted for this node resolves to a canonical source"
+_MODE_WITHHELD_REASON_TEMPLATE = "approved assertions name this node, but mode {mode!r} admits none of them as evidence"
 _NO_WORK_REASON = "no canonical work record relates to this node"
 _NO_TRADITION_REASON = "no canonical tradition record relates to this node"
 _NO_FAMILY_REASON = "registry-shaped id resolves no set"
@@ -139,9 +140,14 @@ def resolve_contexts(
     admitted_ids = set(view(touching, mode).evidence_ids)
     admitted = tuple(assertion for assertion in touching if assertion.id in admitted_ids)
 
-    if not admitted:
+    if not touching:
         reasons.append(_NO_ASSERTION_REASON)
         sources: tuple[str, ...] = ()
+    elif not admitted:
+        # Approved rows do name this node; the mode's own view is what narrowed them to nothing, so
+        # the reason must say that -- ``_NO_ASSERTION_REASON`` would claim no such row exists at all.
+        reasons.append(_MODE_WITHHELD_REASON_TEMPLATE.format(mode=mode))
+        sources = ()
     else:
         manifestation_ids = sorted(
             {citation.manifestation_id for assertion in admitted for citation in assertion.evidence}

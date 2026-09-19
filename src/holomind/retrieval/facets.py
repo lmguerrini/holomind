@@ -6,20 +6,25 @@ participants' approved assertions, up to ``budget.hops``, narrowing each round's
 ``epistemic.modes.view`` before any of them ever expands the pool or the next round's frontier -- a row a
 mode excludes never contributes its other participants to a later hop, and is named in
 ``refusal_reasons`` as a mode exclusion. Cross-domain facets are grounded only by
-``epistemic.bridges.grounds_correspondence`` -- the same Correspondence rule ``mathesis.lens_runtime``
-applies -- so a similarity edge, an unapproved row or a non-academic ``corresponds_to`` claim can never
-stand in for a bridge; when no facet is produced, ``refusal_reasons`` always names why (no other tradition
-reachable within the budget, a reachable tradition with no grounded bridge, or the only bridge excluded by
-the mode), never an empty tuple with nothing to say. Every budget cap that bites is a named
-``refusal_reasons`` entry, never a silent truncation; a node whose id shape names no registry tradition is
-refused the same way, with its local relations still computed on their own terms, and a registry-shaped id
-no live approved assertion names is refused as unknown to the canon.
+``epistemic.bridges.grounds_correspondence`` -- the gate is mode-aware, not academic-only: whatever the
+caller's mode itself admitted as evidence stands, whether academic or noetic (``mathesis.lens_runtime``
+keeps its own, separate academic-only rule for merged identities, never shared with this gate) -- so a
+similarity edge, an unapproved row or a bridge the mode withheld can never stand in for one. Facets are
+built over ``retrieval.contexts.resolve_contexts``'s own reading of the node's contexts against the
+contexts an admitted bridge's participants reach: a Concept, Symbol or other non-registry node is a
+portal exactly as a registry-shaped one is, through what it is actually related to, never through an
+invented edge. When no facet is produced, ``refusal_reasons`` always names why (no other context
+reachable within the budget, a reachable context with no grounded bridge -- naming the specific rule
+that refused the candidate bridge when one exists to refuse -- or the only bridge excluded by the mode),
+never an empty tuple with nothing to say. Every budget cap that bites is a named ``refusal_reasons``
+entry, never a silent truncation; a registry-shaped id no live approved assertion names is refused as
+unknown to the canon.
 
 Every row this computation discovers is walked and reported in one canonical order regardless of how the
 discovery query or a plain ``set``'s own iteration happened to return it: rows touching a hop are sorted
 by id before they are read for mode exclusion or admission (``_approved_assertions_touching``), local
 relations are sorted by hop then assertion id then the other node, cross-domain facets follow the sorted
-tradition names they ground, and every evidence-id tuple is sorted -- two computations over one canon
+context kind and id they ground, and every evidence-id tuple is sorted -- two computations over one canon
 produce byte-identical output in any process, with any hash seed. ``corpus_revision_digest`` covers not
 only the admitted pool but every row a mode excluded along the way (tagged as excluded, by its own
 content) -- exactly the rows ``refusal_reasons`` already names -- so a bundle whose named exclusions
@@ -32,7 +37,7 @@ joins a bundle, keyed by lens id, and refuses outright rather than ever merging 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Literal
 
@@ -43,11 +48,23 @@ from ..domain.application import NodeFacetBundle
 from ..domain.epistemic import Assertion, EpistemicAxes
 from ..domain.identity import CanonicalId, Sha256, content_hash
 from ..domain.vocabularies import EpistemicMode, GraphRelationFamily, GroundingMode, NoeticFacet
-from ..epistemic.bridges import _tradition_of, grounds_correspondence, traditions_of, visibility_boundary
+from ..epistemic.bridges import (
+    BridgeRefusal,
+    cross_tradition_identity_without_academic,
+    evidence_not_preservable,
+    grounds_correspondence,
+    historical_without_evidence,
+    research_support_only,
+    similarity_only,
+    traditions_of,
+    visibility_boundary,
+)
 from ..epistemic.modes import view
 from ..mathesis.lens_runtime import LensProjection, _assertion_content_digest
+from ..mathesis.registry import Registries
 from ..persistence.database import Database
 from ..persistence.repositories import AssertionRepository, CitationRepository
+from .contexts import _canonical_row_exists, _source_id_of, resolve_contexts
 
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True, regex_engine="python-re")
 
@@ -102,7 +119,10 @@ class Expansion(BaseModel):
     """One incremental hop of a bundle's own walk, taken from a node already reached: the admitted
     relations it discovered, the newly reached nodes among them, every row the mode excluded, and every
     truncation (a cycle back to an already-visited node, or a budget cap) named rather than silently
-    dropped."""
+    dropped. Every ``LocalRelation`` in ``relations`` here carries this very ``Expansion``'s own ordinal
+    as its ``hop`` -- the expansion this row was discovered in, matching ``Expansion.hop`` itself -- never
+    a graph distance from the bundle's originally queried node the way ``FacetBundle.local_context``'s own
+    ``LocalRelation.hop`` values are."""
 
     model_config = _MODEL_CONFIG
 
@@ -260,15 +280,52 @@ def _derivation_key(node_id: str, mode: str, budget: FacetBudget, corpus_digest:
     )
 
 
+_GATE_RULES: tuple[tuple[Literal["B1", "B2", "B4", "B5"], Callable[[Assertion], BridgeRefusal | None]], ...] = (
+    ("B1", similarity_only),
+    ("B2", historical_without_evidence),
+    ("B4", evidence_not_preservable),
+    ("B5", research_support_only),
+)
+
+
+def _correspondence_refusal_reason(
+    assertion: Assertion, traditions: frozenset[str], *, admitted_ids: frozenset[str]
+) -> str:
+    """Name the specific rule (or structural reason) ``grounds_correspondence`` refused ``assertion``
+    under, mirroring its own checks in the same order -- never the opaque "every bridge rule" catch-all
+    a caller would otherwise have to report when exactly one predicate actually fired."""
+    if len(traditions) < 2:
+        return "fewer than two contexts named"
+    if assertion.status != "approved":
+        return f"status {assertion.status!r}, never an approved relation"
+    if assertion.id not in admitted_ids:
+        return "excluded from the walk by the mode"
+    if assertion.predicate.relation_family != "corresponds_to":
+        return "not a Correspondence assertion"
+    for rule, predicate in _GATE_RULES:
+        refusal = predicate(assertion)
+        if refusal is not None:
+            return f"{rule}: {refusal.message}"
+    identity_refusal = cross_tradition_identity_without_academic(assertion)
+    if identity_refusal is not None:
+        return f"B6: {identity_refusal.message}"
+    entity_traditions = traditions_of(participant.entity_id for participant in assertion.participants)
+    if not (traditions <= entity_traditions):
+        return "its participants do not reach every named context"
+    return "grounds_correspondence disagrees with its own predicates"  # pragma: no cover -- structurally unreachable
+
+
 def compute_facet_bundle(
     database: Database,
     node_id: str,
     *,
     mode: EpistemicMode,
     budget: FacetBudget = FacetBudget(),  # noqa: B008 -- frozen, so the shared default is never mutated.
+    registries: Registries | None = None,
 ) -> FacetBundle:
     """Read-only: every branch below only ever selects from ``assertion``, through
-    ``AssertionRepository`` and one parameterised jsonb-containment query -- nothing here writes."""
+    ``AssertionRepository`` and one parameterised jsonb-containment query -- nothing here writes.
+    ``registries`` is forwarded to ``resolve_contexts`` unchanged (optional, as there)."""
     refusal_reasons: list[str] = []
 
     frontier = {node_id}
@@ -341,54 +398,112 @@ def compute_facet_bundle(
         relations = relations[: budget.max_relations]
         refusal_reasons.append(budget_reason("max_relations", budget.max_relations, omitted))
 
-    node_tradition = _tradition_of(node_id)
     facets: list[CrossDomainFacet] = []
-    if node_tradition is None:
-        refusal_reasons.append(f"node {node_id} does not resolve to a registry tradition")
-    elif not node_has_any_live_assertion:
+    if not node_has_any_live_assertion:
         refusal_reasons.append(f"node id unknown to the canon: no live approved assertion names {node_id}")
     else:
+        node_contexts = resolve_contexts(database, node_id, mode=mode, registries=registries)
+        own_families = set(node_contexts.families)
+        own_sources = set(node_contexts.sources)
+        own_works = set(node_contexts.works)
+        own_traditions = set(node_contexts.traditions)
+
         admitted_assertions = tuple(pool.values())
         admitted_ids = frozenset(pool)
-        other_traditions = sorted(
+        correspondences = tuple(
+            assertion for assertion in admitted_assertions if assertion.predicate.relation_family == "corresponds_to"
+        )
+        grounded_bridges = tuple(
+            assertion
+            for assertion in correspondences
+            if grounds_correspondence(
+                assertion,
+                traditions_of(participant.entity_id for participant in assertion.participants),
+                admitted_ids=admitted_ids,
+            )
+        )
+
+        reached_families = sorted(
             traditions_of(
                 participant.entity_id for assertion in admitted_assertions for participant in assertion.participants
             )
-            - {node_tradition}
+            - own_families
         )
-        if not other_traditions:
-            refusal_reasons.append(f"no cross-domain context within hops={budget.hops}")
-        else:
-            for tradition in other_traditions:
-                pair = frozenset({node_tradition, tradition})
-                grounding = sorted(
-                    (
-                        assertion
-                        for assertion in admitted_assertions
-                        if grounds_correspondence(assertion, pair, admitted_ids=admitted_ids)
-                    ),
-                    key=lambda assertion: assertion.id,
-                )
-                if not grounding:
-                    refusal_reasons.append(
-                        f"{tradition}: no approved, mode-admitted Correspondence bridge grounds this "
-                        "tradition (B1-B6)"
+        family_refusals: list[str] = []
+        for family in reached_families:
+            candidates = sorted(
+                (
+                    assertion
+                    for assertion in correspondences
+                    if family in traditions_of(p.entity_id for p in assertion.participants)
+                ),
+                key=lambda assertion: assertion.id,
+            )
+            grounding = [assertion for assertion in candidates if assertion in grounded_bridges]
+            if not grounding:
+                if not candidates:
+                    family_refusals.append(
+                        f"{family}: no approved, mode-admitted Correspondence bridge reaches this context"
                     )
-                    continue
-                bridge = grounding[0]
+                else:
+                    lowest = candidates[0]
+                    lowest_traditions = traditions_of(p.entity_id for p in lowest.participants)
+                    reason = _correspondence_refusal_reason(lowest, lowest_traditions, admitted_ids=admitted_ids)
+                    family_refusals.append(f"{family}: {lowest.id} refused ({reason})")
+                continue
+            bridge = grounding[0]
+            evidence_ids = tuple(
+                sorted(
+                    assertion.id
+                    for assertion in admitted_assertions
+                    if assertion.id != bridge.id
+                    and family in traditions_of(p.entity_id for p in assertion.participants)
+                    and visibility_boundary(bridge, assertion) is None
+                )
+            )
+            facets.append(
+                CrossDomainFacet(
+                    tradition=family,
+                    context_kind="family",
+                    noetic_facet=bridge.noetic_facet or "NOT_APPLICABLE",
+                    grounding_mode=bridge.grounding_mode,
+                    axes=bridge.axes,
+                    bridge_limits=bridge.interpretation_boundary,
+                    bridge_assertion_id=bridge.id,
+                    evidence_ids=evidence_ids,
+                )
+            )
+
+        for kind, own_set, table, prefix in (
+            ("tradition", own_traditions, "tradition", "tradition."),
+            ("work", own_works, "work", "work."),
+        ):
+            reached_by_id: dict[str, list[Assertion]] = {}
+            for bridge in grounded_bridges:
+                for participant in bridge.participants:
+                    candidate_id = participant.entity_id
+                    if (
+                        candidate_id != node_id
+                        and candidate_id.startswith(prefix)
+                        and candidate_id not in own_set
+                        and _canonical_row_exists(database, table, candidate_id)
+                    ):
+                        reached_by_id.setdefault(candidate_id, []).append(bridge)
+            for context_id in sorted(reached_by_id):
+                bridge = min(reached_by_id[context_id], key=lambda assertion: assertion.id)
                 evidence_ids = tuple(
                     sorted(
                         assertion.id
                         for assertion in admitted_assertions
                         if assertion.id != bridge.id
-                        and tradition in traditions_of(participant.entity_id for participant in assertion.participants)
+                        and any(participant.entity_id == context_id for participant in assertion.participants)
                         and visibility_boundary(bridge, assertion) is None
                     )
                 )
                 facets.append(
                     CrossDomainFacet(
-                        tradition=tradition,
-                        context_kind="tradition",
+                        tradition=context_id,
+                        context_kind=kind,
                         noetic_facet=bridge.noetic_facet or "NOT_APPLICABLE",
                         grounding_mode=bridge.grounding_mode,
                         axes=bridge.axes,
@@ -397,10 +512,49 @@ def compute_facet_bundle(
                         evidence_ids=evidence_ids,
                     )
                 )
-            if len(facets) > budget.max_facets:
-                omitted = len(facets) - budget.max_facets
-                facets = facets[: budget.max_facets]
-                refusal_reasons.append(budget_reason("max_facets", budget.max_facets, omitted))
+
+        reached_sources: dict[str, list[Assertion]] = {}
+        for bridge in grounded_bridges:
+            for citation in bridge.evidence:
+                source_id = _source_id_of(database, citation.manifestation_id)
+                if source_id is not None and source_id not in own_sources:
+                    reached_sources.setdefault(source_id, []).append(bridge)
+        for source_id in sorted(reached_sources):
+            bridge = min(reached_sources[source_id], key=lambda assertion: assertion.id)
+            evidence_ids = tuple(
+                sorted(
+                    assertion.id
+                    for assertion in admitted_assertions
+                    if assertion.id != bridge.id
+                    and any(
+                        _source_id_of(database, citation.manifestation_id) == source_id
+                        for citation in assertion.evidence
+                    )
+                    and visibility_boundary(bridge, assertion) is None
+                )
+            )
+            facets.append(
+                CrossDomainFacet(
+                    tradition=source_id,
+                    context_kind="source",
+                    noetic_facet=bridge.noetic_facet or "NOT_APPLICABLE",
+                    grounding_mode=bridge.grounding_mode,
+                    axes=bridge.axes,
+                    bridge_limits=bridge.interpretation_boundary,
+                    bridge_assertion_id=bridge.id,
+                    evidence_ids=evidence_ids,
+                )
+            )
+
+        facets.sort(key=lambda facet: (facet.context_kind, facet.tradition))
+        if not facets and not family_refusals:
+            refusal_reasons.append(f"no cross-domain context within hops={budget.hops}")
+        else:
+            refusal_reasons.extend(family_refusals)
+        if len(facets) > budget.max_facets:
+            omitted = len(facets) - budget.max_facets
+            facets = facets[: budget.max_facets]
+            refusal_reasons.append(budget_reason("max_facets", budget.max_facets, omitted))
 
     corpus_digest = corpus_revision_digest_of(
         pool.values(),

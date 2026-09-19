@@ -119,30 +119,49 @@ class PathRefused(Exception):
     """A consecutive pair with no admitted approved relation, or a degenerate ``ordered_node_ids`` input
     refused before any SQL is ever sent: ``status`` names what the only joining row(s) actually carried,
     is ``None`` when no row joins the pair at all, or names the input defect itself (``"too_short"`` for
-    fewer than two nodes, ``"repeated_node"`` for a consecutive pair of identical node ids,
-    ``"isolated"`` for a ``derive_path`` seed with no admitted relation to expand from at all). ``reason``
-    names the mode and its own message when ``status`` is ``approved`` -- the row's stored status alone
-    would say it should have been an admitted relation, so the honest explanation is the mode's, never the
-    bare status word repeated back."""
+    fewer than two nodes or a ``derive_path`` target equal to its own seed, ``"repeated_node"`` for a
+    consecutive pair of identical node ids, ``"isolated"`` for a ``derive_path`` seed with no admitted
+    relation to expand from at all, ``"hops"``/``"max_nodes"`` for a seed the search never got to expand
+    at all because its own budget was exhausted first). ``reason`` names the mode and its own message
+    when ``status`` is ``approved`` -- the row's stored status alone would say it should have been an
+    admitted relation, so the honest explanation is the mode's, never the bare status word repeated back.
+    ``frontier_reasons`` carries every search-budget cap that bit before this refusal, when the caller is
+    ``derive_path`` -- never silently dropped just because the search ended in a refusal rather than a
+    ``Path``."""
 
-    def __init__(self, from_node: str | None, to_node: str | None, status: str | None, *, reason: str | None = None) -> None:
+    def __init__(
+        self,
+        from_node: str | None,
+        to_node: str | None,
+        status: str | None,
+        *,
+        reason: str | None = None,
+        frontier_reasons: tuple[str, ...] = (),
+    ) -> None:
         if status == "too_short":
-            detail = "ordered_node_ids must name at least two nodes"
+            detail = "a path needs at least two distinct nodes, never a seed and its own target"
         elif status == "repeated_node":
             detail = f"{from_node!r} repeats itself as the next node in the path"
         elif status == "isolated":
             detail = f"{from_node!r} carries no admitted relation to expand from"
+        elif status == "hops":
+            detail = f"{from_node!r} exhausted its hop budget before reaching any admitted relation"
+        elif status == "max_nodes":
+            detail = f"{from_node!r} exhausted its node budget before reaching any admitted relation"
         elif status is None:
             detail = f"no relation joins {from_node!r} and {to_node!r}"
         elif reason is not None:
             detail = f"{from_node!r} and {to_node!r} are joined only by an approved row excluded {reason}"
         else:
             detail = f"{from_node!r} and {to_node!r} are joined only by a {status!r} row, never an approved relation"
+        if frontier_reasons:
+            detail += f" (search limits: {'; '.join(frontier_reasons)})"
         super().__init__(detail)
         self.from_node = from_node
         self.to_node = to_node
         self.status = status
         self.reason = reason
+        self.frontier_reasons = frontier_reasons
 
 
 def _assertions_joining(database: Database, repository: AssertionRepository, a: str, b: str) -> tuple[Assertion, ...]:
@@ -190,7 +209,19 @@ def _mode_reason(row: Assertion, mode: EpistemicMode, mode_messages: Mapping[str
     return f"under mode {mode!r} ({mode_exclusion_reason(row, mode, mode_messages)})"
 
 
-def _derivation_key(ordered_node_ids: tuple[str, ...], mode: str, title: str, corpus_digest: str) -> str:
+def _derivation_key(
+    ordered_node_ids: tuple[str, ...],
+    mode: str,
+    title: str,
+    corpus_digest: str,
+    *,
+    provenance_kind: str,
+    search_bounds: tuple[int, int | None] | None = None,
+) -> str:
+    """``provenance_kind`` -- and, for ``derive_path``, the search bounds it actually ran under --
+    is folded in alongside the walk itself: a ``CURATED`` and a ``DERIVED`` record of the exact same
+    ``ordered_node_ids`` never share a key, and two derived searches over the same walk but different
+    hop/node caps never share one either, even when both happen to settle on the same path."""
     return content_hash(
         {
             "ordered_node_ids": list(ordered_node_ids),
@@ -198,6 +229,8 @@ def _derivation_key(ordered_node_ids: tuple[str, ...], mode: str, title: str, co
             "title": title,
             "corpus_revision_digest": corpus_digest,
             "computation_version": _COMPUTATION_VERSION,
+            "provenance_kind": provenance_kind,
+            "search_bounds": None if search_bounds is None else list(search_bounds),
         }
     )
 
@@ -281,7 +314,7 @@ def build_path(
     citations, evidence_nodes = _citations_and_evidence_nodes(consulted)
 
     corpus_digest = corpus_revision_digest_of(consulted, excluded=excluded_for_digest)
-    derivation_key = _derivation_key(tuple(ordered_node_ids), mode, title, corpus_digest)
+    derivation_key = _derivation_key(tuple(ordered_node_ids), mode, title, corpus_digest, provenance_kind="CURATED")
 
     return Path(
         path_id=derivation_key,
@@ -360,15 +393,27 @@ def derive_path(
     own, so a literal default expression cannot name it before ``mode`` is known).
 
     The seed carrying no admitted relation at all is refused by name (``PathRefused``, status
-    ``"isolated"``); a named target the walk never reaches within the limits is refused the same way
-    ``build_path`` refuses an unjoined pair. Citations and evidence nodes come from the same shared
-    helper ``build_path`` uses; ``limits.refused_expansions`` names, for the chosen walk's own
+    ``"isolated"``); a seed the search never got to expand at all because its own hop or node budget was
+    exhausted first is refused the same way but names the exhausted limit instead (``"hops"``/
+    ``"max_nodes"``), carrying ``frontier_reasons`` on the refusal so the cap is never merely implied. A
+    target equal to the seed is refused by name (``"too_short"``, the same status ``build_path`` uses for
+    a degenerate input -- there is no relation for a node to have to itself). A named target the walk
+    never reaches within the limits is refused the same way ``build_path`` refuses an unjoined pair, also
+    carrying ``frontier_reasons`` when a cap bit along the way. Citations and evidence nodes come from the
+    same shared helper ``build_path`` uses; ``limits.refused_expansions`` names, for the chosen walk's own
     consecutive pairs alone, every row that joined a pair but was not admitted (the same rule
     ``build_path`` applies); ``search_limits.refused_expansions`` is the wider ledger of every such row
     the whole search consulted, whether or not it ever bordered the chosen walk -- transparency over the
     exploration itself, never only over the path it settled on."""
     if limits is None:
         limits = PathLimits(mode=mode, hops=_DEFAULT_DERIVE_HOPS, max_nodes=_DEFAULT_DERIVE_MAX_NODES)
+    elif limits.mode != mode:
+        raise ValueError(
+            f"derive_path refuses limits built for mode {limits.mode!r} under caller mode {mode!r}: "
+            "a search never runs under a mode other than its own limits'"
+        )
+    if target_node_id is not None and target_node_id == seed_node_id:
+        raise PathRefused(seed_node_id, target_node_id, "too_short")
 
     repository = AssertionRepository(database, CitationRepository(database))
     visited: set[str] = {seed_node_id}
@@ -459,11 +504,15 @@ def derive_path(
         frontier_reasons.append(budget_reason("max_nodes", limits.max_nodes, node_capped_count))
 
     if not parent:
+        if hop_capped_count:
+            raise PathRefused(seed_node_id, None, "hops", frontier_reasons=tuple(frontier_reasons))
+        if node_capped_count:
+            raise PathRefused(seed_node_id, None, "max_nodes", frontier_reasons=tuple(frontier_reasons))
         raise PathRefused(seed_node_id, None, "isolated")
 
     if target_node_id is not None:
         if target_node_id not in visited:
-            raise PathRefused(seed_node_id, target_node_id, None)
+            raise PathRefused(seed_node_id, target_node_id, None, frontier_reasons=tuple(frontier_reasons))
         destination = target_node_id
     else:
         deepest = max(depth.values())
@@ -504,7 +553,14 @@ def derive_path(
 
     citations, evidence_nodes = _citations_and_evidence_nodes(consulted)
     corpus_digest = corpus_revision_digest_of(consulted, excluded=path_excluded_for_digest)
-    derivation_key = _derivation_key(tuple(ordered_node_ids), mode, title, corpus_digest)
+    derivation_key = _derivation_key(
+        tuple(ordered_node_ids),
+        mode,
+        title,
+        corpus_digest,
+        provenance_kind="DERIVED",
+        search_bounds=(limits.hops, limits.max_nodes),
+    )
 
     return Path(
         path_id=derivation_key,

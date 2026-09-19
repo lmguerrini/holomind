@@ -157,7 +157,12 @@ manifestation each citation names), and the canonical `Work`/`Tradition` records
 of — every class empty is named, never silently absent, and an id shaped like a canonical reference that
 resolves no live row is reported unregistered rather than counted. This is how a Concept, Symbol or Work
 node becomes a portal without a registry id: through what it is actually related to, never through an
-invented edge.
+invented edge. `retrieval.facets.compute_facet_bundle` reads this same resolution for the node itself and
+builds its cross-domain facets against it: an admitted bridge whose participants reach a family, a cited
+source, or a canonical work or tradition the node does not already carry grounds one `CrossDomainFacet`
+per such context, labelled with the kind `resolve_contexts` would itself report it under — a node whose
+own id carries no registry prefix is never refused outright the way the original decision above still
+describes; only a registry-shaped id no live approved assertion names at all still is.
 
 `retrieval.facets.expand_bundle` adds one incremental hop to an already-computed bundle at a time, from a
 node the bundle already reached: admitted relations, newly reached nodes, mode exclusions and a named
