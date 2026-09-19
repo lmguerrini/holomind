@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -108,7 +108,11 @@ def traditions_of(entity_ids: Iterable[str]) -> frozenset[str]:
 
 
 def grounds_correspondence(
-    assertion: Assertion, traditions: frozenset[str], *, admitted_ids: frozenset[str]
+    assertion: Assertion,
+    traditions: frozenset[str],
+    *,
+    admitted_ids: frozenset[str],
+    contexts_of: Callable[[Iterable[str]], frozenset[str]] = traditions_of,
 ) -> bool:
     """``assertion`` grounds a merge across ``traditions`` only when ``traditions`` itself names at least
     two traditions (a singleton or empty set is never a cross-tradition merge to ground), ``assertion``
@@ -120,6 +124,12 @@ def grounds_correspondence(
     its own operator is identity-like, and whose own participants span at least two traditions and reach
     every named one. Any other relation family (an ``opposes`` assertion, most concretely) grounds
     nothing, however approved or admitted it otherwise is.
+
+    ``contexts_of`` classifies a participant id into the context(s) it names for the span check;
+    keyword-only, defaulting to ``traditions_of`` so this predicate's own default reading (registry-shaped
+    ids only) is unchanged for every existing caller (``mathesis.lens_runtime`` among them). A caller may
+    inject a wider resolver -- ``retrieval.facets`` does, so a ``Work`` or ``Tradition``-shaped id can name
+    its own context too, never only a registry family.
 
     ``grounding_mode == "academic"`` is no longer required here: a noetic bridge (``mystical_perennial``,
     ``symbolic_analogical``) grounds exactly as a historical one does, once the caller's mode has admitted
@@ -140,7 +150,7 @@ def grounds_correspondence(
             return False
     if cross_tradition_identity_without_academic(assertion) is not None:
         return False
-    entity_traditions = traditions_of(participant.entity_id for participant in assertion.participants)
+    entity_traditions = contexts_of(participant.entity_id for participant in assertion.participants)
     if len(entity_traditions) < 2:
         return False
     return traditions <= entity_traditions

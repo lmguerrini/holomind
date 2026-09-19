@@ -1,10 +1,11 @@
 # Indra minimum golden fixtures
 
 All material here is synthetic and path-free. `fixtures.json` carries a canon of ten approved
-assertions over two synthetic registry traditions -- Pythagorean ratios (`pythagorean`) and Lullian
-Figure A (`lull`) -- plus a four-node cycle of ordinary, non-registry Concept nodes, plus one
-non-approved (`status: candidate`) row that must never count as evidence, a bridge, or a relation,
-whatever it otherwise looks like.
+assertions -- two Pythagorean-ratio relations, two approved Correspondence bridges (one academic, one
+not) spanning the Pythagorean (`pythagorean`) and Lullian Figure A (`lull`) registry traditions, one
+further Lullian relation, and the four-node cycle of ordinary, non-registry Concept nodes below, ten
+rows in total, never fourteen -- plus one non-approved (`status: candidate`) row that must never count
+as evidence, a bridge, or a relation, whatever it otherwise looks like.
 
 `assertion.golden.indra-fifth-fourth` and `assertion.golden.indra-fourth-octave` chain
 `ratios.fifth -> ratios.fourth -> ratios.octave` within the Pythagorean tradition, both stated at the
@@ -32,7 +33,7 @@ no registry family. The seed's own first hop already reaches its two direct neig
 of its own relations loop back to already-reached nodes -- and marks each as a cycle rather than
 re-queuing it.
 
-`assertion.golden.indra-candidate-bridge` looks exactly like a second bridge between `ratios.octave` and
+`assertion.golden.indra-candidate-bridge` looks exactly like a third bridge between `ratios.octave` and
 `figure_a.bonitas` -- approved-shaped predicate, academic grounding -- except its own `status` is
 `candidate`. `tests/unit/retrieval/test_golden_indra.py` loads this canon into an isolated schema
 through the real `AssertionCandidateRepository`/`ReviewDecisionRepository`/`AssertionRepository` (the

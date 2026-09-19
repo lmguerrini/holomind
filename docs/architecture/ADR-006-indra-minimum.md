@@ -183,3 +183,65 @@ strength of what it is actually related to, and a bundle can grow one attested h
 being fixed at the moment it was first computed. None of this widens what counts as a relation: every
 edge `expand_bundle` or `derive_path` walks is an approved assertion a mode has admitted, exactly as
 `compute_facet_bundle` and `build_path` already required.
+
+## Facets are the other endpoint's own context, reached through an admitted bridge
+
+### Context
+
+The gate's "at least two named traditions" reads a tradition from a registry-shaped id alone
+(`epistemic.bridges.traditions_of`); a `Work`- or `Tradition`-shaped participant, carrying no registry
+prefix, never counted toward that span. A bridge whose only two participants were both such ids -- an
+ordinary cross-work correspondence, the most concrete case -- therefore spanned zero traditions and could
+never ground, whatever the two works otherwise attested; and a bridge already reaching one of the node's
+own already-attested contexts (a co-participant `resolve_contexts` had already counted as the node's own
+work, tradition or source) never exposed that context as a facet again, since it was never "beyond" the
+node's own reading in the first place -- even when the *other* endpoint's own further attestation (a
+source only that endpoint's own assertions cite, most concretely) was never itself the node's own.
+
+This is also the gate's own reach limit, stated plainly here rather than left implicit: the
+gate's span requirement is over identity contexts a bridge's own participants actually carry, never
+invented or inferred from similarity, so a Concept-shaped bridge naming exactly one registry family and
+nothing else still grounds nothing -- a single named context is never a cross-domain merge, whatever mode
+admits the row. A `tradition`/`work`/`source`-kind facet only ever arises through a bridge whose own
+participants already span two such contexts on their own terms.
+
+### Decision
+
+`epistemic.bridges.grounds_correspondence` gains one keyword-only parameter, `contexts_of`, defaulting to
+`traditions_of` unchanged (registry-shaped ids only, so `mathesis.lens_runtime` and every prior caller keep
+the exact reading they already had): a caller may inject a wider resolver, and the gate consults exactly
+that one, never a fixed reading of its own.
+
+`retrieval.contexts.identity_contexts_of` (built on the same `_families_of` a node's own registry family
+already resolves through) is that wider resolver: a registry-shaped id names its own family or families,
+complemented by the mathesis registries exactly as `resolve_contexts` already reads them; every other id --
+`work.*`, `tradition.*`, `concept.*`, or any other shape -- names only itself. `retrieval.facets` passes
+this resolver to the gate, so a bridge whose two participants are, say, two `Work`-shaped ids now spans two
+identity contexts (each work names itself) and grounds exactly as a two-family bridge already did, once a
+mode has admitted it -- never through a similarity edge, never through an invented tradition.
+
+A grounded bridge's facets are always the *other* endpoint's own context, never the node's: a
+registry-shaped other participant contributes its own family (unless it is the node's own family already,
+still excluded); a `work.*`/`tradition.*` other participant contributes itself, but only as a facet when a
+canonical row actually backs it -- an unregistered one is named in `refusal_reasons`, never invented as a
+facet -- and its own admitted assertions' sources still stand as source facets regardless; a source facet
+is the set of sources cited by that other participant's own admitted assertions that do not also name the
+node, so the node's own source, already counted through the node's own assertions, never comes back to it
+as though it were a foreign context. The prior subtraction against the node's own already-attested
+work/tradition/source contexts is dropped for these two kinds -- only a registry family still excludes the
+node's own -- since a bridge naming a context the node also happens to carry through a different, non-
+Correspondence relation is still a real cross-domain bridge on its own terms.
+
+`retrieval.facets._COMPUTATION_VERSION` moves to `facet-bundle-v3` for this reading; every stored
+`derivation_key`/`corpus_revision_digest` from the prior rule is stale and must be recomputed, never
+compared against a `v2` key as though the two rules agreed.
+
+### Consequences
+
+A `Work`-to-`Work` (or `Work`-to-registry-family) Correspondence now grounds a cross-domain facet under a
+mode that admits it, exactly as a two-tradition registry bridge already did -- an ordinary cross-work
+correspondence is no longer invisible to the meta-topology merely for naming no registry id. The gate's own
+reach limit is unchanged in kind, only widened in what counts as a context: two contexts must still be
+named and reached, so a Concept-shaped bridge naming exactly one family, and nothing else, still grounds
+nothing, and a `tradition`/`work`/`source` facet still only ever arises through a bridge whose own
+participants already span two such contexts -- never invented, never chosen arbitrarily.

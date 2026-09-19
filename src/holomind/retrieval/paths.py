@@ -423,7 +423,7 @@ def derive_path(
     consulted_by_id: dict[str, Assertion] = {}
     seen_assertion_ids: set[str] = set()
     search_refused: list[RefusedExpansion] = []
-    search_excluded_for_digest: list[tuple[Assertion, str]] = []
+    search_excluded_detail: list[tuple[Assertion, str, str | None]] = []
     hop_capped_count = 0
     node_capped_count = 0
 
@@ -456,7 +456,7 @@ def derive_path(
                             from_node=current, to_node=participant.entity_id, status=assertion.status, reason=reason
                         )
                     )
-                search_excluded_for_digest.append((assertion, assertion.status))
+                search_excluded_detail.append((assertion, assertion.status, reason))
                 continue
             for participant in assertion.participants:
                 neighbour = participant.entity_id
@@ -476,7 +476,7 @@ def derive_path(
                 search_refused.append(
                     RefusedExpansion(from_node=current, to_node=participant.entity_id, status="superseded")
                 )
-            search_excluded_for_digest.append((retired, "superseded"))
+            search_excluded_detail.append((retired, "superseded", None))
 
         target_found = False
         for neighbour in sorted(by_neighbour, key=lambda n: (by_neighbour[n].id, n)):
@@ -538,13 +538,21 @@ def derive_path(
         )
         for (from_node, to_node), assertion in zip(pairwise(ordered_node_ids), consulted, strict=True)
     )
-    chosen_pairs = set(pairwise(ordered_node_ids))
+    ordered_pairs = tuple(pairwise(ordered_node_ids))
+    chosen_pairs = set(ordered_pairs)
+    # Named for the pair it borders by participant reach, not merely by the direction it was first
+    # discovered under: a row naming every node of a later pair too (an n-ary correspondence, most
+    # concretely) borders every pair it reaches, the same rule ``path_excluded_for_digest`` already
+    # applies to the digest -- so the two never disagree on what the walk's own explanation covers.
     path_refused_expansions = tuple(
-        expansion for expansion in search_refused if (expansion.from_node, expansion.to_node) in chosen_pairs
+        RefusedExpansion(from_node=from_node, to_node=to_node, status=status, reason=reason)
+        for from_node, to_node in ordered_pairs
+        for assertion, status, reason in sorted(search_excluded_detail, key=lambda item: item[0].id)
+        if {participant.entity_id for participant in assertion.participants} >= {from_node, to_node}
     )
     path_excluded_for_digest = [
         (assertion, status)
-        for assertion, status in search_excluded_for_digest
+        for assertion, status, _reason in search_excluded_detail
         if any(
             {participant.entity_id for participant in assertion.participants} >= {from_node, to_node}
             for from_node, to_node in chosen_pairs

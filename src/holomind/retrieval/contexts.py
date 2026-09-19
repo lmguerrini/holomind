@@ -101,6 +101,29 @@ def _families_of(node_id: str, registries: Registries | None) -> tuple[str, ...]
     return tuple(sorted(families))
 
 
+def identity_context_of(entity_id: str, registries: Registries | None = None) -> frozenset[str]:
+    """One entity id's own identity context: its registry family (or families, when ``registries`` maps
+    it into more than one primitive/operator set) when it is ``hm.primitive.*``/``hm.operator.*`` shaped,
+    exactly as ``_families_of`` already resolves it -- or, for every other id (``work.*``, ``tradition.*``,
+    ``concept.*`` or any other shape), the id itself. Never a guessed family: an id this shape does not
+    resolve names only itself, never nothing."""
+    families = _families_of(entity_id, registries)
+    if families:
+        return frozenset(families)
+    return frozenset({entity_id})
+
+
+def identity_contexts_of(entity_ids: Iterable[str], registries: Registries | None = None) -> frozenset[str]:
+    """The union of ``identity_context_of`` over ``entity_ids`` -- a wider reading than
+    ``epistemic.bridges.traditions_of`` (registry-shaped ids only), naming a ``Work``/``Tradition``-shaped
+    id as its own context too. Shared by ``retrieval.facets`` to gate and classify a cross-domain bridge
+    reaching a canonical record, never a registry family alone."""
+    contexts: set[str] = set()
+    for entity_id in entity_ids:
+        contexts |= identity_context_of(entity_id, registries)
+    return frozenset(contexts)
+
+
 def _related_records(
     database: Database, node_id: str, admitted: Iterable[Assertion], *, prefix: str, table: str
 ) -> tuple[tuple[CanonicalId, ...], tuple[str, ...]]:

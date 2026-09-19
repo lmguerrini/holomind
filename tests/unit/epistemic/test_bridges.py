@@ -250,3 +250,31 @@ def test_grounds_correspondence_refuses_an_assertion_the_mode_did_not_admit() ->
     withheld = _bridge("bridge.withheld", status="approved")
     other_admitted = _bridge("bridge.other", status="approved")
     assert grounds_correspondence(withheld, _TRADITIONS, admitted_ids=_admits(other_admitted)) is False
+
+
+def test_grounds_correspondence_consults_the_injected_contexts_of_resolver_not_the_default() -> None:
+    """``contexts_of`` is keyword-only, defaulting to ``traditions_of`` (registry-shaped ids only, so
+    every caller above is unaffected) -- but a caller may inject a wider resolver, and the gate must
+    consult exactly that one: a bridge whose participants carry no registry family at all grounds nothing
+    under the default, yet grounds once an injected resolver names each participant its own context."""
+    non_registry_participants = (
+        Participant(entity_id="work.bridges.alpha", role="subject"),
+        Participant(entity_id="work.bridges.beta", role="object"),
+    )
+    non_registry_bridge = _bridge("bridge.non-registry", status="approved", participants=non_registry_participants)
+    identity = frozenset({"work.bridges.alpha", "work.bridges.beta"})
+
+    assert grounds_correspondence(non_registry_bridge, identity, admitted_ids=_admits(non_registry_bridge)) is False
+
+    def _identity_contexts_of(entity_ids: object) -> frozenset[str]:
+        return frozenset(entity_ids)  # type: ignore[arg-type]
+
+    assert (
+        grounds_correspondence(
+            non_registry_bridge,
+            identity,
+            admitted_ids=_admits(non_registry_bridge),
+            contexts_of=_identity_contexts_of,
+        )
+        is True
+    )
