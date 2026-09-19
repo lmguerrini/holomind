@@ -9,11 +9,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 import holomind
 from holomind.domain.documentary import Citation
 from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Predicate, Provenance, Temporal
+from holomind.domain.vocabularies import EPISTEMIC_MODE
 from holomind.epistemic.modes import view
 from holomind.epistemic.synthesis import HolisticSynthesis, SynthesisConfiguration, compose_synthesis
+from holomind.mathesis.lens_runtime import LensProjection
 from holomind.persistence import repositories as repository_module
 
 _REPOSITORY_ROOT = Path(holomind.__file__).resolve().parents[2]
@@ -37,6 +41,8 @@ def _assertion(
     relation_family: str = "cites",
     operator: str = "describes",
     status: str = "approved",
+    visibility: str = "private",
+    rights_class: str = "ORIGINAL",
 ) -> Assertion:
     return Assertion(
         id=identifier,
@@ -57,9 +63,17 @@ def _assertion(
         recorded_at="1970-01-01T00:00:00Z",
         status=status,  # type: ignore[arg-type]
         interpretation_boundary=f"Limited to the synthetic witness {identifier}.",
-        visibility="private",
-        rights_class="ORIGINAL",
+        visibility=visibility,  # type: ignore[arg-type]
+        rights_class=rights_class,  # type: ignore[arg-type]
         public_export_allowed=False,
+    )
+
+
+def _projection(lens_id: str, provenance: tuple[str, ...]) -> LensProjection:
+    return LensProjection(
+        lens_id=lens_id, version=1, derivation_key="0" * 64, preferred_entities=(),
+        relation_families=(), operators=(), ranking_features=(), layout=(),
+        provenance=provenance, basis="synthetic synthesis projection witness",
     )
 
 
@@ -191,12 +205,47 @@ def test_comparative_mode_is_partial_with_the_mode_reason_but_still_returns_read
     assert len(synthesis.limits) == 3
 
 
+def test_source_literal_view_without_a_literal_reading_is_partial_never_raised() -> None:
+    vi_a1 = _assertion(
+        "assertion.synthesis.vi-a1",
+        (Participant(entity_id=_SEED, role="subject"), Participant(entity_id=_ENTITY_A, role="object")),
+        relation_family="corresponds_to", operator="corresponds",
+    )
+    result = view((vi_a1,), "SOURCE_LITERAL")
+    assert result.readings == {"NOT_APPLICABLE": ()}
+    synthesis = compose_synthesis(result, (vi_a1,))
+    assert synthesis.partial_reason == "fewer than two distinct approved contributions"
+    assert dict(synthesis.readings_by_facet) == {}
+    assert synthesis.provenance == ()
+    assert synthesis.bridges == ()
+
+
+@pytest.mark.parametrize("mode", EPISTEMIC_MODE)
+def test_the_empty_view_is_partial_never_raised_under_every_mode(mode: str) -> None:
+    result = view((), mode)
+    synthesis = compose_synthesis(result, ())
+    assert synthesis.mode == mode
+    assert synthesis.partial_reason == "fewer than two distinct approved contributions"
+    assert dict(synthesis.readings_by_facet) == {}
+    assert synthesis.configuration.members == ()
+
+
 def test_no_common_seed_is_partial_with_a_named_reason() -> None:
     disjoint_first = _assertion("assertion.synthesis.disjoint.first", (Participant(entity_id=_ENTITY_A, role="subject"),))
     disjoint_second = _assertion("assertion.synthesis.disjoint.second", (Participant(entity_id=_ENTITY_B, role="subject"),))
     assertions = (disjoint_first, disjoint_second)
     result = view(assertions, "NOETIC_PERENNIAL")
     synthesis = compose_synthesis(result, assertions)
+    assert synthesis.seed_ids == ()
+    assert synthesis.partial_reason == "no common seed among the contributing assertions"
+
+
+def test_a_declared_empty_seed_is_partial_with_the_no_seed_reason() -> None:
+    disjoint_first = _assertion("assertion.synthesis.given-empty.first", (Participant(entity_id=_ENTITY_A, role="subject"),))
+    disjoint_second = _assertion("assertion.synthesis.given-empty.second", (Participant(entity_id=_ENTITY_B, role="subject"),))
+    assertions = (disjoint_first, disjoint_second)
+    result = view(assertions, "NOETIC_PERENNIAL")
+    synthesis = compose_synthesis(result, assertions, seed_ids=())
     assert synthesis.seed_ids == ()
     assert synthesis.partial_reason == "no common seed among the contributing assertions"
 
@@ -211,6 +260,17 @@ def test_caller_supplied_seed_ids_are_used_verbatim_and_never_flagged_partial_fo
     assert synthesis.partial_reason is None
 
 
+def test_caller_supplied_seed_ids_are_deduplicated_and_sorted_regardless_of_order() -> None:
+    disjoint_first = _assertion("assertion.synthesis.given-many.first", (Participant(entity_id=_ENTITY_A, role="subject"),))
+    disjoint_second = _assertion("assertion.synthesis.given-many.second", (Participant(entity_id=_ENTITY_B, role="subject"),))
+    assertions = (disjoint_first, disjoint_second)
+    result = view(assertions, "NOETIC_PERENNIAL")
+    forward = compose_synthesis(result, assertions, seed_ids=(_ENTITY_B, _ENTITY_A, _ENTITY_A))
+    backward = compose_synthesis(result, assertions, seed_ids=(_ENTITY_A, _ENTITY_B))
+    assert forward.seed_ids == (_ENTITY_A, _ENTITY_B)
+    assert forward.model_dump_json() == backward.model_dump_json()
+
+
 def test_bridges_admitted_narrows_the_candidate_pool_without_widening_admission() -> None:
     mystical, perennial, symbolic, bridge = _three_facets_and_a_bridge()
     assertions = (mystical, perennial, symbolic, bridge)
@@ -219,6 +279,15 @@ def test_bridges_admitted_narrows_the_candidate_pool_without_widening_admission(
     assert narrowed.bridges == ()
     full = compose_synthesis(result, assertions, bridges_admitted=(bridge.id,))
     assert len(full.bridges) == 1
+
+
+def test_bridges_admitted_cannot_widen_past_the_views_own_evidence_ids() -> None:
+    mystical, perennial, symbolic, bridge = _three_facets_and_a_bridge()
+    assertions = (mystical, perennial, symbolic)  # the bridge never reaches the view itself
+    result = view(assertions, "NOETIC_PERENNIAL")
+    assert bridge.id not in result.evidence_ids
+    synthesis = compose_synthesis(result, assertions + (bridge,), bridges_admitted=(bridge.id,))
+    assert synthesis.bridges == ()
 
 
 def test_a_candidate_status_row_never_contributes() -> None:
@@ -236,6 +305,134 @@ def test_a_candidate_status_row_never_contributes() -> None:
     synthesis = compose_synthesis(result, assertions)
     assert candidate.id not in {reading.assertion_id for reading in synthesis.provenance}
     assert synthesis.partial_reason == "fewer than two distinct approved contributions"
+
+
+def test_a_duplicate_assertion_id_among_assertions_is_refused_by_name() -> None:
+    original = _assertion(
+        "assertion.synthesis.dup",
+        (Participant(entity_id=_SEED, role="subject"), Participant(entity_id=_ENTITY_A, role="object")),
+    )
+    repeated = _assertion(
+        "assertion.synthesis.dup",
+        (Participant(entity_id=_SEED, role="subject"), Participant(entity_id=_ENTITY_B, role="object")),
+        status="candidate",
+    )
+    result = view((original,), "NOETIC_PERENNIAL")
+    with pytest.raises(ValueError, match="duplicate assertion id"):
+        compose_synthesis(result, (original, repeated))
+
+
+def test_a_reading_id_absent_from_assertions_is_refused_by_name() -> None:
+    kept = _assertion(
+        "assertion.synthesis.mismatch.kept",
+        (Participant(entity_id=_SEED, role="subject"), Participant(entity_id=_ENTITY_A, role="object")),
+    )
+    dropped = _assertion(
+        "assertion.synthesis.mismatch.dropped",
+        (Participant(entity_id=_SEED, role="subject"), Participant(entity_id=_ENTITY_B, role="object")),
+    )
+    result = view((kept, dropped), "NOETIC_PERENNIAL")
+    with pytest.raises(ValueError, match="view names an assertion absent from the supplied sequence"):
+        compose_synthesis(result, (kept,))
+
+
+def test_bridge_refusal_predicates_each_yield_exactly_one_named_limit() -> None:
+    mystical, perennial, symbolic, _default_bridge = _three_facets_and_a_bridge()
+    base = (mystical, perennial, symbolic)
+    endpoints = (Participant(entity_id=_SEED, role="subject"), Participant(entity_id=_ENTITY_A, role="object"))
+
+    historical_without_evidence = _assertion(
+        "assertion.synthesis.bridge.b2", endpoints, facet=None,
+        claim_type="historical", grounding_mode="mystical_perennial",
+        relation_family="corresponds_to", operator="corresponds",
+    )
+    visibility_crossing = _assertion(
+        "assertion.synthesis.bridge.b3", endpoints, facet=None, grounding_mode="academic",
+        relation_family="corresponds_to", operator="corresponds", visibility="public_allowed",
+    )
+    research_support_only = _assertion(
+        "assertion.synthesis.bridge.b5", endpoints, facet=None, grounding_mode="academic",
+        relation_family="corresponds_to", operator="corresponds", rights_class="PRIVATE_RESEARCH_ONLY",
+    )
+    identity_without_academic = _assertion(
+        "assertion.synthesis.bridge.b6", endpoints, facet=None, grounding_mode="mystical_perennial",
+        relation_family="corresponds_to", operator="is_identical_to",
+    )
+
+    for refused_bridge, rule in (
+        (historical_without_evidence, "B2"),
+        (visibility_crossing, "B3"),
+        (research_support_only, "B5"),
+        (identity_without_academic, "B6"),
+    ):
+        assertions = base + (refused_bridge,)
+        result = view(assertions, "NOETIC_PERENNIAL")
+        synthesis = compose_synthesis(result, assertions)
+        assert synthesis.bridges == ()
+        bridge_refusal_limits = [limit for limit in synthesis.limits if limit.source == "bridge_refusal"]
+        assert len(bridge_refusal_limits) == 1
+        (limit,) = bridge_refusal_limits
+        assert limit.reference_id == refused_bridge.id
+        assert limit.text.startswith(f"{rule}:")
+
+    identity_with_academic = _assertion(
+        "assertion.synthesis.bridge.b6-ok", endpoints, facet=None, grounding_mode="academic",
+        relation_family="corresponds_to", operator="is_identical_to",
+    )
+    assertions = base + (identity_with_academic,)
+    result = view(assertions, "NOETIC_PERENNIAL")
+    synthesis = compose_synthesis(result, assertions)
+    assert [bridge.assertion_id for bridge in synthesis.bridges] == [identity_with_academic.id]
+    assert synthesis.configuration.bridge_ids == (identity_with_academic.id,)
+    assert not any(limit.source == "bridge_refusal" for limit in synthesis.limits)
+
+
+def test_a_lens_projection_populates_readings_by_lens_provenance_and_configuration() -> None:
+    mystical, perennial, symbolic, _bridge = _three_facets_and_a_bridge()
+    assertions = (mystical, perennial, symbolic)
+    result = view(assertions, "NOETIC_PERENNIAL")
+    alpha = _projection("hm.lens.alpha", (mystical.id, "assertion.synthesis.unseen"))
+    beta = _projection("hm.lens.beta", (perennial.id,))
+
+    synthesis = compose_synthesis(result, assertions, projections=(beta, alpha))
+
+    assert dict(synthesis.readings_by_lens) == {
+        "hm.lens.alpha": (mystical.id,),
+        "hm.lens.beta": (perennial.id,),
+    }
+    reading_by_id = {reading.assertion_id: reading for reading in synthesis.provenance}
+    assert reading_by_id[mystical.id].lens_ids == ("hm.lens.alpha",)
+    assert reading_by_id[perennial.id].lens_ids == ("hm.lens.beta",)
+    assert reading_by_id[symbolic.id].lens_ids == ()
+    lens_members = {member for member in synthesis.configuration.members if member[2] is not None}
+    assert lens_members == {
+        (mystical.id, "mystical_experiential", "hm.lens.alpha", "reading"),
+        (perennial.id, "perennial_traditional", "hm.lens.beta", "reading"),
+    }
+
+
+def test_readings_by_lens_is_canonicalised_regardless_of_projection_order() -> None:
+    mystical, perennial, symbolic, _bridge = _three_facets_and_a_bridge()
+    assertions = (mystical, perennial, symbolic)
+    result = view(assertions, "NOETIC_PERENNIAL")
+    alpha = _projection("hm.lens.alpha", (mystical.id,))
+    beta = _projection("hm.lens.beta", (perennial.id,))
+
+    forward = compose_synthesis(result, assertions, projections=(alpha, beta))
+    backward = compose_synthesis(result, assertions, projections=(beta, alpha))
+
+    assert list(forward.readings_by_lens) == ["hm.lens.alpha", "hm.lens.beta"]
+    assert forward.model_dump_json() == backward.model_dump_json()
+
+
+def test_duplicate_lens_id_among_projections_is_refused_by_name() -> None:
+    mystical, perennial, symbolic, _bridge = _three_facets_and_a_bridge()
+    assertions = (mystical, perennial, symbolic)
+    result = view(assertions, "NOETIC_PERENNIAL")
+    first = _projection("hm.lens.alpha", (mystical.id,))
+    second = _projection("hm.lens.alpha", (perennial.id,))
+    with pytest.raises(ValueError, match="duplicate lens id"):
+        compose_synthesis(result, assertions, projections=(first, second))
 
 
 def test_no_repository_accepts_a_holistic_synthesis_or_its_configuration() -> None:
@@ -257,6 +454,14 @@ from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Pre
 from holomind.domain.documentary import Citation
 from holomind.epistemic.modes import view
 from holomind.epistemic.synthesis import compose_synthesis
+from holomind.mathesis.lens_runtime import LensProjection
+
+def projection(lens_id, provenance):
+    return LensProjection(
+        lens_id=lens_id, version=1, derivation_key="0" * 64, preferred_entities=(),
+        relation_families=(), operators=(), ranking_features=(), layout=(),
+        provenance=provenance, basis="synthetic determinism witness",
+    )
 
 def citation(identifier):
     return Citation(
@@ -299,23 +504,36 @@ symbolic = assertion(
 )
 ordered = [mystical, perennial, symbolic]
 assertions = tuple(ordered[index] for index in {order!r})
+projections_ordered = [
+    projection("hm.lens.alpha", (mystical.id,)),
+    projection("hm.lens.beta", (perennial.id,)),
+]
+projections = tuple(projections_ordered[index] for index in {projection_order!r})
+seed_ids = tuple({seed_ids!r})
 result = view(assertions, "NOETIC_PERENNIAL")
-synthesis = compose_synthesis(result, assertions)
+synthesis = compose_synthesis(result, assertions, seed_ids=seed_ids, projections=projections)
 print(synthesis.derivation_key)
 print(synthesis.model_dump_json())
 """
 
 
 def test_determinism_across_processes_and_input_order_and_hash_seeds() -> None:
-    """O6: equal inputs in any order, across two subprocesses seeded with different
-    ``PYTHONHASHSEED`` values, yield byte-identical ``model_dump_json()`` and ``derivation_key``."""
+    """O6: equal inputs in any order -- assertions, lens projections and caller seed ids alike -- across
+    two subprocesses seeded with different ``PYTHONHASHSEED`` values, yield byte-identical
+    ``model_dump_json()`` and ``derivation_key``."""
     src = str(_REPOSITORY_ROOT / "src")
     outputs = []
-    for hash_seed, order in (("0", (0, 1, 2)), ("1", (2, 1, 0))):
+    combinations = (
+        ("0", (0, 1, 2), (0, 1), ("entity.synthesis.a", "entity.synthesis.b")),
+        ("1", (2, 1, 0), (1, 0), ("entity.synthesis.b", "entity.synthesis.a", "entity.synthesis.a")),
+    )
+    for hash_seed, order, projection_order, seed_ids in combinations:
         env = dict(os.environ)
         env["PYTHONHASHSEED"] = hash_seed
         env["PYTHONPATH"] = src
-        script = _DETERMINISM_SCRIPT.format(src=src, order=order)
+        script = _DETERMINISM_SCRIPT.format(
+            src=src, order=order, projection_order=projection_order, seed_ids=seed_ids,
+        )
         completed = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, text=True, check=False, env=env,
         )

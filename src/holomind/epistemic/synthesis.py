@@ -218,7 +218,7 @@ def _admitted_bridges(
         }
         if len(related_ids) < 2:
             continue
-        refusals: list[BridgeRefusal] = []
+        refusal: BridgeRefusal | None = None
         for predicate in (
             similarity_only,
             historical_without_evidence,
@@ -228,15 +228,17 @@ def _admitted_bridges(
         ):
             refusal = predicate(assertion)
             if refusal is not None:
-                refusals.append(refusal)
-        for other_id in sorted(related_ids):
-            refusal = visibility_boundary(assertion, contributing_by_id[other_id])
-            if refusal is not None:
-                refusals.append(refusal)
-        if refusals:
-            limits.extend(
-                SynthesisLimit(source="bridge_refusal", reference_id=assertion_id, text=refusal.message)
-                for refusal in refusals
+                break
+        if refusal is None:
+            for other_id in sorted(related_ids):
+                refusal = visibility_boundary(assertion, contributing_by_id[other_id])
+                if refusal is not None:
+                    break
+        if refusal is not None:
+            limits.append(
+                SynthesisLimit(
+                    source="bridge_refusal", reference_id=assertion_id, text=f"{refusal.rule}: {refusal.message}"
+                )
             )
             continue
         bridges.append(
@@ -268,6 +270,23 @@ def _limits(
     return tuple(
         sorted(combined, key=lambda limit: (_LIMIT_SOURCE_ORDER[limit.source], limit.reference_id or "", limit.text))
     )
+
+
+def _readings_by_lens(
+    projections: Sequence[LensProjection],
+    contributing_ids: Sequence[str],
+) -> dict[str, tuple[str, ...]]:
+    """Every projection's provenance narrowed to the ids that actually contributed (a candidate-status or
+    unseen id a projection names never appears), keyed by lens id, and returned in lens-id order so the
+    result is byte-identical whatever order ``projections`` arrived in. A repeated lens id among
+    ``projections`` is a caller defect, refused by name rather than silently keeping the last one."""
+    contributing = set(contributing_ids)
+    readings: dict[str, tuple[str, ...]] = {}
+    for projection in projections:
+        if projection.lens_id in readings:
+            raise ValueError(f"duplicate lens id {projection.lens_id!r} among projections")
+        readings[projection.lens_id] = tuple(sorted(contributing.intersection(projection.provenance)))
+    return dict(sorted(readings.items()))
 
 
 def _configuration(
@@ -316,13 +335,12 @@ def _derivation_key(
 
 def _partial_reason(
     contributing: Sequence[Assertion],
-    given_seed_ids: Sequence[str] | None,
     resolved_seed_ids: Sequence[str],
     view: ModeView,
 ) -> str | None:
     if len(contributing) < 2:
         return "fewer than two distinct approved contributions"
-    if given_seed_ids is None and not resolved_seed_ids:
+    if not resolved_seed_ids:
         return "no common seed among the contributing assertions"
     if view.synthesis is None:
         return f"mode {view.mode} emits no holistic synthesis"
@@ -342,17 +360,24 @@ def compose_synthesis(
     Contributing assertions are exactly the ids the view's own readings already admitted -- never the raw
     ``assertions`` sequence re-scanned by status -- so a candidate-status row can never contribute.
     ``bridges_admitted``, when given, narrows the bridge candidate pool to that id set; it never widens
-    admission past the view's own ``evidence_ids`` or past the existing bridge-refusal predicates.
+    admission past the view's own ``evidence_ids`` or past the existing bridge-refusal predicates. A
+    repeated id among ``assertions`` and a reading id the view names but ``assertions`` does not carry are
+    both caller defects, refused by name before anything else runs.
     """
-    assertions_by_id = {assertion.id: assertion for assertion in assertions}
-    contributing_ids = sorted({identifier for ids in view.readings.values() for identifier in ids})
-    contributing = [
-        assertions_by_id[identifier] for identifier in contributing_ids if identifier in assertions_by_id
-    ]
+    assertions_by_id: dict[str, Assertion] = {}
+    for assertion in assertions:
+        if assertion.id in assertions_by_id:
+            raise ValueError(f"duplicate assertion id {assertion.id!r} among synthesis inputs")
+        assertions_by_id[assertion.id] = assertion
 
-    readings_by_lens: dict[str, tuple[str, ...]] = {
-        projection.lens_id: tuple(sorted(projection.provenance)) for projection in projections
-    }
+    contributing_ids = sorted({identifier for ids in view.readings.values() for identifier in ids})
+    missing_ids = sorted(identifier for identifier in contributing_ids if identifier not in assertions_by_id)
+    if missing_ids:
+        raise ValueError(f"view names an assertion absent from the supplied sequence: {missing_ids[0]!r}")
+    contributing = [assertions_by_id[identifier] for identifier in contributing_ids]
+
+    readings_by_facet = {facet: ids for facet, ids in view.readings.items() if ids}
+    readings_by_lens = _readings_by_lens(projections, contributing_ids)
 
     provenance = tuple(
         SynthesisReading(
@@ -364,7 +389,9 @@ def compose_synthesis(
         for assertion in sorted(contributing, key=lambda assertion: assertion.id)
     )
 
-    resolved_seed_ids = tuple(seed_ids) if seed_ids is not None else _derived_seed_ids(contributing)
+    resolved_seed_ids = (
+        tuple(sorted(set(seed_ids))) if seed_ids is not None else _derived_seed_ids(contributing)
+    )
 
     candidate_ids = set(bridges_admitted) if bridges_admitted is not None else set(view.evidence_ids)
     bridges, bridge_refusal_limits = _admitted_bridges(
@@ -374,7 +401,7 @@ def compose_synthesis(
     differences = _differences(contributing)
     limits = _limits(contributing, view.refusals, bridge_refusal_limits)
     configuration = _configuration(contributing, readings_by_lens, bridges, resolved_seed_ids)
-    partial_reason = _partial_reason(contributing, seed_ids, resolved_seed_ids, view)
+    partial_reason = _partial_reason(contributing, resolved_seed_ids, view)
     derivation = _derivation_key(
         view.mode,
         resolved_seed_ids,
@@ -386,7 +413,7 @@ def compose_synthesis(
     return HolisticSynthesis(
         mode=view.mode,
         seed_ids=resolved_seed_ids,
-        readings_by_facet=dict(view.readings),
+        readings_by_facet=readings_by_facet,
         readings_by_lens=readings_by_lens,
         bridges=bridges,
         differences=differences,
