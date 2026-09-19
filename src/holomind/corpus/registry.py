@@ -19,17 +19,23 @@ from ..domain.vocabularies import (
     RightsClass,
     Tier,
 )
+from .review_decisions import review_decision
 from .storage import StorageUri
 
 SourceStatus = Literal["ACTIVE", "BACKLOG", "REFERENCE_ONLY", "PRIVATE_RESEARCH"]
 SourceRequirement = Literal["MUST", "SHOULD", "OPTIONAL", "REFERENCE_ONLY", "PRIVATE_RESEARCH_SUPPORT"]
-_CAP006_RECORDED_REVIEW_DECISIONS = frozenset(("D-012",))
-_D012_MANIFESTATION = "synthetic.manifestation.d012"
-_D012_ANCHORS = ("synthetic-anchor-a", "synthetic-anchor-b")
 _D012_SOURCE = "synthetic.source.d012"
 _CONSTITUTIONAL_SOURCES: frozenset[str] = frozenset({_D012_SOURCE})
-_D012_REPOSITORY = ("internet_archive", "REDACTED_PRIVATE_ITEM")
-_D012_SHA256 = "f0d50075c325cb3ba3f0ced5da51113f9c726e6f7ffb90cfb817ab35b353be27"
+
+
+def _review_decision_scope_refusal(decision_id: str, level: Literal["manifestation", "source"]) -> ValueError:
+    """Keep D-012's two established refusal messages byte-identical; name every other decision."""
+    if decision_id == "D-012":
+        if level == "manifestation":
+            return ValueError("D-012 is limited to the ratified authorized manifestation")
+        return ValueError("D-012 is limited to the ratified authorized manifestation")
+    return ValueError(f"{decision_id} does not cover this {level}")
+
 
 _BINARY_OBJECT_EXTENSIONS = (
     ".7z",
@@ -137,16 +143,15 @@ class ManifestationRecord(_RegistryRecord):
             raise ValueError("public_export_allowed requires a public-safe rights_class")
         if not self.review_required and self.review_decision_reference is not None:
             raise ValueError("review_decision_reference requires review_required")
-        if (
-            self.review_decision_reference is not None
-            and self.review_decision_reference not in _CAP006_RECORDED_REVIEW_DECISIONS
-        ):
-            raise ValueError("review_decision_reference is not a recorded CAP-006 human decision")
-        if self.review_decision_reference == "D-012" and (
-            self.manifestation_id != _D012_MANIFESTATION
-            or (self.page_anchor_start, self.page_anchor_end) != _D012_ANCHORS
-        ):
-            raise ValueError("D-012 is limited to the ratified authorized manifestation")
+        if self.review_decision_reference is not None:
+            entry = review_decision(self.review_decision_reference)
+            if not entry.covers_manifestation(
+                manifestation_id=self.manifestation_id,
+                page_anchor_start=self.page_anchor_start,
+                page_anchor_end=self.page_anchor_end,
+                rights_class=self.rights_class,
+            ):
+                raise _review_decision_scope_refusal(entry.id, "manifestation")
         if (self.page_anchor_start is None) != (self.page_anchor_end is None):
             raise ValueError("page anchors require both a start and an end")
         if (
@@ -160,12 +165,17 @@ class ManifestationRecord(_RegistryRecord):
 
 def validate_scoped_review_decision(source_id: str, manifestation: ManifestationRecord) -> None:
     """Bind a recorded review decision wherever a manifestation acquires its source identity."""
-    if manifestation.review_decision_reference == "D-012" and (
-        source_id != _D012_SOURCE
-        or (manifestation.repository, manifestation.repository_id) != _D012_REPOSITORY
-        or manifestation.sha256 != _D012_SHA256
+    reference = manifestation.review_decision_reference
+    if reference is None:
+        return
+    entry = review_decision(reference)
+    if not entry.covers_source(
+        source_id=source_id,
+        repository=manifestation.repository,
+        repository_id=manifestation.repository_id,
+        sha256=manifestation.sha256,
     ):
-        raise ValueError("D-012 is limited to the ratified authorized manifestation")
+        raise _review_decision_scope_refusal(entry.id, "source")
 
 
 def is_constitutional_source(source_id: str) -> bool:
