@@ -122,7 +122,13 @@ def _domain_records() -> list[type[CanonicalRecord]]:
                 walk(subclass, seen)
         return seen
 
-    return sorted(walk(CanonicalRecord, set()), key=lambda cls: (cls.__module__, cls.__name__))
+    # The manifest is exhaustive for the canonical domain model only: a record another package derives
+    # from the same base (the mathesis registry records, most concretely) is that package's own concern,
+    # whatever import order happened to register it before this module was collected.
+    return sorted(
+        (cls for cls in walk(CanonicalRecord, set()) if cls.__module__.startswith(domain_pkg.__name__ + ".")),
+        key=lambda cls: (cls.__module__, cls.__name__),
+    )
 
 
 # A union written with the ``X | None`` PEP 604 syntax carries origin ``types.UnionType``, not

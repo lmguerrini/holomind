@@ -8,7 +8,7 @@ content.  The PostgreSQL repository serialises exactly these records as JSON.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 from ..corpus.storage import StorageUri
 from .candidates import contains_path_marker
@@ -51,6 +51,28 @@ _RIGHTS = frozenset(
         "RIGHTS_REVIEW_REQUIRED",
     )
 )
+_EVENT_KINDS = frozenset(get_args(EventKind))
+_RUN_STATES = frozenset(get_args(RunState))
+# A run only ever reaches state COMPLETED through its own COMPLETED event, and each of these kinds
+# keeps to its own state; HUMAN_DECISION_REQUIRED/HUMAN_DECISION_RECORDED are left to the pause rule
+# the ledgers already enforce.
+_KIND_REQUIRES_STATE: dict[str, str] = {
+    "RUN_STARTED": "RUNNING",
+    "NODE_COMPLETED": "RUNNING",
+    "QUARANTINED": "QUARANTINED",
+    "REVIEW_REQUIRED": "REVIEW_REQUIRED",
+    "COMPLETED": "COMPLETED",
+}
+
+
+def kind_state_is_coherent(kind: str, state: str) -> bool:
+    """Whether a control-string ``kind``/``state`` pair is a coherent tuple -- the same rule both
+    ledgers apply at append, so a record built outside ``WorkflowEvent``'s own construction is
+    refused there as well."""
+    if state == "COMPLETED" and kind != "COMPLETED":
+        return False
+    required = _KIND_REQUIRES_STATE.get(kind)
+    return required is None or state == required
 
 
 class AcquisitionQuarantined(RuntimeError):
@@ -77,6 +99,14 @@ def _require_identifier(value: str, field: str) -> None:
     if not isinstance(value, str) or not value or any(character.isspace() for character in value):
         raise ValueError(f"{field} must be a non-whitespace identifier")
     _refuse_path(value, field)
+
+
+def _require_vocabulary(value: str, vocabulary: frozenset[str], field: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{field} must be a non-empty string")
+    _refuse_path(value, field)
+    if value not in vocabulary:
+        raise ValueError(f"{field} is not in the closed control vocabulary")
 
 
 def _require_digest(value: str, field: str) -> None:
@@ -175,6 +205,10 @@ class WorkflowEvent:
         for field in ("event_id", "run_id", "source_id", "manifestation_id"):
             _require_identifier(getattr(self, field), field)
         _require_digest(self.derivation_key, "derivation_key")
+        _require_vocabulary(self.kind, _EVENT_KINDS, "kind")
+        _require_vocabulary(self.state, _RUN_STATES, "state")
+        if not kind_state_is_coherent(self.kind, self.state):
+            raise ValueError(f"kind {self.kind!r} and state {self.state!r} are not a coherent pair")
         if self.rights_class not in _RIGHTS:
             raise ValueError("rights_class is not in the closed rights vocabulary")
         if self.sequence < 0:
@@ -250,6 +284,7 @@ class WorkflowCheckpoint:
     def __post_init__(self) -> None:
         _require_identifier(self.run_id, "run_id")
         _require_identifier(self.node_name, "node_name")
+        _require_vocabulary(self.state, _RUN_STATES, "state")
         _require_digest(self.derivation_key, "derivation_key")
         if self.last_sequence < 0:
             raise ValueError("last_sequence must be non-negative")
