@@ -1,0 +1,376 @@
+{
+  "format": "indra_minimum_v1",
+  "synthetic": true,
+  "manifestation_id": "hm.manifestation.golden-indra-fixture",
+  "candidate_only_ids": [
+    "assertion.golden.indra-candidate-bridge"
+  ],
+  "bridge_id": "assertion.golden.indra-bridge",
+  "assertions": [
+    {
+      "id": "assertion.golden.indra-fifth-fourth",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-fifth-fourth.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "harmonize"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.fifth",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.fourth",
+          "role": "object"
+        }
+      ],
+      "claim_type": "textual",
+      "reading_layer": "literal_textual",
+      "grounding_mode": "primary_text",
+      "axes": {
+        "historical_evidence": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-fifth-fourth",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 0,
+          "end_byte": 10,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-fourth-octave",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-fourth-octave.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "harmonize"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.fourth",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.octave",
+          "role": "object"
+        }
+      ],
+      "claim_type": "textual",
+      "reading_layer": "literal_textual",
+      "grounding_mode": "primary_text",
+      "axes": {
+        "historical_evidence": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-fourth-octave",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 1,
+          "end_byte": 11,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-bridge",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-bridge.",
+      "predicate": {
+        "relation_family": "corresponds_to",
+        "normalized_operator": "concordantia"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.fifth",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.lull.figure_a.bonitas",
+          "role": "object"
+        }
+      ],
+      "claim_type": "interpretive",
+      "reading_layer": "symbolic_allegorical",
+      "grounding_mode": "academic",
+      "noetic_facet": "symbolic_analogical",
+      "axes": {
+        "historical_evidence": "LOW",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "HIGH",
+        "lens_relevance": "HIGH",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-bridge",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 2,
+          "end_byte": 12,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-bonitas-magnitudo",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-bonitas-magnitudo.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "concordantia"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.lull.figure_a.bonitas",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.lull.figure_a.magnitudo",
+          "role": "object"
+        }
+      ],
+      "claim_type": "interpretive",
+      "reading_layer": "symbolic_allegorical",
+      "grounding_mode": "symbolic_analogical",
+      "axes": {
+        "historical_evidence": "LOW",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "HIGH",
+        "lens_relevance": "HIGH",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-bonitas-magnitudo",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 3,
+          "end_byte": 13,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-octave-magnitudo-opposes",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-octave-magnitudo-opposes.",
+      "predicate": {
+        "relation_family": "opposes",
+        "normalized_operator": "opposes"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.octave",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.lull.figure_a.magnitudo",
+          "role": "object"
+        }
+      ],
+      "claim_type": "interpretive",
+      "reading_layer": "symbolic_allegorical",
+      "grounding_mode": "symbolic_analogical",
+      "axes": {
+        "historical_evidence": "LOW",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-octave-magnitudo-opposes",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 4,
+          "end_byte": 14,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-fourth-magnitudo-non-academic-correspondence",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-fourth-magnitudo-non-academic-correspondence.",
+      "predicate": {
+        "relation_family": "corresponds_to",
+        "normalized_operator": "concordantia"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.fourth",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.lull.figure_a.magnitudo",
+          "role": "object"
+        }
+      ],
+      "claim_type": "interpretive",
+      "reading_layer": "symbolic_allegorical",
+      "grounding_mode": "symbolic_analogical",
+      "axes": {
+        "historical_evidence": "LOW",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "HIGH",
+        "lens_relevance": "HIGH",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-fourth-magnitudo-non-academic-correspondence",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 5,
+          "end_byte": 15,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-candidate-bridge",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-candidate-bridge.",
+      "predicate": {
+        "relation_family": "corresponds_to",
+        "normalized_operator": "concordantia"
+      },
+      "participants": [
+        {
+          "entity_id": "hm.primitive.pythagorean.ratios.octave",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.lull.figure_a.bonitas",
+          "role": "object"
+        }
+      ],
+      "claim_type": "interpretive",
+      "reading_layer": "symbolic_allegorical",
+      "grounding_mode": "academic",
+      "axes": {
+        "historical_evidence": "LOW",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "HIGH",
+        "lens_relevance": "HIGH",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "candidate",
+      "provenance": {}
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+# ADR-006: Indra meta-topology minimum — NodeFacetBundle and HolographicPath
+
+## Context
+
+ADR-004 gave HoloMind a mathesis registry and ADR-005 a lens runtime that projects the same canonical
+state through a registered interpretive policy, never writing canon and never inventing a bridge between
+traditions. Indra is the layer above both: the mandate's `every_node_is_portal` names a possibility, not a
+universal guarantee — a canonical node may expose its local relations and, where an approved bridge
+actually grounds one, a reading of another tradition's own material, but the absence of such a bridge is
+never papered over with a similarity edge or a silently truncated neighbourhood. R68 requires a
+`NodeFacetBundle` computed within a declared budget, without invented edges; R70 requires a
+`HolographicPath` that serialises with its citations and evidence nodes preserved; R71 forbids implying
+universal connectivity. This capability is the P0 minimum over PostgreSQL at pre-application snapshot
+scale — no Neo4j, no live API, no recursive community expansion.
+
+## Decision
+
+Two pure, read-only computations over the canonical `assertion` table, both narrowed by the CAP-014
+epistemic mode before anything is built from what they read, and a bridge-grounding rule shared by both
+the lens runtime and Indra so the two layers can never drift into two different definitions of "grounded".
+
+### The shared grounding rule
+
+`epistemic.bridges.grounds_correspondence(assertion, traditions)` and
+`epistemic.bridges.traditions_of(entity_ids)` are the same predicate and the same registry-id-shape
+reading `mathesis.lens_runtime` used privately before this capability — moved to the bridge layer under
+public names and imported back into the lens runtime, so an approved, academically grounded
+`corresponds_to` assertion reaching every named tradition, unrefused by the module's own
+cross-tradition-identity check, is the one and only thing either layer ever accepts as a bridge. A
+tradition comes from a registry-shaped entity id's own third segment
+(`hm.primitive.pythagorean.ratios.fifth` → `pythagorean`); an id this shape does not resolve names no
+tradition and is never guessed at.
+
+### Facet bundle
+
+`retrieval.facets.compute_facet_bundle(database, node_id, *, mode, budget)` walks the approved assertions
+naming `node_id` (a parameterised jsonb-containment read, never a query string built from the id), then
+their other participants' approved assertions, breadth-first, up to `budget.hops` — each round's frontier
+is exactly the nodes the previous round discovered, so a round that would have kept expanding past the
+budget is reported, never silently dropped. Everything the walk collects is narrowed once by
+`epistemic.modes.view(pool, mode)` before a relation or a facet is ever built from it, so a mode that
+excludes a reading layer (`SOURCE_LITERAL`, most concretely) excludes whatever it would otherwise have
+grounded too. Local context is one `LocalRelation` per admitted assertion and non-triggering participant,
+sorted by hop then assertion id then the other node, capped at `budget.max_relations` with a named budget
+reason when the cap bites. Cross-domain facets are one `CrossDomainFacet` per other tradition the admitted
+pool actually reaches, grounded by the lowest-id admitted assertion that
+`grounds_correspondence` accepts for that pair of traditions; a reachable tradition with no such assertion
+gets a named refusal ("no approved academically grounded Correspondence bridge (B6)") and no facet, and a
+node whose own id resolves to no tradition is refused the same way while its local relations are still
+reported on their own terms. Every cap — hops, relations, facets — is a `refusal_reasons` entry naming the
+field, the limit and how much was omitted; nothing here is ever truncated without saying so.
+`corpus_revision_digest` is a sha256 over the canonical JSON of the admitted assertions actually consulted
+(ids, statements, predicates, participants, axes, noetic facet, status, and every citation's own locator
+fields), and `derivation_key` folds the node id, mode, budget and that digest together with a fixed
+computation version, so two runs over the same canon are byte-identical and a changed relation or a
+changed citation byte range is never silently absorbed into an unchanged key. `attach_lens_projections`
+is the only way a lens's own reading joins a bundle, keyed by lens id in an immutable mapping; two
+projections sharing a lens id, or a lens id already attached, are refused by name rather than ever folded
+into one facet — the same `keep_facets_separate_unless_explicit_correspondence` policy ADR-005 already
+applies to two lenses over one seed.
+
+### Path
+
+`retrieval.paths.build_path(database, ordered_node_ids, *, mode, title)` checks every consecutive pair
+through the assertions naming both nodes (again one parameterised jsonb-containment read per pair), takes
+the mode-admitted subset, and picks the lowest assertion id when more than one remains — the same
+deterministic-choice rule, applied to a two-node join instead of a bridge. A pair with no admitted
+assertion at all is refused by name (`PathRefused`, carrying the pair and the status of whatever row, if
+any, joined it but was not admitted) rather than ever bridged by a passage-similarity neighbour or an
+unapproved row; a pair joined by both an admitted relation and other, non-admitted rows keeps the chosen
+relation and records every excluded row as a named `refused_expansion` naming its own status, so a
+narrower mode or a lower-status row is never a silent gap. Citations are the chosen relations' own
+evidence, in path order; evidence nodes are their manifestation ids, deduplicated and sorted. Keys are
+content-bound the same way a facet bundle's are.
+
+### Contract projection
+
+`to_holographic_path_reference` projects a `Path` into the pinned `holographic_path_reference_v1` shape:
+`path_id`, `title`, `ordered_node_ids`, and `citations_ref` — a content-bound reference over the path's own
+citations, since the installed schema types this field as one string, never an array of ids.
+`snapshot_ref` is omitted outright; no `GraphSnapshot` exists before CAP-019 produces one, and this
+projection never invents a reference to something that does not exist yet.
+
+## What a bundle or a path is, and is not
+
+Both `FacetBundle` and `Path` are derived and regenerable, computed fresh from a read-only pass over the
+canonical tables; neither is a `CanonicalRecord`, and no repository accepts either — a real attempted
+insert fails before any SQL is sent, the same structural guarantee ADR-005 already holds for a
+`LensProjection`. Neither function ever queries `passage_index`: a passage-similarity neighbour, however
+close, is retrieval (CAP-008), never a graph relation and never a facet. Neither ever rewrites an
+assertion's own axes, participants, or status. A grounded bridge or an admitted relation is exactly what
+the canonical state already carries; nothing here invents one.
+
+## Consequences
+
+A later snapshot projector (CAP-019) or ArtifactSpecification producer (CAP-020) can consume a
+`FacetBundle`'s or a `Path`'s projection to the untouched domain shells (`NodeFacetBundle`,
+`HolographicPath`) without ever re-deriving the grounding rule or the budget policy themselves. Because
+the grounding rule now lives in one place, a future third consumer of "is this a real bridge" inherits the
+same answer the lens runtime and Indra already share.
+
+## Deliberately not decided
+
+This decision does not add recursive community expansion beyond a declared hop budget, a Neo4j-backed
+graph engine, a live API, a visual layout, or `GraphSnapshot` production — CAP-019's own concern once a
+snapshot format is ratified. It does not decide what a presentation layer does with two disjoint bundles
+of the same node, nor does it add a third relation-discovery mechanism beyond the canonical
+`assertion` table and the shared Correspondence rule.
