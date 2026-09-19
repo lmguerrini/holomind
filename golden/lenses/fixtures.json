@@ -24,8 +24,8 @@
     ],
     "disjoint_provenance": true,
     "no_merged_facet": true,
-    "plan_trace_digest": "6827f6a5de89cfe594fd3da96775e5d00e303d0706507360618817a25debcc1f",
-    "projection_diffs_digest": "3e7275321ba37cf7ef4cef77ce0afa1794d3844a2d953bab583e782885db6a32",
+    "plan_trace_digest": "f2f988d9b6ae05b3e74f528e31042c0d4980dbc6a0d4191a28f454cbe95668b9",
+    "projection_diffs_digest": "c492fcca0a61182b83c1a9049738234bf0387691850af4970d3ba57a1273db17",
     "projections": {
       "hm.lens.brunian-memory": {
         "operators": [

@@ -162,16 +162,19 @@ operator id then inputs and bound into `projection_derivation_key` — carrying 
 operator execution over the material it drew: `PythagoreanHarmonyLens` runs `rank_by_ratio` over the
 seed's own drawn ratios and `harmonize` (compose) over each consecutive pair of the ranked sequence;
 `LullianCombinatoryLens` runs `generate-combinations` over the seed's own drawn Figure A letters
-(pairs, and `chamber_size`-chambers read through `chamber_size` rotations of the wheel's own ring),
-gated the same way its layout already is — no Figure-T grounding, no result; `YiJingTransformationLens`
-runs the doubling generation from the two admitted lines to the eight trigrams and `change-line` for
-every position of every drawn trigram, both through two new pure staticmethods,
-`StateTransitionMatrix.generate` and `StateTransitionMatrix.transition`; `BrunianMemoryLens` runs
-`rotate-wheel` (one step over the wheel's own ring) and `compose-image` (`SymbolicMemory.compose`, and
-its own `SymbolicMemory.place_in_locus`) over the seed's own drawn wheel letters. No lens returns a
+(pairs, and `chamber_size`-chambers read through the operator's own declared `readings` rotations of
+the wheel's own ring), gated the same way its layout already is — no Figure-T grounding, no result;
+`YiJingTransformationLens` runs the doubling generation from the two admitted lines to the eight
+trigrams and `change-line` for every position of every drawn trigram, both through two new pure
+staticmethods, `StateTransitionMatrix.generate` and `StateTransitionMatrix.transition`;
+`BrunianMemoryLens` runs `rotate-wheel` (one step over the wheel's own ring) and `compose-image`
+(`SymbolicMemory.compose` of each drawn letter's own locus on every ring, exterior to interior, into
+that letter's one composite address) over the seed's own drawn wheel letters — `place-in-locus` is a
+further registered operator of `bruno.memory` that no lens executes today. No lens returns a
 placeholder or another lens's results: One Seed N Lenses at N = 4 (`golden/lenses/fixtures.json`, now
 seven synthetic assertions over the four traditions) requires every pair of the four projections to
-carry disjoint `results` as well as disjoint provenance, preferred entities and relation families.
+carry pairwise different `results` as well as disjoint provenance, preferred entities and relation
+families.
 
 Bruno's own population is bounded to what the source
 actually attests: five letters (A–E) worked through explicitly before the source states the rest follow
@@ -225,8 +228,9 @@ for every registered lens absent from `active_lenses`: a lens a `user_override` 
 "suppressed by user override"; a lens the admitted seed simply never touched names its own untouched
 primitive sets, operator sets and topologies. Every registered lens appears exactly once across the two
 tuples. The field is not folded into `derivation_key` — it is fully determined by fields the key already
-binds (the registries digest and the admitted seed), so hashing it again would only repeat what the key
-already covers, never add anything a change to either input could not already move.
+binds (the registries digest, the admitted seed and the override), so hashing it again would only
+repeat what the key already covers, never add anything a change to any of those inputs could not
+already move.
 
 **An exclusion reason names what actually happened.** `LensPlanner`'s own fallback wording for a seed
 assertion the admitted view withheld without a row-level explanation of its own used to read the row's

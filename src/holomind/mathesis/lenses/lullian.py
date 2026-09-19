@@ -70,9 +70,9 @@ def _generate_combinations_results(
     letters: tuple[str, ...], registries: Registries
 ) -> tuple[OperatorResult, ...]:
     """``generate-combinations`` over the seed's own drawn Figure A letters: every unordered pair, and
-    every ``chamber_size``-combination read through ``chamber_size`` rotations of the full wheel ring
-    (``RotatingWheel.rotate``) -- real execution, never a placeholder. Fewer than two drawn letters
-    yields no pairs; fewer than ``chamber_size`` yields no chambers."""
+    every ``chamber_size``-combination read through the operator's own declared ``readings`` rotations
+    of the full wheel ring (``RotatingWheel.rotate``) -- real execution, never a placeholder. Fewer than
+    two drawn letters yields no pairs; fewer than ``chamber_size`` yields no chambers."""
     if len(letters) < 2:
         return ()
     operator = registries.operators.by_id(_GENERATE_COMBINATIONS_ID)

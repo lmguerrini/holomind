@@ -63,19 +63,32 @@ def _rotated_ring(ring: tuple[str, ...], steps: int) -> tuple[str, ...]:
     return tuple(rotated)  # type: ignore[arg-type]
 
 
+def _ring_address(letter: str, rings: tuple[tuple[str, ...], ...]) -> str:
+    """The one composite address of ``letter``: its own locus on every ring, exterior to interior, read
+    through ``SymbolicMemory.compose`` -- ``one letter drawn from each of the rings`` as the operator
+    itself declares, never the arbitrary set of letters a seed happens to draw."""
+    locus_per_ring = tuple(letter for ring in rings if letter in ring)
+    if len(locus_per_ring) != len(rings):
+        raise ValueError(f"letter {letter!r} is not a member of every ring of the wheel")
+    return SymbolicMemory.compose(locus_per_ring)
+
+
 def _real_operator_results(letters: tuple[str, ...], registries: Registries) -> tuple[OperatorResult, ...]:
-    """``rotate-wheel`` by one step over the seed's own drawn letters, and ``compose-image`` of those
-    same letters into one composite address -- real execution, never a placeholder."""
+    """``rotate-wheel`` by one step over the seed's own drawn letters, and ``compose-image`` of each
+    drawn letter's own locus on every ring into its one composite address -- real execution, never a
+    placeholder."""
     if not letters:
         return ()
     wheel = registries.topologies.by_id("hm.topology.bruno-rotating-wheels")
-    full_ring: tuple[str, ...] = wheel.parameters["rings"][0]
+    rings: tuple[tuple[str, ...], ...] = wheel.parameters["rings"]
+    full_ring: tuple[str, ...] = rings[0]
     position_of = {letter: index for index, letter in enumerate(full_ring)}
     rotated_ring = _rotated_ring(full_ring, 1)
     rotated_outputs = tuple(rotated_ring[position_of[letter]] for letter in letters)
+    addresses = tuple(_ring_address(letter, rings) for letter in letters)
     results = (
         OperatorResult(operator_id=_ROTATE_WHEEL_ID, inputs=letters, outputs=rotated_outputs),
-        OperatorResult(operator_id=_COMPOSE_IMAGE_ID, inputs=letters, outputs=(SymbolicMemory.compose(letters),)),
+        OperatorResult(operator_id=_COMPOSE_IMAGE_ID, inputs=letters, outputs=addresses),
     )
     return tuple(sorted(results, key=lambda result: (result.operator_id, result.inputs)))
 

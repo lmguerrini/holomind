@@ -110,8 +110,8 @@ class LensExecutionPlan(BaseModel):
     ``inactive_lenses`` names every registered lens absent from ``active_lenses``, and why: a caller who
     wants an explanation for a lens that did not fire never has to re-derive one from the registries and
     the seed by hand. It is not bound into ``derivation_key`` -- it is fully derivable from fields the
-    key already binds (the registries digest and the admitted seed), so folding it in as well would only
-    repeat what the key already covers."""
+    key already binds (the registries digest, the admitted seed and the override), so folding it in as
+    well would only repeat what the key already covers."""
 
     model_config = _MODEL_CONFIG
 
@@ -300,32 +300,41 @@ _REGISTRY_PARTICIPANT_PREFIXES = ("hm.primitive.", "hm.operator.", "hm.topology.
 
 def lens_owns_assertion(assertion: Assertion, lens_record: LensRecord, registries: Registries) -> bool:
     """True when ``assertion`` carries at least one registry-shaped participant (``hm.primitive.*``,
-    ``hm.operator.*`` or ``hm.topology.*``) and every registry-shaped participant it carries is a member
-    of ``lens_record``'s own primitive sets, operator sets or declared ``topologies``: the rule each
-    lens's ``project`` function uses to decide what it draws on. A non-registry participant --
-    ``work.*``, ``tradition.*``, ``concept.*``, or any id that does not carry one of the three registry
-    prefixes above -- is the assertion's attested anchor (the Work it was read from, most concretely) and
-    never disqualifies it: on real approved knowledge, an assertion routinely names both the registry
-    ids it touches and the Work it was read from, and the Work must never be mistaken for a foreign
-    tradition's primitive.
+    ``hm.operator.*``, ``hm.topology.*``, or a primitive-set or operator-set slug of any registered
+    lens -- the same shapes ``matched_references`` admits) and every registry-shaped participant it
+    carries is a member of ``lens_record``'s own primitive sets, operator sets or declared ``topologies``
+    (its own slugs counting as members too): the rule each lens's ``project`` function uses to decide
+    what it draws on. A non-registry participant -- ``work.*``, ``tradition.*``, ``concept.*``, or any id
+    that names neither a registry prefix nor a set slug -- is the assertion's attested anchor (the Work
+    it was read from, most concretely) and never disqualifies it: on real approved knowledge, an
+    assertion routinely names both the registry ids it touches and the Work it was read from, and the
+    Work must never be mistaken for a foreign tradition's primitive.
 
     Deliberately stricter than ``matched_references`` (activation only needs one touch): a lens's own
     content is never built from an assertion that also names a registry-shaped participant outside its
     own tradition, so a Correspondence spanning two traditions is never silently absorbed into either
     lens's own reading -- a merge stays an explicit, later, projection-level relation, grounded by an
-    approved Correspondence, never an accident of partial overlap. An assertion naming only non-registry
-    participants (Works alone, most concretely) is owned by no lens: it carries nothing of any registry's
-    own content for a lens to draw on.
+    approved Correspondence, never an accident of partial overlap. A foreign tradition named only by its
+    set slug (never a full registry id) still disqualifies ownership the same way: the slug is what
+    ``matched_references`` itself already admits as a touch, so treating it as a non-registry anchor here
+    would let a lens own and draw on a foreign tradition named only by its own vocabulary. An assertion
+    naming only non-registry participants (Works alone, most concretely) is owned by no lens: it carries
+    nothing of any registry's own content for a lens to draw on.
     """
     primitive_slugs = set(lens_record.primitive_sets)
     operator_slugs = set(lens_record.operator_sets)
     members = {entry.id for entry in registries.primitives if entry.primitive_set in primitive_slugs}
     members |= {entry.id for entry in registries.operators if entry.operator_set in operator_slugs}
     members |= set(lens_record.topologies)
+    members |= primitive_slugs | operator_slugs
+    all_set_slugs: set[str] = set()
+    for lens in registries.lenses:
+        all_set_slugs |= set(lens.primitive_sets) | set(lens.operator_sets)
     registry_participants = {
         participant.entity_id
         for participant in assertion.participants
         if participant.entity_id.startswith(_REGISTRY_PARTICIPANT_PREFIXES)
+        or participant.entity_id in all_set_slugs
     }
     return bool(registry_participants) and registry_participants <= members
 

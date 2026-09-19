@@ -713,6 +713,44 @@ def test_refuses_a_deferred_rotating_wheel_through_load(tmp_path):
         _load_registry(path, TopologyRecord)
 
 
+def test_refuses_a_state_transition_matrix_row_that_does_not_sum_to_the_declared_row_sum_through_load(tmp_path):
+    payload = {
+        "registry_version": 1,
+        "entries": [
+            {
+                "id": "hm.topology.synthetic-state-transition",
+                "topology_kind": "state_transition_matrix",
+                "version": 1,
+                "invariants": _statements_json("state_transition_matrix"),
+                "layout_contract": "No layout of its own.",
+                "operational_use": "active",
+                "parameters": {
+                    "states": ["s1"],
+                    "matrix": [[5]],
+                    "row_rule": "rows_sum_to",
+                    "row_sum": 6,
+                },
+                "source_passages": [
+                    {
+                        "work": "Synthetic work",
+                        "part": "part I",
+                        "edition_family": "Synthetic edition",
+                        "pending_citation": True,
+                    }
+                ],
+                "confidence": {"historical": "MEDIUM", "computational": "UNKNOWN"},
+                "reviewed_by": "hm.reviewer.synthetic",
+                "validation_status": "declared",
+                "synthetic": False,
+            }
+        ],
+    }
+    path = tmp_path / "topologies.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RegistryRefusal, match="row_rule_satisfied: row does not sum to row_sum"):
+        _load_registry(path, TopologyRecord)
+
+
 # --- Registry, and _load_registry file-shape refusals ---------------------------------------------
 
 
