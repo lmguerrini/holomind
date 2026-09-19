@@ -136,6 +136,21 @@ def test_grounds_correspondence_requires_approved_academic_corresponds_to_reachi
     assert grounds_correspondence(narrower_reach, _TRADITIONS) is False
 
 
+def test_grounds_correspondence_refuses_participants_reaching_only_one_of_the_named_traditions() -> None:
+    """An assertion whose participants do span two traditions, but reach only one of the two named,
+    grounds nothing: every named tradition must be reached, not merely some of them."""
+    partial_reach = _bridge(
+        "bridge.partial-reach",
+        status="approved",
+        participants=(
+            Participant(entity_id="hm.primitive.alpha.ratios.one", role="subject"),
+            Participant(entity_id="hm.primitive.gamma.figure_a.three", role="object"),
+        ),
+    )
+    assert grounds_correspondence(partial_reach, _TRADITIONS) is False
+    assert grounds_correspondence(partial_reach, frozenset({"alpha", "gamma"})) is True
+
+
 def test_grounds_correspondence_refuses_a_singleton_or_empty_tradition_set() -> None:
     """A ``traditions`` argument naming fewer than two traditions is never a cross-tradition merge to
     ground, whatever the assertion itself reaches."""

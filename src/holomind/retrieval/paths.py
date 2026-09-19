@@ -38,7 +38,7 @@ from ..epistemic.modes import view
 from ..persistence.database import Database
 from ..persistence.repositories import AssertionRepository, CitationRepository
 from ..provenance.locator import Locator
-from .facets import corpus_revision_digest_of
+from .facets import corpus_revision_digest_of, mode_exclusion_reason
 
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True, regex_engine="python-re")
 
@@ -165,10 +165,12 @@ def _superseded_assertions_joining(
 def _mode_reason(row: Assertion, mode: EpistemicMode, mode_messages: Mapping[str, str]) -> str | None:
     """The mode's own explanation for keeping ``row`` out, when ``row``'s own stored status is
     ``approved`` -- ``view`` narrows by status before it ever narrows by mode, so a non-approved row is
-    already excluded by its status alone and has no mode reason to carry."""
+    already excluded by its status alone and has no mode reason to carry. A mode that withholds an
+    approved row by its general policy alone, without a row-level refusal (ACADEMIC_HISTORICAL and
+    every non-historical claim), still yields the mode's own stated policy here -- never a missing key."""
     if row.status != "approved":
         return None
-    return f"under mode {mode!r} ({mode_messages[row.id]})"
+    return f"under mode {mode!r} ({mode_exclusion_reason(row, mode, mode_messages)})"
 
 
 def _derivation_key(ordered_node_ids: tuple[str, ...], mode: str, title: str, corpus_digest: str) -> str:

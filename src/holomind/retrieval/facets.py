@@ -160,6 +160,32 @@ def _budget_reason(field: str, limit: int, omitted: int) -> str:
     return f"budget: {field} {limit} reached ({omitted} omitted)"
 
 
+# What each mode admits as evidence, stated once per mode. ``view`` names some of the approved rows it
+# withholds one by one (rules M1--M4) but narrows others by this general policy alone, without a
+# row-level refusal -- ACADEMIC_HISTORICAL keeps out every non-historical claim that way -- and an
+# explanation that only repeated the row's stored status back would say nothing about why.
+_MODE_POLICY: Mapping[str, str] = MappingProxyType(
+    {
+        "NOETIC_PERENNIAL": "admits every approved assertion whose noetic facet is within the pinned vocabulary",
+        "ACADEMIC_HISTORICAL": "admits only historical claims with primary-text or academic grounding as evidence",
+        "COMPARATIVE": "admits every approved assertion whose noetic facet is within the pinned vocabulary",
+        "SOURCE_LITERAL": "exposes literal textual readings only",
+        "CREATIVE_GENERATIVE": "admits no historical claim as evidence",
+    }
+)
+
+
+def mode_exclusion_reason(assertion: Assertion, mode: EpistemicMode, mode_messages: Mapping[str, str]) -> str:
+    """The mode's own explanation for keeping an approved ``assertion`` out of a view: the row-level
+    refusal message when ``view`` named the row, otherwise the mode's stated admission policy -- never
+    the row's own status repeated back, and never a lookup that could miss. Shared with
+    ``retrieval.paths`` so both computations explain a mode exclusion the same way."""
+    message = mode_messages.get(assertion.id)
+    if message is not None:
+        return message
+    return f"{mode} {_MODE_POLICY[mode]}"
+
+
 def _approved_assertion_ids_touching(database: Database, node_ids: Iterable[str]) -> set[str]:
     """Every approved, live assertion id whose participants name at least one of ``node_ids``, read one
     parameterised jsonb-containment query per id -- never a query string built from an id. A row another
@@ -247,9 +273,7 @@ def compute_facet_bundle(
             if assertion.id not in admitted_ids_this_hop:
                 excluded_ids.add(assertion.id)
                 excluded_pool[assertion.id] = assertion
-                reason = mode_messages.get(
-                    assertion.id, f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}"
-                )
+                reason = mode_exclusion_reason(assertion, mode, mode_messages)
                 refusal_reasons.append(f"{assertion.id}: excluded from the walk by mode {mode!r} ({reason})")
                 continue
             pool[assertion.id] = assertion
