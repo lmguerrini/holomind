@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from typing import Literal
 
 from ..corpus.storage import StorageUri
+from .candidates import contains_path_marker
 
 NodeName = Literal[
     "nigredo_acquire",
@@ -61,7 +62,14 @@ class AcquisitionQuarantined(RuntimeError):
 
 
 def _refuse_path(value: str, field: str) -> None:
-    if value.startswith(("/", "~", "\\")) or value.lower().startswith("file:") or (len(value) > 1 and value[1] == ":"):
+    """Refuse a filesystem path or a path-shaped marker anywhere in ``value``, not only as its prefix --
+    the same rule the candidate inbox applies to every free-text field."""
+    if (
+        value.startswith(("/", "~", "\\"))
+        or value.lower().startswith("file:")
+        or (len(value) > 1 and value[1] == ":")
+        or contains_path_marker(value)
+    ):
         raise ValueError(f"{field} must not carry a filesystem path")
 
 
@@ -189,6 +197,8 @@ class WorkflowEvent:
             "QUARANTINED", "FAILED",
         }:
             raise ValueError("acquisition_state is not in the closed lifecycle vocabulary")
+        if self.node_name is not None:
+            _require_identifier(self.node_name, "node_name")
         if self.mime_type is not None:
             _refuse_path(self.mime_type, "mime_type")
         if self.reason is not None:
@@ -239,6 +249,7 @@ class WorkflowCheckpoint:
 
     def __post_init__(self) -> None:
         _require_identifier(self.run_id, "run_id")
+        _require_identifier(self.node_name, "node_name")
         _require_digest(self.derivation_key, "derivation_key")
         if self.last_sequence < 0:
             raise ValueError("last_sequence must be non-negative")
