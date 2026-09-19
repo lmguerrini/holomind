@@ -15,6 +15,16 @@ the mode), never an empty tuple with nothing to say. Every budget cap that bites
 refused the same way, with its local relations still computed on their own terms, and a registry-shaped id
 no live approved assertion names is refused as unknown to the canon.
 
+Every row this computation discovers is walked and reported in one canonical order regardless of how the
+discovery query or a plain ``set``'s own iteration happened to return it: rows touching a hop are sorted
+by id before they are read for mode exclusion or admission (``_approved_assertions_touching``), local
+relations are sorted by hop then assertion id then the other node, cross-domain facets follow the sorted
+tradition names they ground, and every evidence-id tuple is sorted -- two computations over one canon
+produce byte-identical output in any process, with any hash seed. ``corpus_revision_digest`` covers not
+only the admitted pool but every row a mode excluded along the way (tagged as excluded, by its own
+content) -- exactly the rows ``refusal_reasons`` already names -- so a bundle whose named exclusions
+differ from another's can never share that other bundle's digest or key.
+
 ``FacetBundle`` is derived and regenerable, never a ``CanonicalRecord`` and never accepted by a
 repository (see the structural test); ``attach_lens_projections`` is the only way a lens's own reading
 joins a bundle, keyed by lens id, and refuses outright rather than ever merging two lenses' facets.
@@ -120,16 +130,30 @@ class FacetBundle(BaseModel):
         return dict(value)
 
 
-def corpus_revision_digest_of(assertions: Iterable[Assertion]) -> str:
-    """A sha256 over the canonical JSON of the assertions actually consulted, digested field for field by
-    ``mathesis.lens_runtime._assertion_content_digest`` -- id, statement, predicate, participants, axes,
-    status, grounding mode, claim type, reading layer, noetic facet, visibility, and every citation's own
-    locator fields -- the one definition both this computation and the lens runtime read a corpus
-    revision through, so a changed relation, a changed bridge-grounding field or a changed citation byte
-    range can never be absorbed into an unchanged digest; shared with ``retrieval.paths`` so both
-    computations bind their keys to content the same way."""
-    payload = [_assertion_content_digest(assertion) for assertion in sorted(assertions, key=lambda assertion: assertion.id)]
-    return content_hash({"consulted_assertions": payload})
+def corpus_revision_digest_of(
+    assertions: Iterable[Assertion], *, excluded: Iterable[tuple[Assertion, str]] = ()
+) -> str:
+    """A sha256 over the canonical JSON of every row this computation actually consulted to produce its
+    returned state, digested field for field by ``mathesis.lens_runtime._assertion_content_digest`` --
+    id, statement, predicate, participants, axes, status, grounding mode, claim type, reading layer,
+    noetic facet, visibility, and every citation's own locator fields. ``assertions`` are the admitted
+    rows; ``excluded`` names every other row consulted but not admitted -- each paired with the status it
+    was excluded under (a mode's own reading of an approved row, or the row's own non-approved status) --
+    so two runs whose admitted pool is identical but whose excluded rows differ can never share one
+    digest: those excluded rows are named in the caller's own explanation of what it refused, and a
+    digest that ignored them would let that explanation change for free. Sorted by id on both sides, so
+    input order is never a digest input; shared with ``retrieval.paths`` so both computations bind their
+    keys to content the same way."""
+    payload = {
+        "consulted_assertions": [
+            _assertion_content_digest(assertion) for assertion in sorted(assertions, key=lambda assertion: assertion.id)
+        ],
+        "excluded_assertions": [
+            {"excluded_as": status, "content": _assertion_content_digest(assertion)}
+            for assertion, status in sorted(excluded, key=lambda pair: pair[0].id)
+        ],
+    }
+    return content_hash(payload)
 
 
 def _budget_reason(field: str, limit: int, omitted: int) -> str:
@@ -156,14 +180,18 @@ def _approved_assertion_ids_touching(database: Database, node_ids: Iterable[str]
 
 def _approved_assertions_touching(database: Database, node_ids: Iterable[str]) -> tuple[Assertion, ...]:
     """Every approved assertion whose participants name at least one of ``node_ids``, resolved through
-    ``AssertionRepository``'s own read path -- never a bespoke row parser."""
+    ``AssertionRepository``'s own read path -- never a bespoke row parser. Returned sorted by id: the
+    discovery query's own row order (and a plain ``set``'s iteration order over the ids it finds) is
+    never a fact this computation may depend on, so every caller that walks this tuple to produce output
+    -- local context, cross-domain facets, refusal reasons -- inherits one canonical order regardless of
+    how the ids happened to be discovered."""
     repository = AssertionRepository(database, CitationRepository(database))
     found: dict[str, Assertion] = {}
     for assertion_id in _approved_assertion_ids_touching(database, node_ids):
         fetched = repository.get(assertion_id)
         if fetched is not None:
             found[assertion_id] = fetched
-    return tuple(found.values())
+    return tuple(found[assertion_id] for assertion_id in sorted(found))
 
 
 def _derivation_key(node_id: str, mode: str, budget: FacetBudget, corpus_digest: str) -> str:
@@ -195,6 +223,7 @@ def compute_facet_bundle(
     discovered_hop: dict[str, int] = {}
     discovered_from: dict[str, str] = {}
     excluded_ids: set[str] = set()
+    excluded_pool: dict[str, Assertion] = {}
     next_frontier: set[str] = set()
     reached_hop_limit = False
     node_has_any_live_assertion = False
@@ -217,6 +246,7 @@ def compute_facet_bundle(
                 continue
             if assertion.id not in admitted_ids_this_hop:
                 excluded_ids.add(assertion.id)
+                excluded_pool[assertion.id] = assertion
                 reason = mode_messages.get(
                     assertion.id, f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}"
                 )
@@ -309,7 +339,10 @@ def compute_facet_bundle(
                 facets = facets[: budget.max_facets]
                 refusal_reasons.append(_budget_reason("max_facets", budget.max_facets, omitted))
 
-    corpus_digest = corpus_revision_digest_of(pool.values())
+    corpus_digest = corpus_revision_digest_of(
+        pool.values(),
+        excluded=tuple((assertion, "excluded_by_mode") for assertion in excluded_pool.values()),
+    )
     derivation_key = _derivation_key(node_id, mode, budget, corpus_digest)
 
     return FacetBundle(

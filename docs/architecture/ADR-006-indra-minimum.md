@@ -35,29 +35,36 @@ tradition and is never guessed at.
 
 `retrieval.facets.compute_facet_bundle(database, node_id, *, mode, budget)` walks the approved assertions
 naming `node_id` (a parameterised jsonb-containment read, never a query string built from the id), then
-their other participants' approved assertions, breadth-first, up to `budget.hops`. Each round's own
-findings are narrowed by `epistemic.modes.view` before any of them is added to the pool or expands the
-next round's frontier, so a row a mode excludes (`SOURCE_LITERAL`'s reading-layer boundary, most
-concretely) never contributes its other participants to a later hop, and is named in `refusal_reasons` as
-a mode exclusion rather than silently missing. Each round's frontier is exactly the mode-admitted nodes
-the previous round discovered, so a round that would have kept expanding past the budget is reported,
-never silently dropped. Local context is one `LocalRelation` per admitted assertion and non-triggering participant,
-sorted by hop then assertion id then the other node, capped at `budget.max_relations` with a named budget
-reason when the cap bites. Cross-domain facets are one `CrossDomainFacet` per other tradition the admitted
-pool actually reaches, grounded by the lowest-id admitted assertion that
-`grounds_correspondence` accepts for that pair of traditions; a reachable tradition with no such assertion
-gets a named refusal ("no approved academically grounded Correspondence bridge (B6)") and no facet, and a
-node whose own id resolves to no tradition is refused the same way while its local relations are still
-reported on their own terms. Every cap — hops, relations, facets — is a `refusal_reasons` entry naming the
-field, the limit and how much was omitted; nothing here is ever truncated without saying so.
-`corpus_revision_digest` is a sha256 over the canonical JSON of the admitted assertions actually consulted
-— ids, statements, predicates, participants, axes, status, grounding mode, claim type, reading layer,
-noetic facet, visibility, and every citation's own locator fields, the same field set
-`mathesis.lens_runtime` digests a corpus revision through, so the two layers can never disagree about what
-changed — and `derivation_key` folds the node id, mode, budget and that digest together with a fixed
-computation version, so two runs over the same canon are byte-identical and a changed relation, a changed
-bridge-grounding field (a bridge's own `grounding_mode`, most concretely) or a changed citation byte range
-is never silently absorbed into an unchanged key. `attach_lens_projections` is the only way a lens's own
+their other participants' approved assertions, breadth-first, up to `budget.hops`. Rows discovered at each
+hop are read and walked in one canonical order — sorted by id — regardless of how the discovery query or a
+plain `set`'s own iteration happened to return them, so a mode-exclusion reason is appended in that same
+order every time: two computations over one canon are byte-identical whatever process or hash seed
+produced them, never merely two computations inside one process. Each round's own findings are narrowed
+by `epistemic.modes.view` before any of them is added to the pool or expands the next round's frontier, so
+a row a mode excludes (`SOURCE_LITERAL`'s reading-layer boundary, most concretely) never contributes its
+other participants to a later hop, and is named in `refusal_reasons` as a mode exclusion rather than
+silently missing. Each round's frontier is exactly the mode-admitted nodes the previous round discovered,
+so a round that would have kept expanding past the budget is reported, never silently dropped. Local
+context is one `LocalRelation` per admitted assertion and non-triggering participant, sorted by hop then
+assertion id then the other node, capped at `budget.max_relations` with a named budget reason when the cap
+bites. Cross-domain facets are one `CrossDomainFacet` per other tradition the admitted pool actually
+reaches, grounded by the lowest-id admitted assertion that `grounds_correspondence` accepts for that pair
+of traditions; a reachable tradition with no such assertion gets a named refusal ("no approved
+academically grounded Correspondence bridge (B6)") and no facet, and a node whose own id resolves to no
+tradition is refused the same way while its local relations are still reported on their own terms. Every
+cap — hops, relations, facets — is a `refusal_reasons` entry naming the field, the limit and how much was
+omitted; nothing here is ever truncated without saying so. `corpus_revision_digest` is a sha256 over the
+canonical JSON of every row actually consulted, admitted or not — ids, statements, predicates,
+participants, axes, status, grounding mode, claim type, reading layer, noetic facet, visibility, and every
+citation's own locator fields, the same field set `mathesis.lens_runtime` digests a corpus revision
+through, so the two layers can never disagree about what changed — split into the admitted pool and every
+row a mode excluded along the way (each tagged as excluded), since those excluded rows are exactly what
+`refusal_reasons` already names: a bundle whose named exclusions differ from another's can never share
+that other bundle's digest. `derivation_key` folds the node id, mode, budget and that digest together with
+a fixed computation version, so two runs over the same canon are byte-identical and a changed relation, a
+changed bridge-grounding field (a bridge's own `grounding_mode`, most concretely), a changed citation byte
+range, or a changed mode-excluded row is never silently absorbed into an unchanged key.
+`attach_lens_projections` is the only way a lens's own
 reading joins a bundle, keyed by lens id in an immutable mapping — a `MappingProxyType` a bundle validates
 into on construction and that `attach_lens_projections` rebuilds through the same validation on every
 attachment, so neither a freshly computed bundle nor an already-attached one can ever be mutated in place;
@@ -75,9 +82,16 @@ assertion at all is refused by name (`PathRefused`, carrying the pair and the st
 any, joined it but was not admitted) rather than ever bridged by a passage-similarity neighbour or an
 unapproved row; a pair joined by both an admitted relation and other, non-admitted rows keeps the chosen
 relation and records every excluded row as a named `refused_expansion` naming its own status, so a
-narrower mode or a lower-status row is never a silent gap. Citations are the chosen relations' own
-evidence, in path order; evidence nodes are their manifestation ids, deduplicated and sorted. Keys are
-content-bound the same way a facet bundle's are.
+narrower mode or a lower-status row is never a silent gap. A joining row whose own stored status is
+`approved` but that the mode itself kept out is never named by that bare status word alone — the mode's own
+message would be lost, and "approved" on its own reads as though the row should have become the relation
+— so both `PathRefused` and `refused_expansion` carry the mode's own reason for that row instead. Citations
+are the chosen relations' own evidence, in path order; evidence nodes are their manifestation ids,
+deduplicated and sorted. `corpus_revision_digest` covers both the chosen relations and every refused
+expansion — each by its own content and the status it carried, the same admitted/excluded split a facet
+bundle's digest makes — so a path whose only difference from another is a candidate, superseded or
+mode-excluded row joining one of its pairs can never share that other path's digest or key; `derivation_key`
+is content-bound the same way a facet bundle's is.
 
 ### Contract projection
 
