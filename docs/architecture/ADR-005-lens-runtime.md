@@ -192,3 +192,48 @@ Literal["indra_huayan"] = "indra_huayan"` joins `mode` on the runtime plan, boun
 (`holomind.domain.application.LensExecutionPlan`) is realigned to the plan it stands for
 (`lens_ids: tuple[CanonicalId, ...]`, `input_ids`, `mode: EpistemicMode`, `global_meta_topology`) — a
 shell alignment, not a new record type.
+
+## Ownership on real approved knowledge, an explained inactive set, and a truthful exclusion reason
+
+Three further changes, again none of which alters `ExecutionEngine`'s shape, `PolicyValidator`'s L1–L5
+semantics or the plan's own derivation-key inputs.
+
+**Ownership admits the anchor an approved assertion actually carries.** Every approved assertion on the
+working canon names the Work it was read from as a participant beside the registry ids it touches, and
+several name only a lens's own topology plus that Work. The former ownership rule required *every*
+participant of an assertion to belong to a lens's own primitive or operator sets, so an assertion
+carrying a Work anchor beside its own tradition's letters was owned by nothing at all: activation fired,
+but a lens drew and projected nothing real. `lens_owns_assertion` now asks a narrower question: an
+assertion is owned by a lens when it carries at least one registry-shaped participant (`hm.primitive.*`,
+`hm.operator.*` or `hm.topology.*`) and every registry-shaped participant it carries — never a
+non-registry one such as the Work, a tradition or a concept id — is a member of that lens's own
+primitive sets, operator sets or declared topologies. A registry-shaped participant of another
+tradition still disqualifies exactly as before, so a Correspondence spanning two traditions is still
+never silently absorbed into either lens's own reading; an assertion naming only non-registry
+participants is still owned by nothing. `matched_references` is widened the same way, so a touched
+topology id a lens itself declares activates it, the same as a touched primitive or operator id already
+does. `LullianCombinatoryLens` gains one further real computation from this: when a drawn assertion
+names the rotating-wheel topology directly, it runs `generate-combinations` a second, independent way —
+over the wheel's own declared letter count and the operator's own declared `chamber_size`/`readings`
+limits, through `mathesis.lull.count_chambers` — reporting the triad and chamber counts the admitted
+Ars Combinatoria population actually supports, never a copied constant; a seed naming both a Figure-T
+operator and the topology directly carries both results, distinguished by their own `inputs`.
+
+**Every registered lens is accounted for, active or not.** `LensExecutionPlan` gains
+`inactive_lenses: tuple[LensInactivity, ...]` (`lens_id`, `version`, `reason`), filled by `LensPlanner`
+for every registered lens absent from `active_lenses`: a lens a `user_override` suppressed carries
+"suppressed by user override"; a lens the admitted seed simply never touched names its own untouched
+primitive sets, operator sets and topologies. Every registered lens appears exactly once across the two
+tuples. The field is not folded into `derivation_key` — it is fully determined by fields the key already
+binds (the registries digest and the admitted seed), so hashing it again would only repeat what the key
+already covers, never add anything a change to either input could not already move.
+
+**An exclusion reason names what actually happened.** `LensPlanner`'s own fallback wording for a seed
+assertion the admitted view withheld without a row-level explanation of its own used to read the row's
+*status*, even for an approved row a mode's general policy withheld for reasons having nothing to do
+with its status: on the admitted Ars Combinatoria population, most approved rows read this way under
+`ACADEMIC_HISTORICAL`, each one blaming its own approval for a decision the mode made about its
+`claim_type` and `grounding_mode` instead. The fallback now says what actually happened: an approved row
+the view names no row-level refusal for reads "approved, but mode `<mode>` does not admit it as evidence
+(`claim_type` …, `grounding_mode` …)"; a genuinely non-approved row keeps the original status wording. A
+row-level message from the mode's own view, when one exists, still wins over either wording.

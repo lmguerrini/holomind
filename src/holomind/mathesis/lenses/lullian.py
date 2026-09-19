@@ -21,17 +21,21 @@ from ..lens_runtime import (
     passage_locators_of,
     projection_derivation_key,
 )
+from ..lull import count_chambers
 from ..registry import Registries
 from ..topologies import RotatingWheel
 
 _GENERATE_COMBINATIONS_ID = "hm.operator.lull.figure_t.generate-combinations"
+_ROTATING_WHEEL_ID = "hm.topology.lull-rotating-wheel"
 
 
 def _drawn_assertions(
     assertions: tuple[Assertion, ...], lens_record: LensRecord, registries: Registries
 ) -> tuple[Assertion, ...]:
-    """The admitted assertions this lens actually draws on: those every one of whose participants
-    belongs to its own primitive or operator sets (see ``lens_owns_assertion``)."""
+    """The admitted assertions this lens actually draws on: those whose registry-shaped participants
+    (see ``lens_owns_assertion``) all belong to its own primitive sets, operator sets or declared
+    topologies -- a non-registry participant such as the Work an assertion was read from never excludes
+    it."""
     return tuple(assertion for assertion in assertions if lens_owns_assertion(assertion, lens_record, registries))
 
 
@@ -46,7 +50,7 @@ def _drawn_letters(drawn: tuple[Assertion, ...], registries: Registries) -> tupl
         if participant.entity_id in figure_a_ids
     }
     symbol_by_id = {entry.id: entry.symbol for entry in registries.primitives if entry.id in touched_ids}
-    wheel = registries.topologies.by_id("hm.topology.lull-rotating-wheel")
+    wheel = registries.topologies.by_id(_ROTATING_WHEEL_ID)
     ring: tuple[str, ...] = wheel.parameters["rings"][0]
     return tuple(letter for letter in ring if letter in set(symbol_by_id.values()))
 
@@ -74,7 +78,7 @@ def _generate_combinations_results(
     operator = registries.operators.by_id(_GENERATE_COMBINATIONS_ID)
     chamber_size = operator.limits["chamber_size"]
     readings = operator.limits["readings"]
-    wheel = registries.topologies.by_id("hm.topology.lull-rotating-wheel")
+    wheel = registries.topologies.by_id(_ROTATING_WHEEL_ID)
     full_ring: tuple[str, ...] = wheel.parameters["rings"][0]
     position_of = {letter: index for index, letter in enumerate(full_ring)}
 
@@ -91,6 +95,38 @@ def _generate_combinations_results(
         return ()
     return (
         OperatorResult(operator_id=_GENERATE_COMBINATIONS_ID, inputs=letters, outputs=outputs),
+    )
+
+
+def _wheel_grounded_result(
+    drawn: tuple[Assertion, ...], registries: Registries
+) -> tuple[OperatorResult, ...]:
+    """One ``generate-combinations`` ``OperatorResult`` of real chamber counting whenever a drawn
+    assertion names the registered rotating wheel topology directly (``hm.topology.lull-rotating-wheel``
+    itself as a participant, not merely a letter on it): the wheel's own first ring length and the
+    operator's own declared ``chamber_size``/``readings`` limits feed ``mathesis.lull.count_chambers``,
+    never a constant, so a different registered wheel or different declared limits change the count the
+    same way. Independent of ``_generate_combinations_results`` above -- a seed may yield both, since
+    they differ by ``inputs``."""
+    if not any(
+        participant.entity_id == _ROTATING_WHEEL_ID
+        for assertion in drawn
+        for participant in assertion.participants
+    ):
+        return ()
+    operator = registries.operators.by_id(_GENERATE_COMBINATIONS_ID)
+    chamber_size = operator.limits["chamber_size"]
+    readings = operator.limits["readings"]
+    wheel = registries.topologies.by_id(_ROTATING_WHEEL_ID)
+    full_ring: tuple[str, ...] = wheel.parameters["rings"][0]
+    letters = len(full_ring)
+    triads, chambers = count_chambers(letters, chamber_size, readings)
+    return (
+        OperatorResult(
+            operator_id=_GENERATE_COMBINATIONS_ID,
+            inputs=(_ROTATING_WHEEL_ID, str(letters), str(chamber_size), str(readings)),
+            outputs=(f"triads:{triads}", f"chambers:{chambers}"),
+        ),
     )
 
 
@@ -130,7 +166,13 @@ def project(
     provenance = tuple(sorted(assertion.id for assertion in drawn))
     provenance_axes = {assertion.id: assertion.axes for assertion in drawn}
     layout = build_layout(lens_record, registries) if figure_t_grounded else ()
-    results = _generate_combinations_results(_drawn_letters(drawn, registries), registries) if figure_t_grounded else ()
+    letter_results = (
+        _generate_combinations_results(_drawn_letters(drawn, registries), registries) if figure_t_grounded else ()
+    )
+    wheel_results = _wheel_grounded_result(drawn, registries)
+    results = tuple(
+        sorted((*letter_results, *wheel_results), key=lambda result: (result.operator_id, result.inputs))
+    )
     basis = (
         "admitted assertions touching the lull.figure_a primitive set and the lull.figure_t operator set"
         if figure_t_grounded

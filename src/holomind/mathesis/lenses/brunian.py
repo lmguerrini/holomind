@@ -29,8 +29,10 @@ _COMPOSE_IMAGE_ID = "hm.operator.bruno.memory.compose-image"
 def _drawn_assertions(
     assertions: tuple[Assertion, ...], lens_record: LensRecord, registries: Registries
 ) -> tuple[Assertion, ...]:
-    """The admitted assertions this lens actually draws on: those every one of whose participants
-    belongs to its own primitive or operator sets (see ``lens_owns_assertion``)."""
+    """The admitted assertions this lens actually draws on: those whose registry-shaped participants
+    (see ``lens_owns_assertion``) all belong to its own primitive sets, operator sets or declared
+    topologies -- a non-registry participant such as the Work an assertion was read from never excludes
+    it."""
     return tuple(assertion for assertion in assertions if lens_owns_assertion(assertion, lens_record, registries))
 
 

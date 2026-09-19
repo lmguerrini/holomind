@@ -86,6 +86,18 @@ class ExcludedSeedItem(BaseModel):
     reason: str
 
 
+class LensInactivity(BaseModel):
+    """One registered lens the plan did not activate, and why -- never left to be inferred by a caller
+    from its mere absence: every registered lens appears exactly once, either in ``active_lenses`` or
+    here."""
+
+    model_config = _MODEL_CONFIG
+
+    lens_id: CanonicalId
+    version: VersionInt
+    reason: str
+
+
 class LensExecutionPlan(BaseModel):
     """The runtime execution plan: distinct from ``holomind.domain.application.LensExecutionPlan``,
     which is a canonical, computation-free shell left untouched. ``derivation_key`` is a sha256 over the
@@ -93,12 +105,19 @@ class LensExecutionPlan(BaseModel):
     mode, global_meta_topology, override)``. ``corpus_revision_digest`` covers the admitted seed assertions actually
     considered while planning (their ids, statements, predicates, participants, axes, status and
     evidence citation ids); ``registries_digest`` covers the registries themselves, kept as its own
-    field so a change to either one is never lost inside the other."""
+    field so a change to either one is never lost inside the other.
+
+    ``inactive_lenses`` names every registered lens absent from ``active_lenses``, and why: a caller who
+    wants an explanation for a lens that did not fire never has to re-derive one from the registries and
+    the seed by hand. It is not bound into ``derivation_key`` -- it is fully derivable from fields the
+    key already binds (the registries digest and the admitted seed), so folding it in as well would only
+    repeat what the key already covers."""
 
     model_config = _MODEL_CONFIG
 
     seed: tuple[CanonicalId, ...]
     active_lenses: tuple[LensActivation, ...]
+    inactive_lenses: tuple[LensInactivity, ...] = ()
     conflict_policy: Literal["keep_facets_separate_unless_explicit_correspondence"] = (
         "keep_facets_separate_unless_explicit_correspondence"
     )
@@ -246,8 +265,10 @@ def assertion_touch_ids(assertion: Assertion) -> tuple[str, ...]:
 
 
 def matched_references(touched: Iterable[str], lens_record: LensRecord, registries: Registries) -> tuple[str, ...]:
-    """The subset of ``touched`` ids that reference a member of ``lens_record``'s primitive sets or
-    operator sets: a real primitive or operator registry id, or a set slug named directly.
+    """The subset of ``touched`` ids that reference a member of ``lens_record``'s primitive sets,
+    operator sets or declared ``topologies``: a real primitive, operator or topology registry id, or a
+    set slug named directly (a touched topology id activates the lens that declares it, the same way a
+    touched primitive or operator id already does).
 
     Deliberately never matched on the *value* of a normalized relation family alone: two lenses can, and
     here do, declare an operator that normalizes to the same family (``harmonize`` and ``concordantia``
@@ -261,31 +282,52 @@ def matched_references(touched: Iterable[str], lens_record: LensRecord, registri
     operator_slugs = set(lens_record.operator_sets)
     primitive_ids = {entry.id for entry in registries.primitives if entry.primitive_set in primitive_slugs}
     operator_ids = {entry.id for entry in registries.operators if entry.operator_set in operator_slugs}
+    topology_ids = set(lens_record.topologies)
     slug_pool = primitive_slugs | operator_slugs
     matches = {
         reference
         for reference in touched
-        if reference in primitive_ids or reference in operator_ids or reference in slug_pool
+        if reference in primitive_ids
+        or reference in operator_ids
+        or reference in topology_ids
+        or reference in slug_pool
     }
     return tuple(sorted(matches))
 
 
+_REGISTRY_PARTICIPANT_PREFIXES = ("hm.primitive.", "hm.operator.", "hm.topology.")
+
+
 def lens_owns_assertion(assertion: Assertion, lens_record: LensRecord, registries: Registries) -> bool:
-    """True when every participant of ``assertion`` is a member of ``lens_record``'s own primitive or
-    operator sets: the rule each lens's ``project`` function uses to decide what it draws on.
+    """True when ``assertion`` carries at least one registry-shaped participant (``hm.primitive.*``,
+    ``hm.operator.*`` or ``hm.topology.*``) and every registry-shaped participant it carries is a member
+    of ``lens_record``'s own primitive sets, operator sets or declared ``topologies``: the rule each
+    lens's ``project`` function uses to decide what it draws on. A non-registry participant --
+    ``work.*``, ``tradition.*``, ``concept.*``, or any id that does not carry one of the three registry
+    prefixes above -- is the assertion's attested anchor (the Work it was read from, most concretely) and
+    never disqualifies it: on real approved knowledge, an assertion routinely names both the registry
+    ids it touches and the Work it was read from, and the Work must never be mistaken for a foreign
+    tradition's primitive.
 
     Deliberately stricter than ``matched_references`` (activation only needs one touch): a lens's own
-    content is never built from an assertion that also names a participant outside its tradition, so a
-    Correspondence spanning two traditions is never silently absorbed into either lens's own reading --
-    a merge stays an explicit, later, projection-level relation, grounded by an approved Correspondence,
-    never an accident of partial overlap.
+    content is never built from an assertion that also names a registry-shaped participant outside its
+    own tradition, so a Correspondence spanning two traditions is never silently absorbed into either
+    lens's own reading -- a merge stays an explicit, later, projection-level relation, grounded by an
+    approved Correspondence, never an accident of partial overlap. An assertion naming only non-registry
+    participants (Works alone, most concretely) is owned by no lens: it carries nothing of any registry's
+    own content for a lens to draw on.
     """
     primitive_slugs = set(lens_record.primitive_sets)
     operator_slugs = set(lens_record.operator_sets)
     members = {entry.id for entry in registries.primitives if entry.primitive_set in primitive_slugs}
     members |= {entry.id for entry in registries.operators if entry.operator_set in operator_slugs}
-    entity_ids = {participant.entity_id for participant in assertion.participants}
-    return bool(entity_ids) and entity_ids <= members
+    members |= set(lens_record.topologies)
+    registry_participants = {
+        participant.entity_id
+        for participant in assertion.participants
+        if participant.entity_id.startswith(_REGISTRY_PARTICIPANT_PREFIXES)
+    }
+    return bool(registry_participants) and registry_participants <= members
 
 
 def _operator_declared_name(operator_id: str) -> str:
@@ -575,7 +617,10 @@ class LensPlanner:
         re-scanning the raw seed against an admitted-id set -- only what the mode admits as evidence
         contributes to activation, and a non-admitted one is recorded on the plan as an
         ``excluded_seed_ids`` entry, with why -- a bare concept id is never subject to this narrowing,
-        it carries no status of its own."""
+        it carries no status of its own. Every registered lens absent from ``active_lenses`` -- forced
+        off by ``user_override`` or simply untouched by the admitted material -- is recorded on
+        ``inactive_lenses`` instead, with why, so every registered lens appears exactly once across the
+        two."""
         if mode not in EPISTEMIC_MODE:
             raise ValueError("mode is outside the pinned epistemic vocabulary")
         seed_items = tuple(seed)
@@ -603,9 +648,20 @@ class LensPlanner:
         excluded: list[ExcludedSeedItem] = []
         for assertion_id, assertion in by_id.items():
             if assertion_id not in admitted_id_set:
-                reason = mode_refusal_reasons.get(
-                    assertion_id, f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}"
-                )
+                row_reason = mode_refusal_reasons.get(assertion_id)
+                if row_reason is not None:
+                    reason = row_reason
+                elif assertion.status == "approved":
+                    # The row's own status never blamed for what the mode's general policy withheld:
+                    # an approved row the mode admits no row-level refusal for is named by what it
+                    # actually is (claim_type, grounding_mode), never a status sentence that would
+                    # misdescribe an approved row as unadmitted "by status".
+                    reason = (
+                        f"approved, but mode {mode!r} does not admit it as evidence "
+                        f"(claim_type {assertion.claim_type!r}, grounding_mode {assertion.grounding_mode!r})"
+                    )
+                else:
+                    reason = f"status {assertion.status!r} is not admitted as evidence under mode {mode!r}"
                 excluded.append(ExcludedSeedItem(assertion_id=assertion_id, reason=reason))
         for assertion in admitted_pool:
             touched.extend(assertion_touch_ids(assertion))
@@ -618,10 +674,14 @@ class LensPlanner:
         forced_on = {name: reason for name, reason in overrides if not name.startswith("-")}
 
         activations: list[LensActivation] = []
+        inactive: list[LensInactivity] = []
         known_ids: set[str] = set()
         for lens in registries.lenses:
             known_ids.add(lens.id)
             if lens.id in forced_off:
+                inactive.append(
+                    LensInactivity(lens_id=lens.id, version=lens.version, reason="suppressed by user override")
+                )
                 continue
             if lens.id in forced_on:
                 activations.append(
@@ -637,11 +697,28 @@ class LensPlanner:
                         activation_reason="matched " + ", ".join(matches),
                     )
                 )
+            else:
+                inactive.append(
+                    LensInactivity(
+                        lens_id=lens.id,
+                        version=lens.version,
+                        reason=(
+                            "no admitted seed reference to its primitive sets ("
+                            + ", ".join(lens.primitive_sets)
+                            + "), operator sets ("
+                            + ", ".join(lens.operator_sets)
+                            + ") or topologies ("
+                            + ", ".join(lens.topologies)
+                            + ")"
+                        ),
+                    )
+                )
         unknown_forced_on = sorted(set(forced_on) - known_ids)
         if unknown_forced_on:
             raise ValueError(f"user_override forces on a lens the registry does not know: {unknown_forced_on}")
 
         activations = tuple(sorted(activations, key=lambda activation: activation.lens_id))
+        inactive_lenses = tuple(sorted(inactive, key=lambda item: item.lens_id))
         corpus_revision_digest = corpus_revision_digest_of(admitted_pool)
         registries_digest = registries_digest_of(registries)
         derivation_key = content_hash(
@@ -660,6 +737,7 @@ class LensPlanner:
         return LensExecutionPlan(
             seed=seed_ids,
             active_lenses=activations,
+            inactive_lenses=inactive_lenses,
             user_override=overrides or None,
             excluded_seed_ids=tuple(excluded),
             corpus_revision_digest=corpus_revision_digest,
