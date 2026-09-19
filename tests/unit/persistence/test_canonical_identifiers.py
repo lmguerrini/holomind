@@ -91,6 +91,9 @@ IDENTIFIER_COLUMNS: frozenset[tuple[str, str]] = frozenset(
         ("passage_index", "manifestation_id"),
         ("passage_index", "source_id"),
         ("index_build", "id"),
+        ("projection_record", "id"),
+        ("projection_record", "run_id"),
+        ("projection_record", "node_id"),
     }
 )
 
@@ -320,7 +323,7 @@ def test_identifier_column_manifest_matches_reflection(database: Database) -> No
             """
         )
         reflected = {(table, column) for table, column in cursor.fetchall()}
-    assert len(IDENTIFIER_COLUMNS) == 63
+    assert len(IDENTIFIER_COLUMNS) == 66
     assert reflected == IDENTIFIER_COLUMNS
 
 

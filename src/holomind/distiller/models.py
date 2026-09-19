@@ -21,8 +21,11 @@ NodeName = Literal[
     "citrinitas",
     "rubedo",
 ]
-RunState = Literal["RUNNING", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED"]
-EventKind = Literal["RUN_STARTED", "NODE_COMPLETED", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED"]
+RunState = Literal["RUNNING", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED", "HUMAN_DECISION_REQUIRED"]
+EventKind = Literal[
+    "RUN_STARTED", "NODE_COMPLETED", "QUARANTINED", "REVIEW_REQUIRED", "COMPLETED",
+    "HUMAN_DECISION_REQUIRED", "HUMAN_DECISION_RECORDED",
+]
 AcquisitionMode = Literal["AUTOMATED", "MANUAL"]
 AcquisitionState = Literal[
     "DISCOVERED", "RIGHTS_REVIEWED", "APPROVED_FOR_DOWNLOAD", "MANUAL_ACQUISITION_REQUIRED", "DOWNLOADING",
@@ -154,6 +157,8 @@ class WorkflowEvent:
     acquisition_state: AcquisitionState = "DISCOVERED"
     page_anchor_start: str | None = None
     page_anchor_end: str | None = None
+    recorded_ids: tuple[str, ...] = ()
+    parent_run_id: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("event_id", "run_id", "source_id", "manifestation_id"):
@@ -201,6 +206,10 @@ class WorkflowEvent:
             value = getattr(self, field)
             if value is not None:
                 _require_identifier(value, field)
+        for candidate_id in self.recorded_ids:
+            _require_identifier(candidate_id, "recorded_ids")
+        if self.parent_run_id is not None:
+            _require_identifier(self.parent_run_id, "parent_run_id")
 
     def jsonable(self) -> dict[str, object]:
         record = asdict(self)

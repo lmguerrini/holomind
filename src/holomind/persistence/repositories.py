@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 
 from psycopg import Cursor
 from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict
 
 from ..domain._base import CanonicalRecord
 from ..domain.derived import DerivedArtifact, ProjectionEvent
@@ -958,3 +959,94 @@ class PointerRepository:
                 """,
                 (name, value),
             )
+
+
+class ProjectionRecord(BaseModel):
+    """One CAP-021 RUBEDO projection touch: derivation keys only, never projection content. The
+    CAP-015 lens plan stays regenerable from the same approved canon; the CAP-016 facet bundle is
+    recorded the same way once that capability is integrated, and ``bundle_status`` names why its key
+    is absent otherwise -- never a fabricated key, never a crash."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    id: str
+    run_id: str
+    node_id: str
+    mode: str
+    plan_derivation_key: str
+    bundle_derivation_key: str | None
+    bundle_status: str
+    recorded_at: str
+
+
+def _projection_record_from_row(row: tuple[object, ...]) -> ProjectionRecord:
+    return ProjectionRecord(
+        id=str(row[0]),
+        run_id=str(row[1]),
+        node_id=str(row[2]),
+        mode=str(row[3]),
+        plan_derivation_key=str(row[4]),
+        bundle_derivation_key=str(row[5]) if row[5] is not None else None,
+        bundle_status=str(row[6]),
+        recorded_at=_rfc3339(row[7]),
+    )
+
+
+_PROJECTION_RECORD_COLUMNS = (
+    "id, run_id, node_id, mode, plan_derivation_key, bundle_derivation_key, bundle_status, recorded_at"
+)
+
+
+class ProjectionRecordRepository:
+    """Append-only projection-key ledger backed by migration 0011; idempotent by derivation key: a
+    second touch naming the same run, node, mode and plan key returns the row already recorded rather
+    than minting a duplicate."""
+
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    def insert_or_get(self, record: ProjectionRecord) -> ProjectionRecord:
+        fields = record.model_dump(mode="json", exclude={"recorded_at"})
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                f"""
+                insert into projection_record (
+                  id, run_id, node_id, mode, plan_derivation_key, bundle_derivation_key, bundle_status
+                ) values (
+                  %(id)s, %(run_id)s, %(node_id)s, %(mode)s, %(plan_derivation_key)s,
+                  %(bundle_derivation_key)s, %(bundle_status)s
+                )
+                on conflict (run_id, node_id, mode, plan_derivation_key) do nothing
+                returning {_PROJECTION_RECORD_COLUMNS}
+                """,
+                fields,
+            )
+            row = cursor.fetchone()
+            if row is None:
+                cursor.execute(
+                    f"""
+                    select {_PROJECTION_RECORD_COLUMNS} from projection_record
+                    where run_id = %(run_id)s and node_id = %(node_id)s and mode = %(mode)s
+                      and plan_derivation_key = %(plan_derivation_key)s
+                    """,
+                    fields,
+                )
+                row = cursor.fetchone()
+        if row is None:  # pragma: no cover - the unique conflict guarantees a committed row.
+            raise RuntimeError("projection record conflict did not yield a committed row")
+        return _projection_record_from_row(row)
+
+    def get(self, id: str) -> ProjectionRecord | None:
+        with self._db.transaction() as cursor:
+            cursor.execute(f"select {_PROJECTION_RECORD_COLUMNS} from projection_record where id = %s", (id,))
+            row = cursor.fetchone()
+        return _projection_record_from_row(row) if row is not None else None
+
+    def for_run(self, run_id: str) -> tuple[ProjectionRecord, ...]:
+        with self._db.transaction() as cursor:
+            cursor.execute(
+                f"select {_PROJECTION_RECORD_COLUMNS} from projection_record where run_id = %s order by recorded_at, id",
+                (run_id,),
+            )
+            rows = cursor.fetchall()
+        return tuple(_projection_record_from_row(row) for row in rows)

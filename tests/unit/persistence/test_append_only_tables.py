@@ -61,6 +61,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "candidate_event",
     "passage_index",
     "index_build",
+    "projection_record",
 )
 MUTABLE_TABLES: tuple[str, ...] = ("operational_pointer",)
 BOOKKEEPING_TABLES: tuple[str, ...] = ("schema_migrations",)
@@ -85,6 +86,7 @@ SUPERSEDES_TABLES: tuple[str, ...] = tuple(
         "assertion_candidate",
         "passage_index",
         "index_build",
+        "projection_record",
     )
 )
 
@@ -97,7 +99,7 @@ _TRUNCATE_STATEMENT: dict[str, str] = {
     "job": "truncate job, job_event",
     "source_record": "truncate source_record, manifestation_record, distillation_event, workflow_checkpoint, passage_index",
     "manifestation_record": "truncate manifestation_record, distillation_event, workflow_checkpoint, passage_index",
-    "distillation_run": "truncate distillation_run, distillation_event, workflow_checkpoint",
+    "distillation_run": "truncate distillation_run, distillation_event, workflow_checkpoint, projection_record",
     "distillation_event": "truncate distillation_event, workflow_checkpoint",
     "assertion_candidate": "truncate assertion_candidate, candidate_event",
 }
@@ -242,6 +244,15 @@ def _minimal_columns(database: Database, table: str) -> dict[str, object]:
             "index_fingerprint": hashlib.sha256(mint_id().encode()).hexdigest(),
             "record": Jsonb({}),
         }
+    if table == "projection_record":
+        return {
+            "id": mint_id(),
+            "run_id": _seed(database, "distillation_run"),
+            "node_id": mint_id(),
+            "mode": "SOURCE_LITERAL",
+            "plan_derivation_key": hashlib.sha256(mint_id().encode()).hexdigest(),
+            "bundle_status": "unavailable: facet computation not integrated at this base",
+        }
     if table == "index_build":
         return {
             "id": mint_id(),
@@ -280,7 +291,7 @@ def _tables(database: Database) -> set[str]:
 
 
 def test_the_append_only_manifest_and_pg_tables_agree_in_both_directions(database: Database) -> None:
-    assert len(APPEND_ONLY_TABLES) == 27
+    assert len(APPEND_ONLY_TABLES) == 28
     assert _tables(database) == set(APPEND_ONLY_TABLES) | set(MUTABLE_TABLES) | set(BOOKKEEPING_TABLES)
 
 
