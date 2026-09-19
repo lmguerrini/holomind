@@ -338,13 +338,24 @@ def _operator_declared_name(operator_id: str) -> str:
 
 
 def own_operator_ids(assertion: Assertion, lens_record: LensRecord, registries: Registries) -> tuple[str, ...]:
-    """The operator registry ids of ``lens_record``'s own operator set that ``assertion``'s own operator
-    names -- by the full registry id or by the operator's declared name -- checked against
-    ``predicate.normalized_operator`` and ``predicate.historical_operator`` alike. Both sides of the
-    comparison are folded through ``_normalise_operator`` (the epistemic bridge layer's own casefold and
-    hyphen/space-to-underscore normalisation), so a source assertion's own spelling of a declared name
-    (``rank_by_ratio`` for the registry's own ``rank-by-ratio``) still matches; a spelling that does not
-    normalise to the same value still projects nothing.
+    """The operator registry ids of ``lens_record``'s own operator set that ``assertion`` names, by
+    either of two independent routes, unioned, deduplicated and sorted.
+
+    The predicate route: ``assertion``'s own operator, checked against ``predicate.normalized_operator``
+    and ``predicate.historical_operator`` alike, by the full registry id or by the operator's declared
+    name. Both sides of that comparison are folded through ``_normalise_operator`` (the epistemic bridge
+    layer's own casefold and hyphen/space-to-underscore normalisation), so a source assertion's own
+    spelling of a declared name (``rank_by_ratio`` for the registry's own ``rank-by-ratio``) still
+    matches; a spelling that does not normalise to the same value still projects nothing through this
+    route.
+
+    The participant route: an approved assertion can instead name an operator as a participant (the
+    registry id itself, any role -- an operator carried as ``instrument`` or ``term`` beside a Work is
+    still the operator it names) rather than through its predicate at all. Every participant entity id
+    that resolves to a member of ``lens_record``'s own operator set is matched this way, whatever the
+    predicate itself carries. A participant naming an operator of another lens's set is never matched by
+    either route here; whether the assertion is owned by this lens at all is ``lens_owns_assertion``'s
+    own question, not this function's -- a foreign-set operator participant already fails that check.
 
     Deliberately never inferred from ``predicate.relation_family`` (see ``matched_references``): two
     lenses can declare an operator that normalizes to the same family, so grounding a lens's own
@@ -352,24 +363,29 @@ def own_operator_ids(assertion: Assertion, lens_record: LensRecord, registries: 
     operator borrow this lens's vocabulary -- a wheel projected for an operator that was never Figure-T
     at all, most concretely (the Lullian guardrail this function exists to hold)."""
     slugs = set(lens_record.operator_sets)
+    own_ids = {entry.id for entry in registries.operators if entry.operator_set in slugs}
     named = {
         _normalise_operator(value)
         for value in (assertion.predicate.normalized_operator, assertion.predicate.historical_operator)
         if value
     }
-    if not named:
-        return ()
-    return tuple(
-        sorted(
+    predicate_matches = (
+        {
             entry.id
             for entry in registries.operators
-            if entry.operator_set in slugs
+            if entry.id in own_ids
             and (
                 _normalise_operator(entry.id) in named
                 or _normalise_operator(_operator_declared_name(entry.id)) in named
             )
-        )
+        }
+        if named
+        else set()
     )
+    participant_matches = {
+        participant.entity_id for participant in assertion.participants if participant.entity_id in own_ids
+    }
+    return tuple(sorted(predicate_matches | participant_matches))
 
 
 def build_layout(lens_record: LensRecord, registries: Registries) -> tuple[LensLayout, ...]:
