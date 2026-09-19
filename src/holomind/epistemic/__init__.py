@@ -10,9 +10,10 @@ from .bridges import (
     similarity_only,
     visibility_boundary,
 )
-from .modes import ModeRefusal, ModeView, Synthesis, view
+from .modes import DEFAULT_EPISTEMIC_MODE, ModeRefusal, ModeView, Synthesis, resolve_mode, view
 
 __all__ = [
+    "DEFAULT_EPISTEMIC_MODE",
     "AxisValue",
     "BridgeRefusal",
     "ModeRefusal",
@@ -25,6 +26,7 @@ __all__ = [
     "historical_without_evidence",
     "is_canonical_record_type",
     "research_support_only",
+    "resolve_mode",
     "similarity_only",
     "view",
     "visibility_boundary",

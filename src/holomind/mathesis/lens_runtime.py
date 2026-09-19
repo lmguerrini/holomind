@@ -51,7 +51,7 @@ from ..epistemic.bridges import (
     grounds_correspondence,
     traditions_of,
 )
-from ..epistemic.modes import view
+from ..epistemic.modes import DEFAULT_EPISTEMIC_MODE, view
 from ..provenance.locator import Locator
 from .interfaces import LensRecord, ParameterName, ParameterValue, VersionInt
 from .registry import Registries
@@ -528,7 +528,7 @@ class LensPlanner:
     def plan(
         seed: Sequence[Assertion | str],
         registries: Registries,
-        mode: EpistemicMode,
+        mode: EpistemicMode = DEFAULT_EPISTEMIC_MODE,
         *,
         user_override: tuple[tuple[str, str], ...] | None = None,
     ) -> LensExecutionPlan:

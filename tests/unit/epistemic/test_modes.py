@@ -4,7 +4,7 @@ import pytest
 
 from holomind.domain.documentary import Citation
 from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Predicate, Provenance, Temporal
-from holomind.epistemic.modes import view
+from holomind.epistemic.modes import DEFAULT_EPISTEMIC_MODE, resolve_mode, view
 
 
 def _assertion(
@@ -225,3 +225,53 @@ def test_m4_creative_generative_refusals_are_recorded_over_approved_rows_only() 
     candidate_historical = _assertion("assertion.m4.candidate", claim_type="historical", status="candidate")
     result = view((approved_historical, candidate_historical), "CREATIVE_GENERATIVE")
     assert [(refusal.assertion_id, refusal.rule) for refusal in result.refusals] == [(approved_historical.id, "M4")]
+
+
+def test_default_epistemic_mode_is_noetic_perennial() -> None:
+    assert DEFAULT_EPISTEMIC_MODE == "NOETIC_PERENNIAL"
+
+
+def test_view_without_a_mode_argument_applies_the_default() -> None:
+    """No override at the entry point: ``view`` applies ``NOETIC_PERENNIAL``, carried on both the
+    returned presentation and its synthesis."""
+    assertion = _assertion("assertion.default")
+    result = view((assertion,))
+    assert result.mode == "NOETIC_PERENNIAL"
+    assert result.synthesis is not None and result.synthesis.mode == "NOETIC_PERENNIAL"
+
+
+def test_resolve_mode_none_resolves_to_the_default() -> None:
+    assert resolve_mode(None) == DEFAULT_EPISTEMIC_MODE
+
+
+@pytest.mark.parametrize("mode", ("ACADEMIC_HISTORICAL", "SOURCE_LITERAL", "COMPARATIVE", "CREATIVE_GENERATIVE", "NOETIC_PERENNIAL"))
+def test_resolve_mode_honours_an_explicit_pinned_member(mode: str) -> None:
+    assert resolve_mode(mode) == mode
+
+
+@pytest.mark.parametrize("value", ("noetic", "", "NOETIC_PERENNIAL ", "bogus"))
+def test_resolve_mode_refuses_an_unknown_value_by_name_rather_than_substituting_it(value: str) -> None:
+    with pytest.raises(ValueError, match="outside the pinned epistemic vocabulary"):
+        resolve_mode(value)
+
+
+def test_noetic_high_historical_low_never_raises_historical_evidence_or_lowers_noetic_authority_across_modes() -> None:
+    """A noetic-HIGH / historical-LOW correspondence is a reading and admitted evidence under the
+    default (no override); refused as evidence with M1 under ACADEMIC_HISTORICAL; absent under
+    SOURCE_LITERAL. Its own axes never move -- no code path here raises ``historical_evidence`` or
+    lowers ``noetic_authority``."""
+    assertion = _assertion("assertion.non-demotion", historical_evidence="LOW", noetic_authority="HIGH")
+
+    default_view = view((assertion,))
+    assert default_view.mode == "NOETIC_PERENNIAL"
+    assert assertion.id in default_view.evidence_ids
+
+    historical_view = view((assertion,), "ACADEMIC_HISTORICAL")
+    assert assertion.id not in historical_view.evidence_ids
+    assert [(refusal.assertion_id, refusal.rule) for refusal in historical_view.refusals] == [(assertion.id, "M1")]
+
+    literal_view = view((assertion,), "SOURCE_LITERAL")
+    assert assertion.id not in literal_view.evidence_ids
+
+    assert assertion.axes.historical_evidence == "LOW"
+    assert assertion.axes.noetic_authority == "HIGH"

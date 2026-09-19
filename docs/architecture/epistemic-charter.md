@@ -1,10 +1,32 @@
 # Epistemic charter
 
+## Horizon and orientation
+
+The project's philosophical horizon is the unitary vision of the Divine Mind, expressed through Prisca
+Sapientia: the recognition that one Unity underlies the plurality of knowledges, traditions, symbols,
+forms and languages the corpus traverses. Every one of those is treated as a possible refraction of that
+Unity, never as an interchangeable copy of it. The software orients toward that recognition; it does not
+identify itself with the Divine Mind, and it certifies no mystical experience, no illumination and no
+healing. Prisca Sapientia is a telos and an orientation here, not a record, a lens, an assertion, a source
+or a historical thesis of its own.
+
+Mystical experience carries first-level noetic authority: it is not derivative of, and is never lowered to
+match, historical or textual evidence. Number, ratio, geometry and music are the corpus's privileged
+interfaces onto that unitary vision -- the axes along which correspondence across traditions is most often
+legible. None of this imposes an equivalence between traditions, erases a difference between them, or
+assigns an automatic HIGH to any axis: the unitary vision is a horizon the software orients toward, not a
+license to flatten what it reads.
+
 HoloMind keeps one canonical state.  Its five epistemic modes are different public policies over that
 same state, never separate truth pipelines.
 
-- **Noetic-perennial** is the default holistic reading. It presents the three facets together while
-  retaining the provenance of each facet separately.
+- **Noetic-perennial** is the default holistic reading, the effective default of every entry point that
+  takes no explicit override. It presents the three facets together while retaining the provenance of
+  each facet separately, and its default synthesis behaviour is named `HOLISTIC_NOETIC_SYNTHESIS`: a
+  derived, regenerable composition over the mode's own view -- readings per facet and per lens, admitted
+  bridges, preserved differences and limits, and an integrated configuration with provenance per
+  contribution -- never a canonical record and never persisted. `HOLISTIC_NOETIC_SYNTHESIS` names this
+  behaviour, not a lens and not a member of the epistemic mode vocabulary.
 - **Academic-historical** refuses every noetic- or analogically-grounded assertion as proof, whatever it
   claims, keeping it as a reading rather than as evidence. It admits as evidence only historical claims
   grounded in a primary text or academic work.

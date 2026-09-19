@@ -16,3 +16,7 @@ library of checkable invariants, and the separation of historical diagram, abstr
 ADR-005 records the lens runtime: a deterministic planner and execution engine over the same canonical state, two
 registered lenses (Pythagorean harmony, Lullian combinatory), and the policy refusals that keep a projection derived,
 regenerable and never a rewrite of assertion authority.
+
+ADR-008 records the noetic-perennial default becoming the effective default of the local entry points, and
+HOLISTIC_NOETIC_SYNTHESIS becoming a verifiable, regenerable composition over one mode's own view -- readings,
+admitted bridges, preserved differences and limits, and an integrated configuration -- never a canonical record.

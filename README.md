@@ -6,9 +6,10 @@ n-ary assertions and configurations with typed epistemic status; retrieval over 
 a Mathesis layer of registries and topologies; interpretive lenses; a public-safe graph snapshot with its explorer;
 and a deterministic producer of artifact specifications consumed by HoloGenesis through the shared holo-contracts.
 
-**Status:** foundation scaffold — the layout, the validation stack and the contracts pin are in place; the canonical
-domain model and the mathesis layer's registries and topology library are implemented, no other layer is yet. The
-descriptions below state what each layer is for.
+**Status:** foundation build — the layout, the validation stack and the contracts pin are in place; the canonical
+domain model, provenance, the corpus and registry adapters, the distiller pipeline, retrieval, the epistemic policy
+layer, and the mathesis layer's registries, topology library and lens runtime are implemented. The descriptions
+below state what each layer is for.
 
 ## Posture
 

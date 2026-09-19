@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from ..domain.epistemic import Assertion
 from ..domain.vocabularies import EPISTEMIC_MODE, NOETIC_FACET, EpistemicMode, NoeticFacet
 
+# Not part of the pinned contracts (contrast ``EPISTEMIC_MODE``, generated from them): the effective
+# default a run applies when no override is given. A constant beside the vocabulary, never a member of
+# it; defined here, beside ``resolve_mode``, rather than in the generated ``domain.vocabularies`` module.
+DEFAULT_EPISTEMIC_MODE: EpistemicMode = "NOETIC_PERENNIAL"
+
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True)
 _NOETIC_FACETS: frozenset[str] = frozenset(
     {"mystical_experiential", "perennial_traditional", "symbolic_analogical"}
@@ -39,6 +44,7 @@ class Synthesis(BaseModel):
 
     model_config = _MODEL_CONFIG
 
+    mode: EpistemicMode
     seed: str | None
     provenance_by_facet: Mapping[str, tuple[str, ...]]
 
@@ -150,9 +156,20 @@ def _historical_refusal(assertion: Assertion) -> ModeRefusal:
     )
 
 
+def resolve_mode(override: str | None) -> EpistemicMode:
+    """The single place a run turns an optional external choice into the mode it actually applies:
+    ``None`` resolves to :data:`DEFAULT_EPISTEMIC_MODE`; a pinned member resolves to itself; anything
+    else is refused by name -- never silently substituted."""
+    if override is None:
+        return DEFAULT_EPISTEMIC_MODE
+    if override in EPISTEMIC_MODE:
+        return override  # type: ignore[return-value]
+    raise ValueError(f"mode {override!r} is outside the pinned epistemic vocabulary {EPISTEMIC_MODE}")
+
+
 def view(
     assertions: Sequence[Assertion],
-    mode: EpistemicMode,
+    mode: EpistemicMode = DEFAULT_EPISTEMIC_MODE,
     facets: Sequence[NoeticFacet] | None = None,
 ) -> ModeView:
     """Present ``assertions`` under one mode without reading storage, time, or external state.
@@ -255,5 +272,5 @@ def view(
         evidence_ids=evidence,
         readings=readings,
         refusals=_sorted_refusals(facet_refusals),
-        synthesis=Synthesis(seed=seed, provenance_by_facet=provenance),
+        synthesis=Synthesis(mode=mode, seed=seed, provenance_by_facet=provenance),
     )
