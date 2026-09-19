@@ -1,0 +1,349 @@
+"""``FacetBundle``: a node's local relations and grounded cross-domain facets, read from the canonical
+PostgreSQL tables and never written back.
+
+``compute_facet_bundle`` walks the approved assertions naming ``node_id``, then their other
+participants' approved assertions, up to ``budget.hops``, narrowing everything it reads with
+``epistemic.modes.view`` before a relation or a facet is ever built from it. Cross-domain facets are
+grounded only by ``epistemic.bridges.grounds_correspondence`` -- the same Correspondence rule
+``mathesis.lens_runtime`` applies -- so a similarity edge, an unapproved row or a non-academic
+``corresponds_to`` claim can never stand in for a bridge. Every budget cap that bites is a named
+``refusal_reasons`` entry, never a silent truncation, and a node whose id shape names no registry
+tradition is refused the same way, with its local relations still computed on their own terms.
+
+``FacetBundle`` is derived and regenerable, never a ``CanonicalRecord`` and never accepted by a
+repository (see the structural test); ``attach_lens_projections`` is the only way a lens's own reading
+joins a bundle, keyed by lens id, and refuses outright rather than ever merging two lenses' facets.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from types import MappingProxyType
+
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+
+from ..domain.application import NodeFacetBundle
+from ..domain.epistemic import Assertion
+from ..domain.identity import CanonicalId, Sha256, content_hash
+from ..domain.vocabularies import EpistemicMode, GraphRelationFamily, NoeticFacet
+from ..epistemic.bridges import _tradition_of, grounds_correspondence, traditions_of
+from ..epistemic.modes import view
+from ..mathesis.lens_runtime import LensProjection
+from ..persistence.database import Database
+from ..persistence.repositories import AssertionRepository, CitationRepository
+from ..provenance.locator import Locator
+
+_MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True, regex_engine="python-re")
+
+# Bumped whenever the shape of a fact this computation reads from -- never its output alone -- changes,
+# so a stored key can never be mistaken for one produced by a different rule.
+_COMPUTATION_VERSION = "facet-bundle-v1"
+
+
+class FacetBudget(BaseModel):
+    """How far and how much one facet computation may draw on; every cap is reported, never silent.
+    Frozen defaults: two hops, 64 local relations, 8 cross-domain facets."""
+
+    model_config = _MODEL_CONFIG
+
+    hops: int = Field(default=2, ge=1)
+    max_relations: int = Field(default=64, ge=1)
+    max_facets: int = Field(default=8, ge=1)
+
+
+class LocalRelation(BaseModel):
+    """One relation an admitted assertion draws between the node reaching it and another node, at the
+    hop distance it was first discovered from the queried node."""
+
+    model_config = _MODEL_CONFIG
+
+    assertion_id: CanonicalId
+    relation_family: GraphRelationFamily
+    other_node_id: CanonicalId
+    hop: int = Field(ge=1)
+
+
+class CrossDomainFacet(BaseModel):
+    """One other tradition reached by a grounded Correspondence bridge, the bridge itself, and the
+    admitted assertions on the other tradition that bridge licenses access to."""
+
+    model_config = _MODEL_CONFIG
+
+    tradition: str
+    noetic_facet: NoeticFacet
+    bridge_assertion_id: CanonicalId
+    evidence_ids: tuple[CanonicalId, ...]
+
+
+class LensFacetEntry(BaseModel):
+    """One lens's own reading of a bundle, kept apart from every other lens's -- never merged."""
+
+    model_config = _MODEL_CONFIG
+
+    derivation_key: Sha256
+    preferred_entities: tuple[CanonicalId, ...]
+
+
+class FacetBundle(BaseModel):
+    """A derived, regenerable reading of one node's local context and cross-domain facets; never a
+    ``CanonicalRecord`` and never persisted (no repository accepts one -- see the structural test)."""
+
+    model_config = _MODEL_CONFIG
+
+    node_id: CanonicalId
+    mode: EpistemicMode
+    budget: FacetBudget
+    local_context: tuple[LocalRelation, ...]
+    cross_domain_facets: tuple[CrossDomainFacet, ...]
+    refusal_reasons: tuple[str, ...]
+    corpus_revision_digest: Sha256
+    derivation_key: Sha256
+    computation_version: str
+    lens_facets: Mapping[CanonicalId, LensFacetEntry] = Field(default_factory=dict)
+
+    @field_validator("lens_facets", mode="after")
+    @classmethod
+    def _lens_facets_is_immutable(
+        cls, value: Mapping[str, LensFacetEntry]
+    ) -> Mapping[str, LensFacetEntry]:
+        return MappingProxyType(dict(value))
+
+    @field_serializer("lens_facets")
+    def _serialize_lens_facets(
+        self, value: Mapping[str, LensFacetEntry], _info: object
+    ) -> dict[str, LensFacetEntry]:
+        return dict(value)
+
+
+def _assertion_digest_fields(assertion: Assertion) -> dict[str, object]:
+    """The fields a facet bundle actually depends on: id, statement, predicate, participants, axes,
+    noetic facet, status, and every citation's own locator fields -- so a corpus revision digest built
+    from these never survives a changed relation or a changed citation byte range."""
+    return {
+        "id": assertion.id,
+        "statement": assertion.statement,
+        "predicate": assertion.predicate.model_dump(mode="json"),
+        "participants": [participant.model_dump(mode="json") for participant in assertion.participants],
+        "axes": assertion.axes.model_dump(mode="json"),
+        "noetic_facet": assertion.noetic_facet,
+        "status": assertion.status,
+        "evidence_citations": [
+            {"id": citation.id, **Locator.from_citation(citation).model_dump(mode="json")}
+            for citation in assertion.evidence
+        ],
+    }
+
+
+def corpus_revision_digest_of(assertions: Iterable[Assertion]) -> str:
+    """A sha256 over the canonical JSON of the assertions actually consulted (see
+    ``_assertion_digest_fields``); shared with ``retrieval.paths`` so both computations bind their keys
+    to content the same way."""
+    payload = [_assertion_digest_fields(assertion) for assertion in sorted(assertions, key=lambda assertion: assertion.id)]
+    return content_hash({"consulted_assertions": payload})
+
+
+def _budget_reason(field: str, limit: int, omitted: int) -> str:
+    return f"budget: {field} {limit} reached ({omitted} omitted)"
+
+
+def _approved_assertion_ids_touching(database: Database, node_ids: Iterable[str]) -> set[str]:
+    """Every approved, live assertion id whose participants name at least one of ``node_ids``, read one
+    parameterised jsonb-containment query per id -- never a query string built from an id. A row another
+    row's own ``supersedes`` names is retired, whatever its own ``status`` still says, and is never
+    admitted here."""
+    seen_ids: set[str] = set()
+    with database.transaction() as cursor:
+        for node_id in sorted(set(node_ids)):
+            cursor.execute(
+                "select id from assertion where status = 'approved' and participants @> %(participant)s::jsonb "
+                "and not exists (select 1 from assertion s where s.supersedes = assertion.id)",
+                {"participant": Jsonb([{"entity_id": node_id}])},
+            )
+            for (assertion_id,) in cursor.fetchall():
+                seen_ids.add(assertion_id)
+    return seen_ids
+
+
+def _approved_assertions_touching(database: Database, node_ids: Iterable[str]) -> tuple[Assertion, ...]:
+    """Every approved assertion whose participants name at least one of ``node_ids``, resolved through
+    ``AssertionRepository``'s own read path -- never a bespoke row parser."""
+    repository = AssertionRepository(database, CitationRepository(database))
+    found: dict[str, Assertion] = {}
+    for assertion_id in _approved_assertion_ids_touching(database, node_ids):
+        fetched = repository.get(assertion_id)
+        if fetched is not None:
+            found[assertion_id] = fetched
+    return tuple(found.values())
+
+
+def _derivation_key(node_id: str, mode: str, budget: FacetBudget, corpus_digest: str) -> str:
+    return content_hash(
+        {
+            "node_id": node_id,
+            "mode": mode,
+            "budget": budget.model_dump(mode="json"),
+            "corpus_revision_digest": corpus_digest,
+            "computation_version": _COMPUTATION_VERSION,
+        }
+    )
+
+
+def compute_facet_bundle(
+    database: Database,
+    node_id: str,
+    *,
+    mode: EpistemicMode,
+    budget: FacetBudget = FacetBudget(),  # noqa: B008 -- frozen, so the shared default is never mutated.
+) -> FacetBundle:
+    """Read-only: every branch below only ever selects from ``assertion``, through
+    ``AssertionRepository`` and one parameterised jsonb-containment query -- nothing here writes."""
+    refusal_reasons: list[str] = []
+
+    frontier = {node_id}
+    visited_nodes = {node_id}
+    pool: dict[str, Assertion] = {}
+    discovered_hop: dict[str, int] = {}
+    discovered_from: dict[str, str] = {}
+    next_frontier: set[str] = set()
+    reached_hop_limit = False
+    for hop in range(1, budget.hops + 1):
+        found = _approved_assertions_touching(database, frontier)
+        next_frontier = set()
+        for assertion in found:
+            if assertion.id in pool:
+                continue
+            participant_ids = {participant.entity_id for participant in assertion.participants}
+            touching = frontier & participant_ids
+            if not touching:
+                continue
+            pool[assertion.id] = assertion
+            discovered_hop[assertion.id] = hop
+            discovered_from[assertion.id] = min(touching)
+            for participant_id in participant_ids:
+                if participant_id not in visited_nodes:
+                    next_frontier.add(participant_id)
+        visited_nodes |= next_frontier
+        if hop == budget.hops and next_frontier:
+            reached_hop_limit = True
+        if not next_frontier:
+            break
+        frontier = next_frontier
+
+    if reached_hop_limit:
+        refusal_reasons.append(_budget_reason("hops", budget.hops, len(next_frontier)))
+
+    mode_view = view(tuple(pool.values()), mode)
+    admitted_ids = set(mode_view.evidence_ids)
+    admitted: dict[str, Assertion] = {
+        assertion_id: assertion for assertion_id, assertion in pool.items() if assertion_id in admitted_ids
+    }
+
+    relations: list[LocalRelation] = []
+    for assertion_id, assertion in admitted.items():
+        hop = discovered_hop[assertion_id]
+        trigger = discovered_from[assertion_id]
+        for participant in assertion.participants:
+            if participant.entity_id == trigger:
+                continue
+            relations.append(
+                LocalRelation(
+                    assertion_id=assertion_id,
+                    relation_family=assertion.predicate.relation_family,
+                    other_node_id=participant.entity_id,
+                    hop=hop,
+                )
+            )
+    relations.sort(key=lambda relation: (relation.hop, relation.assertion_id, relation.other_node_id))
+    if len(relations) > budget.max_relations:
+        omitted = len(relations) - budget.max_relations
+        relations = relations[: budget.max_relations]
+        refusal_reasons.append(_budget_reason("max_relations", budget.max_relations, omitted))
+
+    node_tradition = _tradition_of(node_id)
+    facets: list[CrossDomainFacet] = []
+    if node_tradition is None:
+        refusal_reasons.append(f"node {node_id} does not resolve to a registry tradition")
+    else:
+        admitted_assertions = tuple(admitted.values())
+        other_traditions = sorted(
+            traditions_of(
+                participant.entity_id for assertion in admitted_assertions for participant in assertion.participants
+            )
+            - {node_tradition}
+        )
+        for tradition in other_traditions:
+            pair = frozenset({node_tradition, tradition})
+            grounding = sorted(
+                (assertion for assertion in admitted_assertions if grounds_correspondence(assertion, pair)),
+                key=lambda assertion: assertion.id,
+            )
+            if not grounding:
+                refusal_reasons.append(
+                    f"{tradition}: no approved academically grounded Correspondence bridge (B6)"
+                )
+                continue
+            bridge = grounding[0]
+            evidence_ids = tuple(
+                sorted(
+                    assertion.id
+                    for assertion in admitted_assertions
+                    if assertion.id != bridge.id
+                    and tradition in traditions_of(participant.entity_id for participant in assertion.participants)
+                )
+            )
+            facets.append(
+                CrossDomainFacet(
+                    tradition=tradition,
+                    noetic_facet=bridge.noetic_facet or "NOT_APPLICABLE",
+                    bridge_assertion_id=bridge.id,
+                    evidence_ids=evidence_ids,
+                )
+            )
+        if len(facets) > budget.max_facets:
+            omitted = len(facets) - budget.max_facets
+            facets = facets[: budget.max_facets]
+            refusal_reasons.append(_budget_reason("max_facets", budget.max_facets, omitted))
+
+    corpus_digest = corpus_revision_digest_of(admitted.values())
+    derivation_key = _derivation_key(node_id, mode, budget, corpus_digest)
+
+    return FacetBundle(
+        node_id=node_id,
+        mode=mode,
+        budget=budget,
+        local_context=tuple(relations),
+        cross_domain_facets=tuple(facets),
+        refusal_reasons=tuple(refusal_reasons),
+        corpus_revision_digest=corpus_digest,
+        derivation_key=derivation_key,
+        computation_version=_COMPUTATION_VERSION,
+    )
+
+
+def attach_lens_projections(bundle: FacetBundle, projections: Sequence[LensProjection]) -> FacetBundle:
+    """Attach one or more lens projections to ``bundle``, keyed by lens id; two projections sharing a
+    lens id, or a lens id already attached, are refused by name rather than ever merged into one entry."""
+    lens_ids = [projection.lens_id for projection in projections]
+    duplicated = {lens_id for lens_id in lens_ids if lens_ids.count(lens_id) > 1}
+    if duplicated:
+        raise ValueError(f"lens facets are never merged: {min(duplicated)} is attached more than once")
+    already_attached = set(lens_ids) & set(bundle.lens_facets)
+    if already_attached:
+        raise ValueError(f"lens facets are never merged: {min(already_attached)} is already attached")
+    updated = dict(bundle.lens_facets)
+    for projection in projections:
+        updated[projection.lens_id] = LensFacetEntry(
+            derivation_key=projection.derivation_key, preferred_entities=projection.preferred_entities
+        )
+    return bundle.model_copy(update={"lens_facets": updated})
+
+
+def to_node_facet_bundle(bundle: FacetBundle) -> NodeFacetBundle:
+    """Project a bundle to the computation-free domain shell: the derivation key names the record, and
+    its facet ids are the grounding bridge assertions -- never an invented edge."""
+    return NodeFacetBundle(
+        id=bundle.derivation_key,
+        node_id=bundle.node_id,
+        facet_ids=tuple(sorted(facet.bridge_assertion_id for facet in bundle.cross_domain_facets)),
+    )

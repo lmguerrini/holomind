@@ -47,7 +47,9 @@ from ..epistemic.axes import RankingFeature
 from ..epistemic.bridges import (
     IDENTITY_OPERATORS,
     _normalise_operator,
-    cross_tradition_identity_without_academic,
+    _tradition_of,
+    grounds_correspondence,
+    traditions_of,
 )
 from ..epistemic.modes import view
 from ..provenance.locator import Locator
@@ -421,21 +423,6 @@ def projection_derivation_key(
     )
 
 
-def _tradition_of(entity_id: str) -> str | None:
-    """The tradition segment of a registry-shaped entity id (``hm.primitive.pythagorean.ratios.octave``
-    -> ``"pythagorean"``), or ``None`` for an id this shape does not resolve (never guessed at)."""
-    parts = entity_id.split(".")
-    if len(parts) >= 4 and parts[0] == "hm" and parts[1] in ("primitive", "operator"):
-        return parts[2]
-    return None
-
-
-def _traditions(entity_ids: Iterable[str]) -> frozenset[str]:
-    return frozenset(
-        tradition for tradition in (_tradition_of(entity_id) for entity_id in entity_ids) if tradition is not None
-    )
-
-
 def _is_identity_like(operator: str, registries: Registries) -> bool:
     """B6's own identity heuristic (the epistemic bridge layer's, reused verbatim: a normalised match
     against ``IDENTITY_OPERATORS`` or a substring hit on "identity", "identical" or "same_as"), tried
@@ -457,29 +444,13 @@ def _is_identity_like(operator: str, registries: Registries) -> bool:
     )
 
 
-def _grounds_correspondence(assertion: Assertion, traditions: frozenset[str]) -> bool:
-    """``assertion`` grounds a merge across ``traditions`` only when it is itself an approved,
-    academically grounded Correspondence -- ``predicate.relation_family == "corresponds_to"`` -- not
-    itself refused by the epistemic bridge layer's own cross-tradition-identity check, and reaching
-    every named tradition. Any other relation family (an ``opposes`` assertion, most concretely) grounds
-    nothing, however approved or academic it otherwise is."""
-    if assertion.status != "approved" or assertion.grounding_mode != "academic":
-        return False
-    if assertion.predicate.relation_family != "corresponds_to":
-        return False
-    if cross_tradition_identity_without_academic(assertion) is not None:
-        return False
-    entity_traditions = _traditions(participant.entity_id for participant in assertion.participants)
-    return traditions <= entity_traditions
-
-
 def _cross_tradition_identity_refusal(
     projection: LensProjection, assertions_by_id: Mapping[str, Assertion], registries: Registries
 ) -> LensRefusal | None:
     identity_operators = [operator for operator in projection.operators if _is_identity_like(operator, registries)]
     if not identity_operators:
         return None
-    traditions = _traditions(projection.preferred_entities)
+    traditions = traditions_of(projection.preferred_entities)
     if len(traditions) < 2:
         unresolved = any(_tradition_of(entity_id) is None for entity_id in projection.preferred_entities)
         if not (unresolved and len(set(projection.preferred_entities)) > 1):
@@ -497,7 +468,7 @@ def _cross_tradition_identity_refusal(
         )
     candidate_ids = tuple(projection.provenance) + tuple(projection.correspondence_provenance)
     grounded = any(
-        _grounds_correspondence(assertions_by_id[assertion_id], traditions)
+        grounds_correspondence(assertions_by_id[assertion_id], traditions)
         for assertion_id in candidate_ids
         if assertion_id in assertions_by_id
     )

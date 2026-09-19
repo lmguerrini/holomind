@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -88,3 +88,36 @@ def cross_tradition_identity_without_academic(assertion: Assertion) -> BridgeRef
     if identity and len(entities) > 1 and assertion.grounding_mode != "academic":
         return _refusal("B6", "cross-tradition identity claims require academic grounding")
     return None
+
+
+def _tradition_of(entity_id: str) -> str | None:
+    """The tradition segment of a registry-shaped entity id (``hm.primitive.pythagorean.ratios.octave``
+    -> ``"pythagorean"``), or ``None`` for an id this shape does not resolve (never guessed at)."""
+    parts = entity_id.split(".")
+    if len(parts) >= 4 and parts[0] == "hm" and parts[1] in ("primitive", "operator"):
+        return parts[2]
+    return None
+
+
+def traditions_of(entity_ids: Iterable[str]) -> frozenset[str]:
+    """Every registry-id-shaped tradition named among ``entity_ids``; an id this shape does not resolve
+    names no tradition and is silently absent from the result, never guessed at."""
+    return frozenset(
+        tradition for tradition in (_tradition_of(entity_id) for entity_id in entity_ids) if tradition is not None
+    )
+
+
+def grounds_correspondence(assertion: Assertion, traditions: frozenset[str]) -> bool:
+    """``assertion`` grounds a merge across ``traditions`` only when it is itself an approved,
+    academically grounded Correspondence -- ``predicate.relation_family == "corresponds_to"`` -- not
+    itself refused by this module's own cross-tradition-identity check, and reaching every named
+    tradition. Any other relation family (an ``opposes`` assertion, most concretely) grounds nothing,
+    however approved or academic it otherwise is."""
+    if assertion.status != "approved" or assertion.grounding_mode != "academic":
+        return False
+    if assertion.predicate.relation_family != "corresponds_to":
+        return False
+    if cross_tradition_identity_without_academic(assertion) is not None:
+        return False
+    entity_traditions = traditions_of(participant.entity_id for participant in assertion.participants)
+    return traditions <= entity_traditions

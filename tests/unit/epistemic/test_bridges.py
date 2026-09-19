@@ -7,9 +7,11 @@ from holomind.domain.epistemic import Assertion, EpistemicAxes, Participant, Pre
 from holomind.epistemic.bridges import (
     cross_tradition_identity_without_academic,
     evidence_not_preservable,
+    grounds_correspondence,
     historical_without_evidence,
     research_support_only,
     similarity_only,
+    traditions_of,
     visibility_boundary,
 )
 
@@ -78,3 +80,69 @@ def test_cross_tradition_identity_without_academic_refuses_only_non_academic_ide
     participants = (Participant(entity_id="tradition.one", role="subject"), Participant(entity_id="tradition.two", role="object"))
     assert cross_tradition_identity_without_academic(_assertion("identity.bad", grounding_mode="symbolic_analogical", operator="equals", participants=participants)).rule == "B6"  # type: ignore[union-attr]
     assert cross_tradition_identity_without_academic(_assertion("identity.good", grounding_mode="academic", operator="equals", participants=participants)) is None
+
+
+def test_traditions_of_reads_registry_id_shape_and_ignores_what_it_cannot_resolve() -> None:
+    ids = (
+        "hm.primitive.pythagorean.ratios.fifth",
+        "hm.operator.lull.figure_a.bonitas",
+        "not.registry.shaped",
+        "entity.synthetic",
+    )
+    assert traditions_of(ids) == frozenset({"pythagorean", "lull"})
+    assert traditions_of(()) == frozenset()
+
+
+_BRIDGE_PARTICIPANTS = (
+    Participant(entity_id="hm.primitive.alpha.ratios.one", role="subject"),
+    Participant(entity_id="hm.primitive.beta.figure_a.two", role="object"),
+)
+_TRADITIONS = frozenset({"alpha", "beta"})
+
+
+def _bridge(identifier: str, **overrides: object) -> Assertion:
+    fields = {
+        "grounding_mode": "academic",
+        "operator": "concordantia",
+        "participants": _BRIDGE_PARTICIPANTS,
+    }
+    fields.update(overrides)
+    status = fields.pop("status", "candidate")
+    predicate_family = fields.pop("relation_family", "corresponds_to")
+    assertion = _assertion(identifier, **fields)
+    return assertion.model_copy(
+        update={"status": status, "predicate": assertion.predicate.model_copy(update={"relation_family": predicate_family})}
+    )
+
+
+def test_grounds_correspondence_requires_approved_academic_corresponds_to_reaching_every_tradition() -> None:
+    grounded = _bridge("bridge.grounded", status="approved")
+    assert grounds_correspondence(grounded, _TRADITIONS) is True
+
+    not_approved = _bridge("bridge.not-approved", status="candidate")
+    assert grounds_correspondence(not_approved, _TRADITIONS) is False
+
+    not_academic = _bridge("bridge.not-academic", status="approved", grounding_mode="symbolic_analogical")
+    assert grounds_correspondence(not_academic, _TRADITIONS) is False
+
+    wrong_family = _bridge("bridge.wrong-family", status="approved", relation_family="opposes")
+    assert grounds_correspondence(wrong_family, _TRADITIONS) is False
+
+    narrower_reach = _bridge(
+        "bridge.narrower-reach",
+        status="approved",
+        participants=(Participant(entity_id="hm.primitive.alpha.ratios.one", role="subject"),),
+    )
+    assert grounds_correspondence(narrower_reach, _TRADITIONS) is False
+
+
+def test_grounds_correspondence_refuses_a_non_academic_cross_tradition_identity_operator() -> None:
+    """A ``corresponds_to`` assertion carrying an identity-like operator across more than one entity is
+    also subject to B6: academic grounding is what makes it a bridge, not the relation family alone."""
+    identity_like = _bridge(
+        "bridge.identity-like",
+        status="approved",
+        grounding_mode="symbolic_analogical",
+        operator="identity_with",
+    )
+    assert grounds_correspondence(identity_like, _TRADITIONS) is False
