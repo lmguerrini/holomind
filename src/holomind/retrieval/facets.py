@@ -430,14 +430,18 @@ def compute_facet_bundle(
         def _identity_contexts(entity_ids: Iterable[str]) -> frozenset[str]:
             return identity_contexts_of(entity_ids, registries)
 
+        b3_narrowed_ids: set[str] = set()
+
         def _evidence_ids(bridge: Assertion, matches: Callable[[Assertion], bool]) -> tuple[str, ...]:
-            return tuple(
-                sorted(
-                    assertion.id
-                    for assertion in admitted_assertions
-                    if assertion.id != bridge.id and matches(assertion) and visibility_boundary(bridge, assertion) is None
-                )
-            )
+            kept: list[str] = []
+            for assertion in admitted_assertions:
+                if assertion.id == bridge.id or not matches(assertion):
+                    continue
+                if visibility_boundary(bridge, assertion) is not None:
+                    b3_narrowed_ids.add(assertion.id)
+                    continue
+                kept.append(assertion.id)
+            return tuple(sorted(kept))
 
         correspondences = tuple(
             assertion for assertion in admitted_assertions if assertion.predicate.relation_family == "corresponds_to"
@@ -452,6 +456,34 @@ def compute_facet_bundle(
                 contexts_of=_identity_contexts,
             )
         )
+
+        # Every admitted Correspondence naming this node directly that the gate refused is named by its
+        # own specific reason -- B6 on a Work-to-Work identity operator, most concretely -- never left for
+        # the generic "no cross-domain context" reason to speak for it.
+        correspondence_refusals_named = False
+        correspondences_naming_node = tuple(
+            assertion
+            for assertion in correspondences
+            if node_id in {participant.entity_id for participant in assertion.participants}
+        )
+        for assertion in sorted(
+            (a for a in correspondences_naming_node if a not in grounded_bridges), key=lambda a: a.id
+        ):
+            reason = _correspondence_refusal_reason(
+                assertion,
+                _identity_contexts(p.entity_id for p in assertion.participants),
+                admitted_ids=admitted_ids,
+                contexts_of=_identity_contexts,
+            )
+            refusal_reasons.append(f"{assertion.id} refused ({reason})")
+            correspondence_refusals_named = True
+
+        # Every other participant of a grounded bridge that ends up contributing no facet at all -- no
+        # family, no canonical work/tradition record, no independently cited source of its own -- is
+        # named too, in the same reasons clause; ``explained`` marks a (bridge id, participant id) pair
+        # the moment that participant actually accounts for a family, work/tradition or source facet (or,
+        # for work/tradition, an unregistered notice of its own), so nothing here is named twice.
+        explained: set[tuple[str, str]] = set()
 
         reached_families = sorted(
             traditions_of(
@@ -484,6 +516,9 @@ def compute_facet_bundle(
                     family_refusals.append(f"{family}: {lowest.id} refused ({reason})")
                 continue
             bridge = grounding[0]
+            for participant in bridge.participants:
+                if family in traditions_of((participant.entity_id,)):
+                    explained.add((bridge.id, participant.entity_id))
             evidence_ids = _evidence_ids(
                 bridge, lambda assertion, family=family: family in traditions_of(p.entity_id for p in assertion.participants)
             )
@@ -512,6 +547,8 @@ def compute_facet_bundle(
                     if candidate_id != node_id and candidate_id.startswith(prefix):
                         reached_by_id.setdefault(candidate_id, []).append(bridge)
             for context_id in sorted(reached_by_id):
+                for bridge in reached_by_id[context_id]:
+                    explained.add((bridge.id, context_id))
                 if not _canonical_row_exists(database, table, context_id):
                     refusal_reasons.append(
                         f"{context_id}: unregistered, no canonical {table} record names it; "
@@ -539,33 +576,39 @@ def compute_facet_bundle(
                 )
 
         # Sources reached through a grounded bridge's own OTHER participant: the sources cited by that
-        # participant's own admitted assertions, excluding the bridge itself and every other assertion
-        # that also names ``node_id`` -- the node's own source, already attested through its own
-        # assertions, never comes back to it as a facet.
+        # participant's own admitted assertions, other than the bridge itself and every other joint
+        # assertion that also names ``node_id`` -- only the bridge's own and every joint assertion's own
+        # citations are excluded; a source the other participant cites on its own still stands as a facet
+        # even when the node's own assertions cite that very source too, never subtracted by its id alone.
         source_candidates: dict[str, list[Assertion]] = {}
+        own_source_ids_by_participant: dict[str, set[str]] = {}
         seen_other_ids: set[str] = set()
         for bridge in grounded_bridges:
             for participant in bridge.participants:
                 other_id = participant.entity_id
-                if other_id == node_id or other_id in seen_other_ids:
+                if other_id == node_id:
                     continue
-                seen_other_ids.add(other_id)
-                other_touching = _approved_assertions_naming(database, other_id)
-                other_admitted_ids = set(view(other_touching, mode).evidence_ids)
-                own_source_ids: set[str] = set()
-                for assertion in other_touching:
-                    names_node = node_id in {p.entity_id for p in assertion.participants}
-                    if assertion.id in other_admitted_ids:
-                        if not names_node:
-                            facet_consulted_extra[assertion.id] = assertion
-                            for citation in assertion.evidence:
-                                source_id = _source_id_of(database, citation.manifestation_id)
-                                if source_id is not None:
-                                    own_source_ids.add(source_id)
-                    else:
-                        facet_excluded_extra[assertion.id] = assertion
-                for source_id in own_source_ids:
-                    source_candidates.setdefault(source_id, []).append(bridge)
+                if other_id not in seen_other_ids:
+                    seen_other_ids.add(other_id)
+                    other_touching = _approved_assertions_naming(database, other_id)
+                    other_admitted_ids = set(view(other_touching, mode).evidence_ids)
+                    own_source_ids: set[str] = set()
+                    for assertion in other_touching:
+                        names_node = node_id in {p.entity_id for p in assertion.participants}
+                        if assertion.id in other_admitted_ids:
+                            if not names_node:
+                                facet_consulted_extra[assertion.id] = assertion
+                                for citation in assertion.evidence:
+                                    source_id = _source_id_of(database, citation.manifestation_id)
+                                    if source_id is not None:
+                                        own_source_ids.add(source_id)
+                        else:
+                            facet_excluded_extra[assertion.id] = assertion
+                    own_source_ids_by_participant[other_id] = own_source_ids
+                    for source_id in own_source_ids:
+                        source_candidates.setdefault(source_id, []).append(bridge)
+                if own_source_ids_by_participant.get(other_id):
+                    explained.add((bridge.id, other_id))
         for source_id in sorted(source_candidates):
             bridge = min(source_candidates[source_id], key=lambda assertion: assertion.id)
             evidence_ids = _evidence_ids(
@@ -587,8 +630,29 @@ def compute_facet_bundle(
                 )
             )
 
+        participant_gap_reasons = sorted(
+            {
+                (participant.entity_id, bridge.id)
+                for bridge in grounded_bridges
+                for participant in bridge.participants
+                if participant.entity_id != node_id and (bridge.id, participant.entity_id) not in explained
+            }
+        )
+        for participant_id, bridge_id in participant_gap_reasons:
+            refusal_reasons.append(
+                f"{participant_id}: reached through {bridge_id}, no family, canonical record or "
+                "independently cited source of its own to expose"
+            )
+        for narrowed_id in sorted(b3_narrowed_ids):
+            refusal_reasons.append(f"{narrowed_id}: B3: a bridge may not cross a visibility boundary")
+
         facets.sort(key=lambda facet: (facet.context_kind, facet.tradition))
-        if not facets and not family_refusals:
+        if (
+            not facets
+            and not family_refusals
+            and not correspondence_refusals_named
+            and not participant_gap_reasons
+        ):
             refusal_reasons.append(f"no cross-domain context within hops={budget.hops}")
         else:
             refusal_reasons.extend(family_refusals)
@@ -787,9 +851,10 @@ def attach_lens_projections(bundle: FacetBundle, projections: Sequence[LensProje
 
 def to_node_facet_bundle(bundle: FacetBundle) -> NodeFacetBundle:
     """Project a bundle to the computation-free domain shell: the derivation key names the record, and
-    its facet ids are the grounding bridge assertions -- never an invented edge."""
+    its facet ids are the grounding bridge assertions -- never an invented edge, and never repeated merely
+    because one bridge grounded more than one facet."""
     return NodeFacetBundle(
         id=bundle.derivation_key,
         node_id=bundle.node_id,
-        facet_ids=tuple(sorted(facet.bridge_assertion_id for facet in bundle.cross_domain_facets)),
+        facet_ids=tuple(sorted({facet.bridge_assertion_id for facet in bundle.cross_domain_facets})),
     )

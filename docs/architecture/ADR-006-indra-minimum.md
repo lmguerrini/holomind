@@ -198,12 +198,17 @@ work, tradition or source) never exposed that context as a facet again, since it
 node's own reading in the first place -- even when the *other* endpoint's own further attestation (a
 source only that endpoint's own assertions cite, most concretely) was never itself the node's own.
 
-This is also the gate's own reach limit, stated plainly here rather than left implicit: the
-gate's span requirement is over identity contexts a bridge's own participants actually carry, never
-invented or inferred from similarity, so a Concept-shaped bridge naming exactly one registry family and
-nothing else still grounds nothing -- a single named context is never a cross-domain merge, whatever mode
-admits the row. A `tradition`/`work`/`source`-kind facet only ever arises through a bridge whose own
-participants already span two such contexts on their own terms.
+This is also the gate's own reach limit, stated plainly here rather than left implicit: the gate's span
+requirement is over identity contexts a bridge's own participants actually carry, never invented or
+inferred from similarity -- and two *distinct* identity contexts are required, where a registry-shaped id
+names its own family and any other id names only itself. A Concept- or Work-shaped bridge naming exactly
+one registry family and nothing else therefore does span two such contexts (the family, and the Concept's
+or Work's own id), and grounds a `family` facet on the Concept or Work side; nothing grounds on the
+registry side of that same bridge unless the registry participant's own endpoint carries a context beyond
+that one bridge. What still grounds nothing is a bridge whose participants all share one identity context --
+two registry-shaped ids of the same family, most concretely -- a single named context is never a
+cross-domain merge, whatever mode admits the row. A `tradition`/`work`/`source`-kind facet only ever
+arises through a bridge whose own participants already span two such contexts on their own terms.
 
 ### Decision
 
@@ -225,12 +230,14 @@ registry-shaped other participant contributes its own family (unless it is the n
 still excluded); a `work.*`/`tradition.*` other participant contributes itself, but only as a facet when a
 canonical row actually backs it -- an unregistered one is named in `refusal_reasons`, never invented as a
 facet -- and its own admitted assertions' sources still stand as source facets regardless; a source facet
-is the set of sources cited by that other participant's own admitted assertions that do not also name the
-node, so the node's own source, already counted through the node's own assertions, never comes back to it
-as though it were a foreign context. The prior subtraction against the node's own already-attested
-work/tradition/source contexts is dropped for these two kinds -- only a registry family still excludes the
-node's own -- since a bridge naming a context the node also happens to carry through a different, non-
-Correspondence relation is still a real cross-domain bridge on its own terms.
+is the set of sources cited by that other participant's own admitted assertions, other than the bridge
+itself and every other joint assertion that also names the node -- only the bridge's and every joint
+assertion's own citations are excluded, never a source by its id alone, so a source the other participant
+cites on its own still stands as a facet even when the node's own assertions cite that very source too.
+The prior subtraction against the node's own already-attested work/tradition/source contexts is dropped
+for these two kinds -- only a registry family still excludes the node's own -- since a bridge naming a
+context the node also happens to carry through a different, non-Correspondence relation is still a real
+cross-domain bridge on its own terms.
 
 `retrieval.facets._COMPUTATION_VERSION` moves to `facet-bundle-v3` for this reading; every stored
 `derivation_key`/`corpus_revision_digest` from the prior rule is stale and must be recomputed, never
@@ -241,7 +248,11 @@ compared against a `v2` key as though the two rules agreed.
 A `Work`-to-`Work` (or `Work`-to-registry-family) Correspondence now grounds a cross-domain facet under a
 mode that admits it, exactly as a two-tradition registry bridge already did -- an ordinary cross-work
 correspondence is no longer invisible to the meta-topology merely for naming no registry id. The gate's own
-reach limit is unchanged in kind, only widened in what counts as a context: two contexts must still be
-named and reached, so a Concept-shaped bridge naming exactly one family, and nothing else, still grounds
-nothing, and a `tradition`/`work`/`source` facet still only ever arises through a bridge whose own
-participants already span two such contexts -- never invented, never chosen arbitrarily.
+reach limit is unchanged in kind, only widened in what counts as a context: two *distinct* contexts must
+still be named and reached, so a Concept- or Work-shaped bridge naming exactly one registry family grounds
+a `family` facet on the Concept or Work side (the family and the Concept's or Work's own id are two
+distinct contexts), but nothing on the registry side unless that endpoint carries a context of its own
+beyond the one bridge. What still grounds nothing is a bridge whose participants all share one identity
+context -- two registry-shaped ids of the same family, most concretely -- and a `tradition`/`work`/`source`
+facet still only ever arises through a bridge whose own participants already span two such contexts --
+never invented, never chosen arbitrarily.

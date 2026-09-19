@@ -13,12 +13,15 @@ literal reading layer -- also a derivable seed-to-target walk for `derive_path`.
 is the one approved, academically grounded `corresponds_to` assertion spanning `ratios.fifth` and
 `figure_a.bonitas` -- the sole *academically* grounded bridge in this canon, stated at a non-literal
 reading layer, so a mode narrowed to `SOURCE_LITERAL` excludes it. `assertion.golden.indra-bonitas-magnitudo`
-continues on the Lullian side. `ratios.octave` reaches the Lullian tradition through two relations of its
-own: `assertion.golden.indra-octave-magnitudo-opposes` (an `opposes` relation, which never grounds a
-bridge whatever its own grounding) and `assertion.golden.indra-fourth-magnitudo-non-academic-correspondence`
-(a `corresponds_to` relation whose grounding is `symbolic_analogical`, not `academic`) -- since the
-bridge gate no longer requires academic grounding, this second relation now grounds a noetic bridge of
-its own once a mode admits it, the positive proof that a non-academic Correspondence can still ground.
+continues on the Lullian side. `ratios.octave` reaches the Lullian tradition two ways: directly, through
+its own `assertion.golden.indra-octave-magnitudo-opposes` (an `opposes` relation, which never grounds a
+bridge whatever its own grounding), and two hops away, through `assertion.golden.indra-fourth-octave`, by
+`ratios.fourth`'s own `assertion.golden.indra-fourth-magnitudo-non-academic-correspondence` (a
+`corresponds_to` relation naming `ratios.fourth` and `figure_a.magnitudo`, not `octave` itself, whose
+grounding is `symbolic_analogical`, not `academic`) -- since the bridge gate no longer requires academic
+grounding, this second, more distant relation grounds a noetic bridge once a mode admits it and the walk
+reaches two hops deep, the positive proof that a non-academic Correspondence discovered through another
+node's own relation can still ground.
 
 `assertion.golden.indra-concept-alpha-beta`, `assertion.golden.indra-concept-beta-gamma`,
 `assertion.golden.indra-concept-gamma-delta` and `assertion.golden.indra-concept-delta-alpha` join four
