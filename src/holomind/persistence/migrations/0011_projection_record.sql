@@ -29,7 +29,7 @@ create table projection_record (
     (bundle_status = 'recorded' and bundle_derivation_key is not null)
     or (bundle_status <> 'recorded' and bundle_derivation_key is null)
   ),
-  unique (run_id, node_id, mode, plan_derivation_key)
+  unique (run_id, node_id, mode, plan_derivation_key, bundle_status)
 );
 create index projection_record_node_id_idx on projection_record (node_id);
 

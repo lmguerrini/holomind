@@ -999,8 +999,9 @@ _PROJECTION_RECORD_COLUMNS = (
 
 class ProjectionRecordRepository:
     """Append-only projection-key ledger backed by migration 0011; idempotent by derivation key: a
-    second touch naming the same run, node, mode and plan key returns the row already recorded rather
-    than minting a duplicate."""
+    second touch naming the same run, node, mode, plan key and bundle status returns the row already
+    recorded rather than minting a duplicate -- a later touch under a different bundle status (the
+    facet computation integrated since) records a new row."""
 
     def __init__(self, db: Database) -> None:
         self._db = db
@@ -1016,7 +1017,7 @@ class ProjectionRecordRepository:
                   %(id)s, %(run_id)s, %(node_id)s, %(mode)s, %(plan_derivation_key)s,
                   %(bundle_derivation_key)s, %(bundle_status)s
                 )
-                on conflict (run_id, node_id, mode, plan_derivation_key) do nothing
+                on conflict (run_id, node_id, mode, plan_derivation_key, bundle_status) do nothing
                 returning {_PROJECTION_RECORD_COLUMNS}
                 """,
                 fields,
@@ -1027,7 +1028,7 @@ class ProjectionRecordRepository:
                     f"""
                     select {_PROJECTION_RECORD_COLUMNS} from projection_record
                     where run_id = %(run_id)s and node_id = %(node_id)s and mode = %(mode)s
-                      and plan_derivation_key = %(plan_derivation_key)s
+                      and plan_derivation_key = %(plan_derivation_key)s and bundle_status = %(bundle_status)s
                     """,
                     fields,
                 )

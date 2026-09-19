@@ -159,6 +159,9 @@ class WorkflowEvent:
     page_anchor_end: str | None = None
     recorded_ids: tuple[str, ...] = ()
     parent_run_id: str | None = None
+    applied_decision_ids: tuple[str, ...] = ()
+    reviewer_id: str | None = None
+    rationale: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("event_id", "run_id", "source_id", "manifestation_id"):
@@ -210,6 +213,14 @@ class WorkflowEvent:
             _require_identifier(candidate_id, "recorded_ids")
         if self.parent_run_id is not None:
             _require_identifier(self.parent_run_id, "parent_run_id")
+        for decision_id in self.applied_decision_ids:
+            _require_identifier(decision_id, "applied_decision_ids")
+        if self.reviewer_id is not None:
+            _require_identifier(self.reviewer_id, "reviewer_id")
+        if self.rationale is not None:
+            if not self.rationale.strip():
+                raise ValueError("rationale must not be blank")
+            _refuse_path(self.rationale, "rationale")
 
     def jsonable(self) -> dict[str, object]:
         record = asdict(self)
