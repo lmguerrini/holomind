@@ -268,7 +268,10 @@ class LensRecord(MathesisRecord):
     reviewed_by: CanonicalId
     golden_tests: tuple[TestName, ...] = ()
     validation_status: ValidationStatus
-    epistemic_mode: EpistemicMode
+    # Deprecated: a lens carries no truth mode of its own -- the run's mode is the plan's. Kept
+    # only so the registry loader can refuse a non-None value by name (see RegistryValidator); no
+    # consumer reads it (see the grep test in tests/unit/mathesis).
+    epistemic_mode: EpistemicMode | None = None
     interpretation_boundary: str = Field(min_length=1)
     synthetic: bool = False
 

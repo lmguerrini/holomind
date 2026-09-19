@@ -781,6 +781,58 @@ def test_state_transition_matrix_row_rule_satisfied_refuses_an_unknown_row_rule(
         StateTransitionMatrix.check_invariants(bad, checks=("row_rule_satisfied",))
 
 
+def test_state_transition_matrix_generate_doubles_from_the_two_lines():
+    assert StateTransitionMatrix.generate(("0", "1"), 1) == ("0", "1")
+    assert set(StateTransitionMatrix.generate(("0", "1"), 2)) == {"00", "01", "10", "11"}
+    trigrams = StateTransitionMatrix.generate(("0", "1"), 3)
+    assert len(trigrams) == 8
+    assert set(trigrams) == {format(value, "03b") for value in range(8)}
+    hexagrams = StateTransitionMatrix.generate(("0", "1"), 6)
+    assert len(hexagrams) == 64
+    assert len(set(hexagrams)) == 64
+
+
+def test_state_transition_matrix_generate_is_deterministic_across_calls():
+    assert StateTransitionMatrix.generate(("0", "1"), 4) == StateTransitionMatrix.generate(("0", "1"), 4)
+
+
+def test_state_transition_matrix_generate_refuses_lines_that_are_not_exactly_two_distinct_values():
+    with pytest.raises(TopologyInvariantError, match="requires exactly two distinct lines"):
+        StateTransitionMatrix.generate(("0", "0"), 3)
+    with pytest.raises(TopologyInvariantError, match="requires exactly two distinct lines"):
+        StateTransitionMatrix.generate(("0", "1", "2"), 3)
+
+
+def test_state_transition_matrix_generate_refuses_a_non_positive_figure_length():
+    with pytest.raises(TopologyInvariantError, match="figure_length must be a positive integer"):
+        StateTransitionMatrix.generate(("0", "1"), 0)
+    with pytest.raises(TopologyInvariantError, match="figure_length must be a positive integer"):
+        StateTransitionMatrix.generate(("0", "1"), True)
+
+
+def test_state_transition_matrix_transition_changes_exactly_one_line():
+    assert StateTransitionMatrix.transition(("0", "1"), "111111", 1) == "011111"
+    assert StateTransitionMatrix.transition(("0", "1"), "111111", 6) == "111110"
+    assert StateTransitionMatrix.transition(("0", "1"), "000000", 3) == "001000"
+
+
+def test_state_transition_matrix_transition_is_its_own_inverse():
+    changed = StateTransitionMatrix.transition(("0", "1"), "101", 2)
+    assert StateTransitionMatrix.transition(("0", "1"), changed, 2) == "101"
+
+
+def test_state_transition_matrix_transition_refuses_a_position_out_of_range():
+    with pytest.raises(TopologyInvariantError, match="out of range"):
+        StateTransitionMatrix.transition(("0", "1"), "111", 0)
+    with pytest.raises(TopologyInvariantError, match="out of range"):
+        StateTransitionMatrix.transition(("0", "1"), "111", 4)
+
+
+def test_state_transition_matrix_transition_refuses_a_figure_character_outside_the_lines():
+    with pytest.raises(TopologyInvariantError, match="is not one of"):
+        StateTransitionMatrix.transition(("0", "1"), "1x1", 2)
+
+
 @pytest.mark.parametrize("row_rule", ["unknown_rule", "Boolean", "BOOLEAN", " boolean ", "rows_sum_to\n"])
 def test_state_transition_matrix_parameters_refuse_a_row_rule_outside_the_closed_vocabulary(row_rule: str):
     with pytest.raises(ValidationError):
@@ -842,6 +894,29 @@ def test_symbolic_memory_unique_addresses_passes_and_refuses():
     bad = SymbolicMemory(loci=(("l1", "entry"), ("l1", "door")))
     with pytest.raises(TopologyInvariantError, match="unique_addresses"):
         SymbolicMemory.check_invariants(bad, checks=("unique_addresses",))
+
+
+def test_symbolic_memory_compose_joins_one_letter_per_ring_in_order():
+    assert SymbolicMemory.compose(("A", "B", "C")) == "A-B-C"
+    assert SymbolicMemory.compose(("A",)) == "A"
+
+
+def test_symbolic_memory_compose_refuses_no_letters():
+    with pytest.raises(TopologyInvariantError, match="requires at least one letter"):
+        SymbolicMemory.compose(())
+
+
+def test_symbolic_memory_place_in_locus_appends_a_new_address():
+    loci = (("l1", "entry"),)
+    placed = SymbolicMemory.place_in_locus(loci, "l2", "door")
+    assert placed == (("l1", "entry"), ("l2", "door"))
+    assert loci == (("l1", "entry"),)  # the input tuple is never mutated in place
+
+
+def test_symbolic_memory_place_in_locus_refuses_an_occupied_address():
+    loci = (("l1", "entry"),)
+    with pytest.raises(TopologyInvariantError, match="address 'l1' is already occupied"):
+        SymbolicMemory.place_in_locus(loci, "l1", "gate")
 
 
 # --- correspondence_network ------------------------------------------------------------------------

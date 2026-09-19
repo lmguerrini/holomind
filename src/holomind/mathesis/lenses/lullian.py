@@ -5,12 +5,15 @@ it (see the registry entry's ``interpretation_boundary``).
 
 from __future__ import annotations
 
+from itertools import combinations
+
 from ...domain.epistemic import Assertion
 from ..interfaces import LensRecord
 from ..lens_runtime import (
     LensActivation,
     LensExecutionPlan,
     LensProjection,
+    OperatorResult,
     RankingFeature,
     build_layout,
     lens_owns_assertion,
@@ -19,6 +22,9 @@ from ..lens_runtime import (
     projection_derivation_key,
 )
 from ..registry import Registries
+from ..topologies import RotatingWheel
+
+_GENERATE_COMBINATIONS_ID = "hm.operator.lull.figure_t.generate-combinations"
 
 
 def _drawn_assertions(
@@ -27,6 +33,65 @@ def _drawn_assertions(
     """The admitted assertions this lens actually draws on: those every one of whose participants
     belongs to its own primitive or operator sets (see ``lens_owns_assertion``)."""
     return tuple(assertion for assertion in assertions if lens_owns_assertion(assertion, lens_record, registries))
+
+
+def _drawn_letters(drawn: tuple[Assertion, ...], registries: Registries) -> tuple[str, ...]:
+    """The registered ``lull.figure_a`` letters ``drawn`` actually touches, in the rotating wheel's
+    own ring order (so a rotation below is meaningful, not an arbitrary sort)."""
+    figure_a_ids = {entry.id for entry in registries.primitives if entry.primitive_set == "lull.figure_a"}
+    touched_ids = {
+        participant.entity_id
+        for assertion in drawn
+        for participant in assertion.participants
+        if participant.entity_id in figure_a_ids
+    }
+    symbol_by_id = {entry.id: entry.symbol for entry in registries.primitives if entry.id in touched_ids}
+    wheel = registries.topologies.by_id("hm.topology.lull-rotating-wheel")
+    ring: tuple[str, ...] = wheel.parameters["rings"][0]
+    return tuple(letter for letter in ring if letter in set(symbol_by_id.values()))
+
+
+def _rotated_ring(ring: tuple[str, ...], steps: int) -> tuple[str, ...]:
+    """The ring's own members reordered by ``RotatingWheel.rotate``'s index permutation: the member at
+    position ``i`` moves to position ``permutation[i]``."""
+    wheel = RotatingWheel(rings=(ring,), ring_count=1, same_members=ring)
+    permutation = wheel.rotate(0, steps)
+    rotated: list[str | None] = [None] * len(ring)
+    for index, new_position in enumerate(permutation):
+        rotated[new_position] = ring[index]
+    return tuple(rotated)  # type: ignore[arg-type]
+
+
+def _generate_combinations_results(
+    letters: tuple[str, ...], registries: Registries
+) -> tuple[OperatorResult, ...]:
+    """``generate-combinations`` over the seed's own drawn Figure A letters: every unordered pair, and
+    every ``chamber_size``-combination read through ``chamber_size`` rotations of the full wheel ring
+    (``RotatingWheel.rotate``) -- real execution, never a placeholder. Fewer than two drawn letters
+    yields no pairs; fewer than ``chamber_size`` yields no chambers."""
+    if len(letters) < 2:
+        return ()
+    operator = registries.operators.by_id(_GENERATE_COMBINATIONS_ID)
+    chamber_size = operator.limits["chamber_size"]
+    readings = operator.limits["readings"]
+    wheel = registries.topologies.by_id("hm.topology.lull-rotating-wheel")
+    full_ring: tuple[str, ...] = wheel.parameters["rings"][0]
+    position_of = {letter: index for index, letter in enumerate(full_ring)}
+
+    pairs = tuple(sorted("".join(pair) for pair in combinations(letters, 2)))
+    chambers: list[str] = []
+    if len(letters) >= chamber_size:
+        for combo in combinations(letters, chamber_size):
+            positions = tuple(position_of[letter] for letter in combo)
+            for reading in range(readings):
+                rotated_ring = _rotated_ring(full_ring, reading)
+                chambers.append("".join(rotated_ring[position] for position in positions))
+    outputs = tuple(sorted({*pairs, *chambers}))
+    if not outputs:
+        return ()
+    return (
+        OperatorResult(operator_id=_GENERATE_COMBINATIONS_ID, inputs=letters, outputs=outputs),
+    )
 
 
 def project(
@@ -65,6 +130,7 @@ def project(
     provenance = tuple(sorted(assertion.id for assertion in drawn))
     provenance_axes = {assertion.id: assertion.axes for assertion in drawn}
     layout = build_layout(lens_record, registries) if figure_t_grounded else ()
+    results = _generate_combinations_results(_drawn_letters(drawn, registries), registries) if figure_t_grounded else ()
     basis = (
         "admitted assertions touching the lull.figure_a primitive set and the lull.figure_t operator set"
         if figure_t_grounded
@@ -74,7 +140,7 @@ def project(
     return LensProjection(
         lens_id=activation.lens_id,
         version=activation.version,
-        derivation_key=projection_derivation_key(activation, plan, lens_record, registries, drawn),
+        derivation_key=projection_derivation_key(activation, plan, lens_record, registries, drawn, results),
         preferred_entities=preferred_entities,
         relation_families=relation_families,
         operators=operators,
@@ -83,5 +149,6 @@ def project(
         provenance=provenance,
         provenance_axes=provenance_axes,
         passage_locators=passage_locators_of(drawn),
+        results=results,
         basis=basis,
     )

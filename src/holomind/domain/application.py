@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from ._base import CanonicalRecord
 from .identity import CanonicalId, Sha256
-from .vocabularies import ProjectId
+from .vocabularies import EpistemicMode, ProjectId
+
+# The one meta-topology every plan orients toward: a bare one-member vocabulary, named so the
+# reflection manifest can pin it the same way every other Literal-typed field is pinned.
+GLOBAL_META_TOPOLOGY: tuple[str, ...] = ("indra_huayan",)
+GlobalMetaTopology = Literal["indra_huayan"]
 
 
 class LensExecutionPlan(CanonicalRecord):
+    """A computation-free shell standing for the runtime's own plan (see
+    ``holomind.mathesis.lens_runtime.LensExecutionPlan``): it carries no execution logic of its own."""
+
     id: CanonicalId
-    lens_id: CanonicalId
+    lens_ids: tuple[CanonicalId, ...]
     input_ids: tuple[CanonicalId, ...]
+    mode: EpistemicMode
+    global_meta_topology: GlobalMetaTopology = "indra_huayan"
 
 
 class HolographicPath(CanonicalRecord):

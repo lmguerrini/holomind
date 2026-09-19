@@ -118,6 +118,8 @@ class RegistryValidator:
         self._refuse_missing_provenance(entry)
         self._refuse_synthetic_outside_tier0(entry)
         self._refuse_validated_without_resolved_citation(entry)
+        if isinstance(entry, LensRecord):
+            self._refuse_lens_epistemic_mode(entry)
         if isinstance(entry, TopologyRecord):
             self._refuse_topology_invariant_violation(entry)
 
@@ -181,6 +183,15 @@ class RegistryValidator:
             raise RegistryRefusal(
                 f"{entry.id}: validation_status='validated' requires at least one source passage "
                 "carrying a resolved citation_id"
+            )
+
+    def _refuse_lens_epistemic_mode(self, entry: LensRecord) -> None:
+        """A lens carries no truth mode; the run's mode is the plan's -- refused by name, never
+        silently ignored."""
+        if entry.epistemic_mode is not None:
+            raise RegistryRefusal(
+                f"{entry.id}: epistemic_mode is refused on a lens; a lens carries no truth mode, "
+                "the run's mode is the plan's"
             )
 
     def _refuse_topology_invariant_violation(self, entry: TopologyRecord) -> None:

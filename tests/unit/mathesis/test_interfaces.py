@@ -530,7 +530,6 @@ EXPECTED_REQUIRED_FIELDS: dict[str, frozenset[str]] = {
             "confidence",
             "reviewed_by",
             "validation_status",
-            "epistemic_mode",
             "interpretation_boundary",
         }
     ),

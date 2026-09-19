@@ -78,6 +78,7 @@ from holomind.domain import (
     TranslationSegment,
     Work,
 )
+from holomind.domain import application as application_module
 from holomind.domain import internal_vocabularies as internal_vocabularies_module
 from holomind.domain import vocabularies as vocabularies_module
 from holomind.domain._base import CanonicalRecord
@@ -231,7 +232,10 @@ def _minimal_instances() -> dict[str, CanonicalRecord]:
         "HolographicPath": HolographicPath(id="hm.path.synthetic-01", node_ids=("hm.node.a", "hm.node.b")),
         "LearningPath": LearningPath(id="hm.learning-path.synthetic-01", step_ids=("hm.step.a",)),
         "LensExecutionPlan": LensExecutionPlan(
-            id="hm.plan.synthetic-01", lens_id="hm.lens.synthetic-01", input_ids=("hm.input.a",)
+            id="hm.plan.synthetic-01",
+            lens_ids=("hm.lens.synthetic-01",),
+            input_ids=("hm.input.a",),
+            mode="NOETIC_PERENNIAL",
         ),
         "NodeFacetBundle": NodeFacetBundle(
             id="hm.bundle.synthetic-01", node_id="hm.node.a", facet_ids=("hm.facet.a",)
@@ -438,7 +442,7 @@ ALIAS_PATTERNS: dict[str, str] = {
 }
 
 VOCABULARY_CONSTANTS: dict[str, tuple[object, ...]] = {}
-for _module in (vocabularies_module, internal_vocabularies_module):
+for _module in (vocabularies_module, internal_vocabularies_module, application_module):
     for _attribute_name in dir(_module):
         _value = getattr(_module, _attribute_name)
         if _attribute_name.isupper() and isinstance(_value, tuple):
@@ -449,6 +453,8 @@ for _module in (vocabularies_module, internal_vocabularies_module):
 # test_reflected_literal_fields_match_the_expected_literal_manifest.
 EXPECTED_LITERAL_FIELDS: dict[tuple[str, str], str] = {
     ("ArtifactSpecification", "project_id"): "PROJECT_ID",
+    ("LensExecutionPlan", "mode"): "EPISTEMIC_MODE",
+    ("LensExecutionPlan", "global_meta_topology"): "GLOBAL_META_TOPOLOGY",
     ("AssertionDocument", "claim_type"): "CLAIM_TYPE",
     ("AssertionDocument", "grounding_mode"): "GROUNDING_MODE",
     ("AssertionDocument", "reading_layer"): "READING_LAYER",
@@ -534,7 +540,6 @@ EXPECTED_PATTERN_FIELDS: dict[tuple[str, str], str] = {
     ("HolographicPath", "id"): "CanonicalId",
     ("LearningPath", "id"): "CanonicalId",
     ("LensExecutionPlan", "id"): "CanonicalId",
-    ("LensExecutionPlan", "lens_id"): "CanonicalId",
     ("NodeFacetBundle", "id"): "CanonicalId",
     ("NodeFacetBundle", "node_id"): "CanonicalId",
     ("AssertionDocument", "id"): "CanonicalId",
@@ -634,6 +639,7 @@ EXPECTED_PATTERN_FIELDS: dict[tuple[str, str], str] = {
     # tuple[CanonicalId, ...] fields: the pattern lives on the tuple's element type.
     ("HolographicPath", "node_ids"): "CanonicalId",
     ("LearningPath", "step_ids"): "CanonicalId",
+    ("LensExecutionPlan", "lens_ids"): "CanonicalId",
     ("LensExecutionPlan", "input_ids"): "CanonicalId",
     ("NodeFacetBundle", "facet_ids"): "CanonicalId",
     ("CommunitySummary", "member_ids"): "CanonicalId",
@@ -783,7 +789,7 @@ EXPECTED_REQUIRED_FIELDS: dict[str, frozenset[str]] = {
     "Interpretation": frozenset({"assertion_id", "id", "interpretation_boundary"}),
     "LearningPath": frozenset({"id", "step_ids"}),
     "Lens": frozenset({"id", "kind", "name"}),
-    "LensExecutionPlan": frozenset({"id", "input_ids", "lens_id"}),
+    "LensExecutionPlan": frozenset({"id", "input_ids", "lens_ids", "mode"}),
     "NodeFacetBundle": frozenset({"facet_ids", "id", "node_id"}),
     "Operator": frozenset({"id", "kind", "name"}),
     "Participant": frozenset({"entity_id", "role"}),

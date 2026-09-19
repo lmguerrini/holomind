@@ -145,3 +145,50 @@ This decision does not add an LLM planner (the planner here is rule-based over r
 visual layout engine, a third lens (Kircher, Bruno, the Yi Jing — later, separate work), or persistence
 for a projection of any kind — a projection is computed fresh every time it is needed. It also does not
 resolve what a later presentation layer does with two disjoint projections of the same seed.
+
+*(Bruno and the Yi Jing are promoted from "later, separate work" to implemented primary lenses by the
+amendment below; Kircher, Sefer Yetzirah and Aesthetic Coherence remain future, contextual work.)*
+
+## Amendment: four primary lenses, no lens truth mode, and the plan's meta-topology
+
+Three changes over the decision above, none of which alters `ExecutionEngine`'s shape or
+`PolicyValidator`'s L1–L5 semantics.
+
+**Four primary lenses, each executing a real operator.** `YiJingTransformationLens` and
+`BrunianMemoryLens` join `PythagoreanHarmonyLens` and `LullianCombinatoryLens` as registered,
+executing lenses; `default_lens_functions()` now returns four. Every `LensProjection` gains
+`results: tuple[OperatorResult, ...]` — `OperatorResult(operator_id, inputs, outputs)`, ordered by
+operator id then inputs and bound into `projection_derivation_key` — carrying the lens's own real
+operator execution over the material it drew: `PythagoreanHarmonyLens` runs `rank_by_ratio` over the
+seed's own drawn ratios and `harmonize` (compose) over each consecutive pair of the ranked sequence;
+`LullianCombinatoryLens` runs `generate-combinations` over the seed's own drawn Figure A letters
+(pairs, and `chamber_size`-chambers read through `chamber_size` rotations of the wheel's own ring),
+gated the same way its layout already is — no Figure-T grounding, no result; `YiJingTransformationLens`
+runs the doubling generation from the two admitted lines to the eight trigrams and `change-line` for
+every position of every drawn trigram, both through two new pure staticmethods,
+`StateTransitionMatrix.generate` and `StateTransitionMatrix.transition`; `BrunianMemoryLens` runs
+`rotate-wheel` (one step over the wheel's own ring) and `compose-image` (`SymbolicMemory.compose`, and
+its own `SymbolicMemory.place_in_locus`) over the seed's own drawn wheel letters. No lens returns a
+placeholder or another lens's results: One Seed N Lenses at N = 4 (`golden/lenses/fixtures.json`, now
+seven synthetic assertions over the four traditions) requires every pair of the four projections to
+carry disjoint `results` as well as disjoint provenance, preferred entities and relation families.
+
+Bruno's own population is bounded to what the source
+actually attests: five letters (A–E) worked through explicitly before the source states the rest follow
+the same institution, order and judgment, not the fuller alphabet a complete Ars memoriae wheel would
+eventually carry. The source itself prints these rings as fixed, immobile circles, not rotating; the
+`rotating_wheel` topology and `rotate-wheel` operator are reused here as this project's own structural
+container for a ring of positions (the same reuse discipline `hm.topology.lull-relational-wheel` already
+states for its own project schema), never a claim that the source calls this specific device rotating.
+
+**A lens carries no truth mode.** `LensRecord.epistemic_mode` is deprecated to
+`EpistemicMode | None = None`; `RegistryValidator` refuses a non-None value by name (a lens carries no
+truth mode of its own — the run's mode is the plan's, as it already was in `LensExecutionPlan.mode`
+above). No consumer ever read the field; a grep test over the package pins that absence.
+
+**The plan carries the meta-topology it orients toward.** `LensExecutionPlan.global_meta_topology:
+Literal["indra_huayan"] = "indra_huayan"` joins `mode` on the runtime plan, bound into
+`derivation_key` the same way every other plan field is; the computation-free domain shell
+(`holomind.domain.application.LensExecutionPlan`) is realigned to the plan it stands for
+(`lens_ids: tuple[CanonicalId, ...]`, `input_ids`, `mode: EpistemicMode`, `global_meta_topology`) — a
+shell alignment, not a new record type.

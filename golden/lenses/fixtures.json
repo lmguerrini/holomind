@@ -2,6 +2,11 @@
   "expected": {
     "active_lenses": [
       {
+        "activation_reason": "matched hm.primitive.bruno.wheels.a, hm.primitive.bruno.wheels.b",
+        "lens_id": "hm.lens.brunian-memory",
+        "version": 1
+      },
+      {
         "activation_reason": "matched hm.primitive.lull.figure_a.bonitas, hm.primitive.lull.figure_a.magnitudo",
         "lens_id": "hm.lens.lullian-combinatory",
         "version": 1
@@ -10,13 +15,33 @@
         "activation_reason": "matched hm.primitive.pythagorean.ratios.fifth, hm.primitive.pythagorean.ratios.fourth",
         "lens_id": "hm.lens.pythagorean-harmony",
         "version": 1
+      },
+      {
+        "activation_reason": "matched hm.primitive.yijing.trigrams.kun, hm.primitive.yijing.trigrams.qian",
+        "lens_id": "hm.lens.yijing-transformation",
+        "version": 1
       }
     ],
     "disjoint_provenance": true,
     "no_merged_facet": true,
-    "plan_trace_digest": "6bd766e082a70974264b08c58ded603161b4489e2ca79b275ac5b2ad36af5b13",
-    "projection_diffs_digest": "aec54fac7bd8f2107864fc584b79812557e3032eb69ffec29b1f854b87e97138",
+    "plan_trace_digest": "6827f6a5de89cfe594fd3da96775e5d00e303d0706507360618817a25debcc1f",
+    "projection_diffs_digest": "3e7275321ba37cf7ef4cef77ce0afa1794d3844a2d953bab583e782885db6a32",
     "projections": {
+      "hm.lens.brunian-memory": {
+        "operators": [
+          "hm.operator.bruno.memory.compose-image"
+        ],
+        "preferred_entities": [
+          "hm.primitive.bruno.wheels.a",
+          "hm.primitive.bruno.wheels.b"
+        ],
+        "provenance": [
+          "assertion.golden.brunian-a-b"
+        ],
+        "relation_families": [
+          "corresponds_to"
+        ]
+      },
       "hm.lens.lullian-combinatory": {
         "operators": [
           "hm.operator.lull.figure_t.principium"
@@ -46,14 +71,31 @@
         "relation_families": [
           "harmonizes_with"
         ]
+      },
+      "hm.lens.yijing-transformation": {
+        "operators": [
+          "hm.operator.yijing.transformations.change-line"
+        ],
+        "preferred_entities": [
+          "hm.primitive.yijing.trigrams.kun",
+          "hm.primitive.yijing.trigrams.qian"
+        ],
+        "provenance": [
+          "assertion.golden.yijing-qian-kun"
+        ],
+        "relation_families": [
+          "manifests_as"
+        ]
       }
     }
   },
   "format": "one_seed_n_lenses_v1",
   "masters": {
+    "citation.assertion.golden.brunian-a-b": "Brunian a-and-b witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master.",
     "citation.assertion.golden.correspondence-fifth-bonitas": "Correspondence fifth-and-bonitas witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master.",
     "citation.assertion.golden.lullian-bonitas-magnitudo": "Lullian bonitas-and-magnitudo witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master.",
-    "citation.assertion.golden.pythagorean-fifth-fourth": "Pythagorean fifth-and-fourth witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master."
+    "citation.assertion.golden.pythagorean-fifth-fourth": "Pythagorean fifth-and-fourth witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master.",
+    "citation.assertion.golden.yijing-qian-kun": "Yi Jing qian-and-kun witness. Synthetic golden One-Seed-N-Lenses witness. End of the pinned synthetic master."
   },
   "negative_cases": {
     "historical_evidence_raised": {
@@ -313,6 +355,114 @@
         "rights_class": "ORIGINAL",
         "statement": "Synthetic golden witness for assertion.golden.non-approved-single-tradition.",
         "status": "candidate",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        },
+        "visibility": "private"
+      },
+      {
+        "axes": {
+          "creative_potential": "MEDIUM",
+          "historical_evidence": "LOW",
+          "lens_relevance": "HIGH",
+          "noetic_authority": "MEDIUM",
+          "perennial_resonance": "MEDIUM",
+          "symbolic_resonance": "HIGH"
+        },
+        "claim_type": "interpretive",
+        "evidence": [
+          {
+            "content_digest": "72c2b7954ddda3bd3cf57614585af8b6912fef3d34307e6c8b6d9f3761708fcb",
+            "edition": "Synthetic",
+            "end_byte": 73,
+            "id": "citation.assertion.golden.yijing-qian-kun",
+            "language": "und",
+            "manifestation_id": "hm.manifestation.golden-lens-fixture",
+            "quoted_text": "Synthetic golden One-Seed-N-Lenses witness.",
+            "recorded_at": "1970-01-01T00:00:00Z",
+            "start_byte": 30,
+            "temporal_answer": "undetermined",
+            "work": "Synthetic"
+          }
+        ],
+        "grounding_mode": "symbolic_analogical",
+        "id": "assertion.golden.yijing-qian-kun",
+        "interpretation_boundary": "Synthetic only.",
+        "participants": [
+          {
+            "entity_id": "hm.primitive.yijing.trigrams.qian",
+            "role": "subject"
+          },
+          {
+            "entity_id": "hm.primitive.yijing.trigrams.kun",
+            "role": "object"
+          }
+        ],
+        "predicate": {
+          "normalized_operator": "change_line",
+          "relation_family": "manifests_as"
+        },
+        "provenance": {},
+        "public_export_allowed": false,
+        "reading_layer": "symbolic_allegorical",
+        "recorded_at": "1970-01-01T00:00:00Z",
+        "rights_class": "ORIGINAL",
+        "statement": "Synthetic golden witness for assertion.golden.yijing-qian-kun.",
+        "status": "approved",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        },
+        "visibility": "private"
+      },
+      {
+        "axes": {
+          "creative_potential": "MEDIUM",
+          "historical_evidence": "LOW",
+          "lens_relevance": "HIGH",
+          "noetic_authority": "MEDIUM",
+          "perennial_resonance": "MEDIUM",
+          "symbolic_resonance": "HIGH"
+        },
+        "claim_type": "interpretive",
+        "evidence": [
+          {
+            "content_digest": "3e7dbfbc0c2807d141343aaa60768b129f638957baaf6bb9effc6e4dedc1149a",
+            "edition": "Synthetic",
+            "end_byte": 68,
+            "id": "citation.assertion.golden.brunian-a-b",
+            "language": "und",
+            "manifestation_id": "hm.manifestation.golden-lens-fixture",
+            "quoted_text": "Synthetic golden One-Seed-N-Lenses witness.",
+            "recorded_at": "1970-01-01T00:00:00Z",
+            "start_byte": 25,
+            "temporal_answer": "undetermined",
+            "work": "Synthetic"
+          }
+        ],
+        "grounding_mode": "symbolic_analogical",
+        "id": "assertion.golden.brunian-a-b",
+        "interpretation_boundary": "Synthetic only.",
+        "participants": [
+          {
+            "entity_id": "hm.primitive.bruno.wheels.a",
+            "role": "subject"
+          },
+          {
+            "entity_id": "hm.primitive.bruno.wheels.b",
+            "role": "object"
+          }
+        ],
+        "predicate": {
+          "normalized_operator": "compose_image",
+          "relation_family": "corresponds_to"
+        },
+        "provenance": {},
+        "public_export_allowed": false,
+        "reading_layer": "symbolic_allegorical",
+        "recorded_at": "1970-01-01T00:00:00Z",
+        "rights_class": "ORIGINAL",
+        "statement": "Synthetic golden witness for assertion.golden.brunian-a-b.",
+        "status": "approved",
         "temporal": {
           "temporal_answer": "undetermined"
         },

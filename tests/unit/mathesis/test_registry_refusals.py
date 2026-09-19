@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
+import holomind
 from holomind.domain._base import CanonicalRecord
 from holomind.domain.identity import CanonicalId
 from holomind.mathesis.interfaces import (
@@ -114,7 +116,6 @@ def _lens(**overrides: object) -> LensRecord:
         "confidence": CONFIDENCE,
         "reviewed_by": "hm.reviewer.synthetic",
         "validation_status": "declared",
-        "epistemic_mode": "COMPARATIVE",
         "interpretation_boundary": "A synthetic interpretation boundary.",
     }
     fields.update(overrides)
@@ -216,6 +217,37 @@ def test_refuses_a_synthetic_entry_of_a_type_without_a_set_field(record_type: st
         "or operator_set",
     ):
         RegistryValidator().validate(entry)
+
+
+# --- A lens carries no truth mode of its own --------------------------------------------------------
+
+
+def test_refuses_a_lens_epistemic_mode_by_name():
+    entry = _lens(epistemic_mode="COMPARATIVE")
+    with pytest.raises(
+        RegistryRefusal,
+        match=f"{entry.id}: epistemic_mode is refused on a lens; a lens carries no truth mode",
+    ):
+        RegistryValidator().validate(entry)
+
+
+def test_accepts_a_lens_with_no_epistemic_mode():
+    entry = _lens()
+    assert entry.epistemic_mode is None
+    RegistryValidator().validate(entry)
+
+
+def test_no_consumer_reads_lens_record_epistemic_mode():
+    """The field is declared in interfaces.py and refused, by name, only in registry.py's own
+    loader; no other module in the package reads ``.epistemic_mode`` off a lens."""
+    package_root = Path(holomind.__file__).resolve().parent
+    allowed = {package_root / "mathesis" / "registry.py"}
+    hits = [
+        path
+        for path in package_root.rglob("*.py")
+        if path not in allowed and ".epistemic_mode" in path.read_text(encoding="utf-8")
+    ]
+    assert hits == []
 
 
 # --- validation_status='validated' requires a resolved citation ------------------------------------

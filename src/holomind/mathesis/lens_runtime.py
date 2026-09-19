@@ -90,7 +90,7 @@ class LensExecutionPlan(BaseModel):
     """The runtime execution plan: distinct from ``holomind.domain.application.LensExecutionPlan``,
     which is a canonical, computation-free shell left untouched. ``derivation_key`` is a sha256 over the
     canonical JSON of ``(seed, active lens ids and versions, corpus_revision_digest, registries_digest,
-    mode, override)``. ``corpus_revision_digest`` covers the admitted seed assertions actually
+    mode, global_meta_topology, override)``. ``corpus_revision_digest`` covers the admitted seed assertions actually
     considered while planning (their ids, statements, predicates, participants, axes, status and
     evidence citation ids); ``registries_digest`` covers the registries themselves, kept as its own
     field so a change to either one is never lost inside the other."""
@@ -107,6 +107,9 @@ class LensExecutionPlan(BaseModel):
     corpus_revision_digest: Sha256
     registries_digest: Sha256
     mode: EpistemicMode
+    # The one meta-topology every plan orients toward; closed to its single admitted value today,
+    # bound into derivation_key like every other field a plan is keyed on.
+    global_meta_topology: Literal["indra_huayan"] = "indra_huayan"
     derivation_key: Sha256
 
 
@@ -120,6 +123,21 @@ class LensLayout(BaseModel):
     topology_id: CanonicalId
     topology_kind: TopologyKind
     parameters: Mapping[ParameterName, ParameterValue]
+
+
+class OperatorResult(BaseModel):
+    """One real operator execution a lens performed over its own drawn material: ``operator_id`` names
+    the registry operator that ran, ``inputs`` the operator's own inputs (a registry primitive id, a
+    drawn letter, a figure string -- whatever the operator itself takes), and ``outputs`` what it
+    produced, in the operator's own order. Never a placeholder: a lens that executes nothing over the
+    seed it drew emits no ``OperatorResult`` at all, rather than one carrying an empty or copied
+    ``outputs``."""
+
+    model_config = _MODEL_CONFIG
+
+    operator_id: CanonicalId
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
 
 
 class LensProjection(BaseModel):
@@ -158,6 +176,11 @@ class LensProjection(BaseModel):
     provenance_axes: Mapping[CanonicalId, EpistemicAxes] = Field(default_factory=dict)
     correspondence_provenance: tuple[CanonicalId, ...] = ()
     passage_locators: tuple[Locator, ...] = ()
+    # The lens's own real operator executions over the material it drew: ordered by operator id
+    # then inputs, and bound into derivation_key like every other field a projection is keyed on. A
+    # lens that executes nothing over its drawn material carries no result at all here, never a
+    # placeholder or a result copied from another lens.
+    results: tuple[OperatorResult, ...] = ()
     regenerable: Literal[True] = True
     basis: str = Field(min_length=1)
 
@@ -400,12 +423,13 @@ def projection_derivation_key(
     lens_record: LensRecord,
     registries: Registries,
     drawn_assertions: Sequence[Assertion],
+    results: Sequence[OperatorResult] = (),
 ) -> str:
     """A sha256 over ``(lens id, version, plan derivation key, the parameters of every topology the
-    lens names, the lens's own drawn assertion ids, and a content digest of those same assertions)``:
-    two runs of the same plan against the same registries and the same drawn content reproduce it
-    exactly, and two projections whose drawn content differs -- even under an unchanged plan key --
-    never share one."""
+    lens names, the lens's own drawn assertion ids, a content digest of those same assertions, and the
+    lens's own real operator results)``: two runs of the same plan against the same registries and the
+    same drawn content reproduce it exactly, and two projections whose drawn content or own results
+    differ -- even under an unchanged plan key -- never share one."""
     parameters = {
         topology_id: registries.topologies.by_id(topology_id).parameters
         for topology_id in lens_record.topologies
@@ -419,6 +443,7 @@ def projection_derivation_key(
             "parameters": parameters,
             "drawn_assertion_ids": [assertion.id for assertion in drawn_sorted],
             "drawn_content_digest": corpus_revision_digest_of(drawn_sorted),
+            "results": [result.model_dump(mode="json") for result in results],
         }
     )
 
@@ -628,6 +653,7 @@ class LensPlanner:
                 "corpus_revision_digest": corpus_revision_digest,
                 "registries_digest": registries_digest,
                 "mode": mode,
+                "global_meta_topology": "indra_huayan",
                 "override": [list(pair) for pair in overrides],
             }
         )
@@ -639,19 +665,24 @@ class LensPlanner:
             corpus_revision_digest=corpus_revision_digest,
             registries_digest=registries_digest,
             mode=mode,
+            global_meta_topology="indra_huayan",
             derivation_key=derivation_key,
         )
 
 
 def default_lens_functions() -> dict[str, LensFunction]:
-    """The two registered lenses' ``project`` functions, imported lazily so this module never imports
+    """The four registered lenses' ``project`` functions, imported lazily so this module never imports
     the ``lenses`` package at load time (``lenses/*`` import types from here)."""
+    from .lenses.brunian import project as brunian_project
     from .lenses.lullian import project as lullian_project
     from .lenses.pythagorean import project as pythagorean_project
+    from .lenses.yijing import project as yijing_project
 
     return {
         "hm.lens.pythagorean-harmony": pythagorean_project,
         "hm.lens.lullian-combinatory": lullian_project,
+        "hm.lens.yijing-transformation": yijing_project,
+        "hm.lens.brunian-memory": brunian_project,
     }
 
 

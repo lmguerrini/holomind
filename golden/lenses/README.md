@@ -1,14 +1,16 @@
 # Lens-runtime golden fixtures
 
-All material here is synthetic. `fixtures.json` carries one seed of five synthetic assertions over two
-synthetic traditions -- Pythagorean ratio claims (`pythagorean-fifth-fourth`) and Lullian figure claims
-(`lullian-bonitas-magnitudo`) -- plus one approved, academically grounded `Correspondence`-like assertion
-spanning both traditions (`correspondence-fifth-bonitas`) and two non-approved (`status: candidate`) rows
-that never become evidence under any mode: `non-approved-octave-gloria`, whose participants span *both*
-traditions (excluded from either lens's own reading by the ownership rule, whatever its status), and
-`non-approved-single-tradition`, whose participants (`ratios.unison`, `ratios.tone`) sit entirely inside
-one tradition -- the row `tests/unit/mathesis/test_one_seed_n_lenses.py` uses to prove that status alone,
-not tradition span, is what keeps a non-approved assertion out of activation and out of provenance.
+All material here is synthetic. `fixtures.json` carries one seed of seven synthetic assertions over four
+synthetic traditions -- Pythagorean ratio claims (`pythagorean-fifth-fourth`), Lullian figure claims
+(`lullian-bonitas-magnitudo`), Yi Jing trigram claims (`yijing-qian-kun`) and Brunian wheel claims
+(`brunian-a-b`) -- plus one approved, academically grounded `Correspondence`-like assertion spanning the
+Pythagorean and Lullian traditions (`correspondence-fifth-bonitas`) and two non-approved (`status:
+candidate`) rows that never become evidence under any mode: `non-approved-octave-gloria`, whose
+participants span *both* the Pythagorean and Lullian traditions (excluded from either lens's own reading
+by the ownership rule, whatever its status), and `non-approved-single-tradition`, whose participants
+(`ratios.unison`, `ratios.tone`) sit entirely inside one tradition -- the row
+`tests/unit/mathesis/test_one_seed_n_lenses.py` uses to prove that status alone, not tradition span, is
+what keeps a non-approved assertion out of activation and out of provenance.
 
 Each approved assertion's citation carries a `content_digest` computed from a pinned synthetic master
 recorded under `masters` (keyed by citation id): `start_byte`/`end_byte` delimit `quoted_text` exactly
@@ -16,7 +18,7 @@ within that master, byte for byte. `test_one_seed_n_lenses.py` re-encodes each m
 compares, then reads the same range back through a `MasterBlobReader` over a temporary store it builds
 from the fixture -- the same verification `approve()` runs on a real citation.
 
-`expected` records: which lenses activate over the seed and why (`active_lenses`), the two lenses'
+`expected` records: which lenses activate over the seed and why (`active_lenses`), the four lenses'
 projections (`projections`, keyed by lens id: disjoint `provenance`, disjoint `preferred_entities`, and
 different `relation_families` -- no merged facet, no invented bridge), and two sha256 digests
 (`plan_trace_digest`, `projection_diffs_digest`) of the canonical-JSON plan trace and projection diffs a

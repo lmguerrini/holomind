@@ -85,6 +85,47 @@ class StateTransitionMatrix(Topology):
                 raise TopologyInvariantError("state_transition_matrix.square_matrix: must be square")
 
     @staticmethod
+    def generate(lines: tuple[str, str], figure_length: int) -> tuple[str, ...]:
+        """Every figure of ``figure_length`` positions, built by placing each of ``lines`` over every
+        figure already generated -- the doubling construction itself (2, 4, 8, ... 2**figure_length),
+        starting from the two Forms (``figure_length=1``) and never listing a figure by hand."""
+        if len(lines) != 2 or lines[0] == lines[1]:
+            raise TopologyInvariantError(
+                "state_transition_matrix.generate: requires exactly two distinct lines"
+            )
+        if isinstance(figure_length, bool) or not isinstance(figure_length, int) or figure_length < 1:
+            raise TopologyInvariantError(
+                "state_transition_matrix.generate: figure_length must be a positive integer"
+            )
+        figures: tuple[str, ...] = lines
+        for _ in range(figure_length - 1):
+            figures = tuple(figure + line for figure in figures for line in lines)
+        return figures
+
+    @staticmethod
+    def transition(lines: tuple[str, str], figure: str, position: int) -> str:
+        """The figure obtained by changing the line at ``position`` (1-indexed, counted from the first
+        character of ``figure``, the bottom line under the bottom-up symbol convention) to the other of
+        ``lines``."""
+        if len(lines) != 2 or lines[0] == lines[1]:
+            raise TopologyInvariantError(
+                "state_transition_matrix.transition: requires exactly two distinct lines"
+            )
+        if isinstance(position, bool) or not isinstance(position, int) or not 1 <= position <= len(figure):
+            raise TopologyInvariantError(
+                f"state_transition_matrix.transition: position {position!r} is out of range for "
+                f"{figure!r}"
+            )
+        index = position - 1
+        current = figure[index]
+        if current not in lines:
+            raise TopologyInvariantError(
+                f"state_transition_matrix.transition: {current!r} is not one of {lines!r}"
+            )
+        other = lines[1] if current == lines[0] else lines[0]
+        return figure[:index] + other + figure[index + 1 :]
+
+    @staticmethod
     def _check_row_rule_satisfied(instance: StateTransitionMatrix) -> None:
         if instance.row_rule == "boolean":
             for row in instance.matrix:
