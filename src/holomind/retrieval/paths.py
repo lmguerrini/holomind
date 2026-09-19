@@ -24,11 +24,12 @@ contract shape, and ``to_holographic_path`` to the untouched domain shell.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from itertools import pairwise
+from typing import Literal
 
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..domain.application import HolographicPath
 from ..domain.epistemic import Assertion
@@ -38,11 +39,11 @@ from ..epistemic.modes import view
 from ..persistence.database import Database
 from ..persistence.repositories import AssertionRepository, CitationRepository
 from ..provenance.locator import Locator
-from .facets import corpus_revision_digest_of, mode_exclusion_reason
+from .facets import budget_reason, corpus_revision_digest_of, mode_exclusion_reason
 
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True, regex_engine="python-re")
 
-_COMPUTATION_VERSION = "path-v1"
+_COMPUTATION_VERSION = "path-v2"
 
 
 class PathRelation(BaseModel):
@@ -72,20 +73,30 @@ class RefusedExpansion(BaseModel):
 
 
 class PathLimits(BaseModel):
-    """A path's own declared limits: the mode it was built under, its fixed hop budget of one
-    (consecutive pairs only, never a multi-hop bridge between named nodes), and every refused
+    """A path's own declared limits: the mode it was built under, its hop budget (fixed at one for
+    ``build_path`` -- consecutive pairs only, never a multi-hop bridge between named nodes; a search bound
+    for ``derive_path``), an optional cap on the number of nodes a search may visit, and every refused
     expansion encountered while choosing each pair's relation."""
 
     model_config = _MODEL_CONFIG
 
     mode: EpistemicMode
     hops: int = 1
+    max_nodes: int | None = Field(default=None, ge=1)
     refused_expansions: tuple[RefusedExpansion, ...] = ()
 
 
 class Path(BaseModel):
     """A derived, regenerable ordered walk; never a ``CanonicalRecord`` and never persisted (no
-    repository accepts one -- see the structural test)."""
+    repository accepts one -- see the structural test).
+
+    ``limits`` keeps its original meaning unchanged: the mode, the fixed one-hop-per-pair rule, and the
+    refused rows for the pairs this path's own relations actually join, exactly as ``build_path`` has
+    always produced it. ``search_limits`` is new: for ``derive_path`` it is the caller's own search
+    bound (mode, hop and node caps) together with every mode-excluded or non-admitted row the search
+    consulted while exploring, whether or not that row ever bordered the chosen walk; for ``build_path``
+    it stays the trivial, un-searched value (no cap, no exploration). ``provenance_kind`` names which of
+    the two functions produced this record; ``frontier_reasons`` names every search-budget cap that bit."""
 
     model_config = _MODEL_CONFIG
 
@@ -99,13 +110,17 @@ class Path(BaseModel):
     limits: PathLimits
     corpus_revision_digest: Sha256
     derivation_key: Sha256
+    provenance_kind: Literal["CURATED", "DERIVED"] = "CURATED"
+    search_limits: PathLimits
+    frontier_reasons: tuple[str, ...] = ()
 
 
 class PathRefused(Exception):
     """A consecutive pair with no admitted approved relation, or a degenerate ``ordered_node_ids`` input
     refused before any SQL is ever sent: ``status`` names what the only joining row(s) actually carried,
     is ``None`` when no row joins the pair at all, or names the input defect itself (``"too_short"`` for
-    fewer than two nodes, ``"repeated_node"`` for a consecutive pair of identical node ids). ``reason``
+    fewer than two nodes, ``"repeated_node"`` for a consecutive pair of identical node ids,
+    ``"isolated"`` for a ``derive_path`` seed with no admitted relation to expand from at all). ``reason``
     names the mode and its own message when ``status`` is ``approved`` -- the row's stored status alone
     would say it should have been an admitted relation, so the honest explanation is the mode's, never the
     bare status word repeated back."""
@@ -115,6 +130,8 @@ class PathRefused(Exception):
             detail = "ordered_node_ids must name at least two nodes"
         elif status == "repeated_node":
             detail = f"{from_node!r} repeats itself as the next node in the path"
+        elif status == "isolated":
+            detail = f"{from_node!r} carries no admitted relation to expand from"
         elif status is None:
             detail = f"no relation joins {from_node!r} and {to_node!r}"
         elif reason is not None:
@@ -185,6 +202,18 @@ def _derivation_key(ordered_node_ids: tuple[str, ...], mode: str, title: str, co
     )
 
 
+def _citations_and_evidence_nodes(consulted: Sequence[Assertion]) -> tuple[tuple[Locator, ...], tuple[str, ...]]:
+    """Citations are the chosen relations' own evidence, in path order; evidence nodes are their
+    manifestation ids, deduplicated and sorted. Shared by ``build_path`` and ``derive_path`` so a derived
+    path's citations and evidence nodes are computed exactly the way a curated one's already are."""
+    citations: list[Locator] = []
+    for assertion in consulted:
+        for citation in sorted(assertion.evidence, key=lambda citation: citation.id):
+            citations.append(Locator.from_citation(citation))
+    evidence_nodes = tuple(sorted({locator.manifestation_id for locator in citations}))
+    return tuple(citations), evidence_nodes
+
+
 def build_path(
     database: Database, ordered_node_ids: tuple[str, ...], *, mode: EpistemicMode, title: str
 ) -> Path:
@@ -249,11 +278,7 @@ def build_path(
             )
             excluded_for_digest.append((retired, "superseded"))
 
-    citations: list[Locator] = []
-    for assertion in consulted:
-        for citation in sorted(assertion.evidence, key=lambda citation: citation.id):
-            citations.append(Locator.from_citation(citation))
-    evidence_nodes = tuple(sorted({locator.manifestation_id for locator in citations}))
+    citations, evidence_nodes = _citations_and_evidence_nodes(consulted)
 
     corpus_digest = corpus_revision_digest_of(consulted, excluded=excluded_for_digest)
     derivation_key = _derivation_key(tuple(ordered_node_ids), mode, title, corpus_digest)
@@ -264,12 +289,244 @@ def build_path(
         mode=mode,
         ordered_node_ids=tuple(ordered_node_ids),
         relations=tuple(relations),
-        citations=tuple(citations),
+        citations=citations,
         evidence_nodes=evidence_nodes,
         limits=PathLimits(mode=mode, hops=1, refused_expansions=tuple(refused_expansions)),
         corpus_revision_digest=corpus_digest,
         derivation_key=derivation_key,
+        provenance_kind="CURATED",
+        search_limits=PathLimits(mode=mode),
+        frontier_reasons=(),
     )
+
+
+def _assertions_touching_node(database: Database, repository: AssertionRepository, node_id: str) -> tuple[Assertion, ...]:
+    """Every live assertion of any status whose participants name ``node_id``, read through one
+    parameterised jsonb-containment query -- never a query string built from the id. A row another row's
+    own ``supersedes`` names is retired, whatever its own ``status`` still says, and is never returned
+    here (``_superseded_assertions_touching_node`` covers the retired half, generalising
+    ``_assertions_joining``/``_superseded_assertions_joining`` from a caller-named pair to one node)."""
+    with database.transaction() as cursor:
+        cursor.execute(
+            "select id from assertion where participants @> %(node)s::jsonb "
+            "and not exists (select 1 from assertion s where s.supersedes = assertion.id)",
+            {"node": Jsonb([{"entity_id": node_id}])},
+        )
+        ids = sorted(row[0] for row in cursor.fetchall())
+    resolved = (repository.get(assertion_id) for assertion_id in ids)
+    return tuple(assertion for assertion in resolved if assertion is not None)
+
+
+def _superseded_assertions_touching_node(
+    database: Database, repository: AssertionRepository, node_id: str
+) -> tuple[Assertion, ...]:
+    """The retired half of ``_assertions_touching_node``."""
+    with database.transaction() as cursor:
+        cursor.execute(
+            "select id from assertion where participants @> %(node)s::jsonb "
+            "and exists (select 1 from assertion s where s.supersedes = assertion.id)",
+            {"node": Jsonb([{"entity_id": node_id}])},
+        )
+        ids = sorted(row[0] for row in cursor.fetchall())
+    resolved = (repository.get(assertion_id) for assertion_id in ids)
+    return tuple(assertion for assertion in resolved if assertion is not None)
+
+
+_DEFAULT_DERIVE_HOPS = 6
+_DEFAULT_DERIVE_MAX_NODES = 64
+
+
+def derive_path(
+    database: Database,
+    seed_node_id: str,
+    *,
+    mode: EpistemicMode,
+    target_node_id: str | None = None,
+    limits: PathLimits | None = None,
+    title: str,
+) -> Path:
+    """Read-only: every branch below only ever selects from ``assertion``, through
+    ``AssertionRepository`` and one parameterised jsonb-containment query -- nothing here writes.
+
+    A single breadth-first walk from ``seed_node_id`` over approved, mode-admitted relations: each
+    visited node's own candidate neighbours are ordered by (lowest joining assertion id, neighbour id),
+    so the walk -- and which node reaches which neighbour first -- is reproducible; ``limits.hops`` and
+    ``limits.max_nodes`` bound how far it goes, each cap named on ``frontier_reasons`` when it bites.
+    With ``target_node_id`` the walk stops the moment it reaches it, so the returned path is the first
+    one this deterministic order finds; without one, the returned path runs to the deepest node the walk
+    reached (ties broken by the lexicographically smallest node id at that depth) -- one walk answers
+    both, frozen decision 4's own reason a plain BFS with lexicographic tie-breaks is sufficient here.
+    ``limits=None`` composes the default bound at call time (``PathLimits.mode`` has no default of its
+    own, so a literal default expression cannot name it before ``mode`` is known).
+
+    The seed carrying no admitted relation at all is refused by name (``PathRefused``, status
+    ``"isolated"``); a named target the walk never reaches within the limits is refused the same way
+    ``build_path`` refuses an unjoined pair. Citations and evidence nodes come from the same shared
+    helper ``build_path`` uses; ``limits.refused_expansions`` names, for the chosen walk's own
+    consecutive pairs alone, every row that joined a pair but was not admitted (the same rule
+    ``build_path`` applies); ``search_limits.refused_expansions`` is the wider ledger of every such row
+    the whole search consulted, whether or not it ever bordered the chosen walk -- transparency over the
+    exploration itself, never only over the path it settled on."""
+    if limits is None:
+        limits = PathLimits(mode=mode, hops=_DEFAULT_DERIVE_HOPS, max_nodes=_DEFAULT_DERIVE_MAX_NODES)
+
+    repository = AssertionRepository(database, CitationRepository(database))
+    visited: set[str] = {seed_node_id}
+    parent: dict[str, tuple[str, str]] = {}
+    depth: dict[str, int] = {seed_node_id: 0}
+    queue: list[str] = [seed_node_id]
+    consulted_by_id: dict[str, Assertion] = {}
+    seen_assertion_ids: set[str] = set()
+    search_refused: list[RefusedExpansion] = []
+    search_excluded_for_digest: list[tuple[Assertion, str]] = []
+    hop_capped_count = 0
+    node_capped_count = 0
+
+    while queue:
+        current = queue.pop(0)
+        current_depth = depth[current]
+        if current_depth >= limits.hops:
+            hop_capped_count += 1
+            continue
+
+        touching = _assertions_touching_node(database, repository, current)
+        pair_view = view(touching, mode)
+        admitted_ids = set(pair_view.evidence_ids)
+        mode_messages = {
+            refusal.assertion_id: refusal.message for refusal in pair_view.refusals if refusal.assertion_id is not None
+        }
+
+        by_neighbour: dict[str, Assertion] = {}
+        for assertion in touching:
+            if assertion.id not in admitted_ids:
+                if assertion.id in seen_assertion_ids:
+                    continue
+                seen_assertion_ids.add(assertion.id)
+                reason = _mode_reason(assertion, mode, mode_messages)
+                for participant in assertion.participants:
+                    if participant.entity_id == current:
+                        continue
+                    search_refused.append(
+                        RefusedExpansion(
+                            from_node=current, to_node=participant.entity_id, status=assertion.status, reason=reason
+                        )
+                    )
+                search_excluded_for_digest.append((assertion, assertion.status))
+                continue
+            for participant in assertion.participants:
+                neighbour = participant.entity_id
+                if neighbour == current:
+                    continue
+                existing = by_neighbour.get(neighbour)
+                if existing is None or assertion.id < existing.id:
+                    by_neighbour[neighbour] = assertion
+
+        for retired in _superseded_assertions_touching_node(database, repository, current):
+            if retired.id in seen_assertion_ids:
+                continue
+            seen_assertion_ids.add(retired.id)
+            for participant in retired.participants:
+                if participant.entity_id == current:
+                    continue
+                search_refused.append(
+                    RefusedExpansion(from_node=current, to_node=participant.entity_id, status="superseded")
+                )
+            search_excluded_for_digest.append((retired, "superseded"))
+
+        target_found = False
+        for neighbour in sorted(by_neighbour, key=lambda n: (by_neighbour[n].id, n)):
+            assertion = by_neighbour[neighbour]
+            consulted_by_id[assertion.id] = assertion
+            if neighbour in visited:
+                continue
+            if limits.max_nodes is not None and len(visited) >= limits.max_nodes:
+                node_capped_count += 1
+                continue
+            visited.add(neighbour)
+            parent[neighbour] = (current, assertion.id)
+            depth[neighbour] = current_depth + 1
+            queue.append(neighbour)
+            if target_node_id is not None and neighbour == target_node_id:
+                target_found = True
+                break
+        if target_found:
+            break
+
+    frontier_reasons: list[str] = []
+    if hop_capped_count:
+        frontier_reasons.append(budget_reason("hops", limits.hops, hop_capped_count))
+    if limits.max_nodes is not None and node_capped_count:
+        frontier_reasons.append(budget_reason("max_nodes", limits.max_nodes, node_capped_count))
+
+    if not parent:
+        raise PathRefused(seed_node_id, None, "isolated")
+
+    if target_node_id is not None:
+        if target_node_id not in visited:
+            raise PathRefused(seed_node_id, target_node_id, None)
+        destination = target_node_id
+    else:
+        deepest = max(depth.values())
+        destination = min(node for node, node_depth in depth.items() if node_depth == deepest)
+
+    ordered_node_ids: list[str] = [destination]
+    consulted: list[Assertion] = []
+    cursor_node = destination
+    while cursor_node != seed_node_id:
+        parent_node, assertion_id = parent[cursor_node]
+        consulted.append(consulted_by_id[assertion_id])
+        ordered_node_ids.append(parent_node)
+        cursor_node = parent_node
+    ordered_node_ids.reverse()
+    consulted.reverse()
+
+    relations = tuple(
+        PathRelation(
+            from_node=from_node,
+            to_node=to_node,
+            assertion_id=assertion.id,
+            relation_family=assertion.predicate.relation_family,
+        )
+        for (from_node, to_node), assertion in zip(pairwise(ordered_node_ids), consulted, strict=True)
+    )
+    chosen_pairs = set(pairwise(ordered_node_ids))
+    path_refused_expansions = tuple(
+        expansion for expansion in search_refused if (expansion.from_node, expansion.to_node) in chosen_pairs
+    )
+    path_excluded_for_digest = [
+        (assertion, status)
+        for assertion, status in search_excluded_for_digest
+        if any(
+            {participant.entity_id for participant in assertion.participants} >= {from_node, to_node}
+            for from_node, to_node in chosen_pairs
+        )
+    ]
+
+    citations, evidence_nodes = _citations_and_evidence_nodes(consulted)
+    corpus_digest = corpus_revision_digest_of(consulted, excluded=path_excluded_for_digest)
+    derivation_key = _derivation_key(tuple(ordered_node_ids), mode, title, corpus_digest)
+
+    return Path(
+        path_id=derivation_key,
+        title=title,
+        mode=mode,
+        ordered_node_ids=tuple(ordered_node_ids),
+        relations=relations,
+        citations=citations,
+        evidence_nodes=evidence_nodes,
+        limits=PathLimits(mode=mode, hops=1, refused_expansions=path_refused_expansions),
+        corpus_revision_digest=corpus_digest,
+        derivation_key=derivation_key,
+        provenance_kind="DERIVED",
+        search_limits=limits.model_copy(update={"refused_expansions": tuple(search_refused)}),
+        frontier_reasons=tuple(frontier_reasons),
+    )
+
+
+def to_path_provenance(path: Path) -> str:
+    """The path's own provenance kind (``"CURATED"`` or ``"DERIVED"``), for a later run record to carry
+    -- never in the pinned ``holographic_path_reference_v1`` contract, which has no such field."""
+    return path.provenance_kind
 
 
 def to_holographic_path_reference(path: Path) -> dict:

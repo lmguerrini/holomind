@@ -126,3 +126,55 @@ graph engine, a live API, a visual layout, or `GraphSnapshot` production — CAP
 snapshot format is ratified. It does not decide what a presentation layer does with two disjoint bundles
 of the same node, nor does it add a third relation-discovery mechanism beyond the canonical
 `assertion` table and the shared Correspondence rule.
+
+## Amendment: mode-gated grounding, canonical contexts, and a bounded recursive minimum
+
+### Context
+
+The original decision required `grounding_mode == "academic"` on every bridge, so a valid noetic or
+symbolic correspondence — approved, evidence-backed, stated on its own terms — could never ground a
+cross-domain facet at all, whatever mode read it. It also read a tradition from a canonical node's own
+registry-shaped id alone, so a Concept, Symbol or other non-registry node could carry local relations but
+never a context of its own; and the facet bundle, once computed, was a single fixed snapshot with no way
+to walk one hop further, nor a way to derive a `HolographicPath` from a seed rather than a caller-supplied
+list.
+
+### Decision
+
+`epistemic.bridges.grounds_correspondence` drops the academic-only clause and instead takes the ids the
+caller's mode already admitted as evidence (`admitted_ids`, keyword-only and required): grounding is
+approved status, mode admission, the `corresponds_to` relation family, none of B1/B2/B4/B5, B6 only for an
+identity-like operator, and full reach over the named traditions — never a universal grounding-mode
+requirement. A mode that still wants only historically grounded bridges (ACADEMIC_HISTORICAL) states that
+requirement in its own view before an assertion ever reaches `admitted_ids`, the same way it already
+withholds every other kind of evidence it does not admit. B3 (`visibility_boundary`) is applied where it
+always had to be checked pairwise — between the bridge and each assertion it licenses — by the caller,
+`retrieval.facets`, not by the predicate itself.
+
+`retrieval.contexts.resolve_contexts` is a new, small computation beside the bridge gate: a node's
+registry-shaped family (as before), the sources its own admitted assertions cite (through the
+manifestation each citation names), and the canonical `Work`/`Tradition` records it relates to or is one
+of — every class empty is named, never silently absent, and an id shaped like a canonical reference that
+resolves no live row is reported unregistered rather than counted. This is how a Concept, Symbol or Work
+node becomes a portal without a registry id: through what it is actually related to, never through an
+invented edge.
+
+`retrieval.facets.expand_bundle` adds one incremental hop to an already-computed bundle at a time, from a
+node the bundle already reached: admitted relations, newly reached nodes, mode exclusions and a named
+cycle where a relation loops back to an already-visited node, every budget cap named exactly the way the
+original computation already named its own. `retrieval.paths.derive_path` is the seed-based counterpart
+of `build_path`: a single breadth-first walk over approved, mode-admitted relations, bounded by hops and
+visited-node caps, producing a `Path` whose `provenance_kind` is `DERIVED` rather than `CURATED` — the
+distinction lives in HoloMind's own derived record and is exposed to a later run record through
+`to_path_provenance`, never in the pinned `holographic_path_reference_v1` shape, which gains no field.
+
+### Consequences
+
+A noetic or symbolic correspondence now carries exactly the same standing as an academic one, once a
+mode has actually admitted it as evidence: the meta-topology can traverse a `mystical_perennial` or
+`symbolic_analogical` bridge as such, with its own grounding, facet, axes and interpretation boundary
+attached, never presented as a historical claim. An arbitrary canonical node kind can be a portal on the
+strength of what it is actually related to, and a bundle can grow one attested hop at a time instead of
+being fixed at the moment it was first computed. None of this widens what counts as a relation: every
+edge `expand_bundle` or `derive_path` walks is an approved assertion a mode has admitted, exactly as
+`compute_facet_bundle` and `build_path` already required.

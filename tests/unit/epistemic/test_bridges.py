@@ -115,25 +115,37 @@ def _bridge(identifier: str, **overrides: object) -> Assertion:
     )
 
 
-def test_grounds_correspondence_requires_approved_academic_corresponds_to_reaching_every_tradition() -> None:
+def _admits(*assertions: Assertion) -> frozenset[str]:
+    return frozenset(assertion.id for assertion in assertions)
+
+
+def test_grounds_correspondence_requires_approved_admitted_corresponds_to_reaching_every_tradition() -> None:
     grounded = _bridge("bridge.grounded", status="approved")
-    assert grounds_correspondence(grounded, _TRADITIONS) is True
+    assert grounds_correspondence(grounded, _TRADITIONS, admitted_ids=_admits(grounded)) is True
 
     not_approved = _bridge("bridge.not-approved", status="candidate")
-    assert grounds_correspondence(not_approved, _TRADITIONS) is False
+    assert grounds_correspondence(not_approved, _TRADITIONS, admitted_ids=_admits(not_approved)) is False
 
-    not_academic = _bridge("bridge.not-academic", status="approved", grounding_mode="symbolic_analogical")
-    assert grounds_correspondence(not_academic, _TRADITIONS) is False
+    not_admitted = _bridge("bridge.not-admitted", status="approved")
+    assert grounds_correspondence(not_admitted, _TRADITIONS, admitted_ids=frozenset()) is False
 
     wrong_family = _bridge("bridge.wrong-family", status="approved", relation_family="opposes")
-    assert grounds_correspondence(wrong_family, _TRADITIONS) is False
+    assert grounds_correspondence(wrong_family, _TRADITIONS, admitted_ids=_admits(wrong_family)) is False
 
     narrower_reach = _bridge(
         "bridge.narrower-reach",
         status="approved",
         participants=(Participant(entity_id="hm.primitive.alpha.ratios.one", role="subject"),),
     )
-    assert grounds_correspondence(narrower_reach, _TRADITIONS) is False
+    assert grounds_correspondence(narrower_reach, _TRADITIONS, admitted_ids=_admits(narrower_reach)) is False
+
+
+def test_grounds_correspondence_no_longer_requires_academic_grounding() -> None:
+    """The ``grounding_mode == "academic"`` clause is removed: a noetic bridge the caller's mode has
+    admitted grounds exactly as an academic one does. Whether ACADEMIC_HISTORICAL would ever admit such
+    a row as evidence is that mode's own concern (M1), never this predicate's."""
+    noetic = _bridge("bridge.noetic", status="approved", grounding_mode="symbolic_analogical")
+    assert grounds_correspondence(noetic, _TRADITIONS, admitted_ids=_admits(noetic)) is True
 
 
 def test_grounds_correspondence_refuses_participants_reaching_only_one_of_the_named_traditions() -> None:
@@ -147,16 +159,37 @@ def test_grounds_correspondence_refuses_participants_reaching_only_one_of_the_na
             Participant(entity_id="hm.primitive.gamma.figure_a.three", role="object"),
         ),
     )
-    assert grounds_correspondence(partial_reach, _TRADITIONS) is False
-    assert grounds_correspondence(partial_reach, frozenset({"alpha", "gamma"})) is True
+    assert grounds_correspondence(partial_reach, _TRADITIONS, admitted_ids=_admits(partial_reach)) is False
+    assert (
+        grounds_correspondence(partial_reach, frozenset({"alpha", "gamma"}), admitted_ids=_admits(partial_reach))
+        is True
+    )
+
+
+def test_grounds_correspondence_grounds_when_the_assertion_reaches_more_traditions_than_named() -> None:
+    """Every named tradition must be reached, but reaching *more* than the named traditions is never
+    itself a refusal: ``traditions`` must be a subset of what the assertion reaches, never the reverse.
+    A mutant that swapped the two operands (checking that the assertion's own reach is a subset of the
+    caller's named traditions, rather than the other way round) would refuse this case, since the
+    assertion here reaches one tradition beyond the two actually named."""
+    three_traditions = _bridge(
+        "bridge.three-traditions",
+        status="approved",
+        participants=(
+            Participant(entity_id="hm.primitive.alpha.ratios.one", role="subject"),
+            Participant(entity_id="hm.primitive.beta.figure_a.two", role="object"),
+            Participant(entity_id="hm.primitive.gamma.figure_a.three", role="object"),
+        ),
+    )
+    assert grounds_correspondence(three_traditions, _TRADITIONS, admitted_ids=_admits(three_traditions)) is True
 
 
 def test_grounds_correspondence_refuses_a_singleton_or_empty_tradition_set() -> None:
     """A ``traditions`` argument naming fewer than two traditions is never a cross-tradition merge to
     ground, whatever the assertion itself reaches."""
     grounded = _bridge("bridge.singleton", status="approved")
-    assert grounds_correspondence(grounded, frozenset({"alpha"})) is False
-    assert grounds_correspondence(grounded, frozenset()) is False
+    assert grounds_correspondence(grounded, frozenset({"alpha"}), admitted_ids=_admits(grounded)) is False
+    assert grounds_correspondence(grounded, frozenset(), admitted_ids=_admits(grounded)) is False
 
 
 def test_grounds_correspondence_refuses_participants_confined_to_one_tradition() -> None:
@@ -167,16 +200,25 @@ def test_grounds_correspondence_refuses_participants_confined_to_one_tradition()
         Participant(entity_id="hm.primitive.alpha.ratios.two", role="object"),
     )
     confined = _bridge("bridge.confined", status="approved", participants=single_tradition_participants)
-    assert grounds_correspondence(confined, _TRADITIONS) is False
+    assert grounds_correspondence(confined, _TRADITIONS, admitted_ids=_admits(confined)) is False
 
 
 def test_grounds_correspondence_refuses_a_non_academic_cross_tradition_identity_operator() -> None:
     """A ``corresponds_to`` assertion carrying an identity-like operator across more than one entity is
-    also subject to B6: academic grounding is what makes it a bridge, not the relation family alone."""
+    still subject to B6 whatever the caller's mode admitted: non-academic grounding never grounds an
+    identity-like merge."""
     identity_like = _bridge(
         "bridge.identity-like",
         status="approved",
         grounding_mode="symbolic_analogical",
         operator="identity_with",
     )
-    assert grounds_correspondence(identity_like, _TRADITIONS) is False
+    assert grounds_correspondence(identity_like, _TRADITIONS, admitted_ids=_admits(identity_like)) is False
+
+
+def test_grounds_correspondence_refuses_an_assertion_the_mode_did_not_admit() -> None:
+    """Admission through ``admitted_ids`` is a separate gate from status and relation family: an
+    otherwise perfectly shaped bridge still grounds nothing when the caller's mode withheld it."""
+    withheld = _bridge("bridge.withheld", status="approved")
+    other_admitted = _bridge("bridge.other", status="approved")
+    assert grounds_correspondence(withheld, _TRADITIONS, admitted_ids=_admits(other_admitted)) is False

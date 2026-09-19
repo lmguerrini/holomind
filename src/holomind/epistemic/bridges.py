@@ -107,20 +107,37 @@ def traditions_of(entity_ids: Iterable[str]) -> frozenset[str]:
     )
 
 
-def grounds_correspondence(assertion: Assertion, traditions: frozenset[str]) -> bool:
+def grounds_correspondence(
+    assertion: Assertion, traditions: frozenset[str], *, admitted_ids: frozenset[str]
+) -> bool:
     """``assertion`` grounds a merge across ``traditions`` only when ``traditions`` itself names at least
     two traditions (a singleton or empty set is never a cross-tradition merge to ground), ``assertion``
-    is itself an approved, academically grounded Correspondence -- ``predicate.relation_family ==
-    "corresponds_to"`` -- not itself refused by this module's own cross-tradition-identity check, and its
-    own participants span at least two traditions and reach every named one. Any other relation family
-    (an ``opposes`` assertion, most concretely) grounds nothing, however approved or academic it
-    otherwise is."""
+    is itself an approved Correspondence -- ``predicate.relation_family == "corresponds_to"`` -- that the
+    caller's mode admitted as evidence (``assertion.id in admitted_ids``; keyword-only and required, so a
+    caller that bypasses the view can never pass this check by omission), refused by none of B1
+    (``similarity_only``), B2 (``historical_without_evidence``), B4 (``evidence_not_preservable``) or B5
+    (``research_support_only``), refused by B6 (``cross_tradition_identity_without_academic``) only when
+    its own operator is identity-like, and whose own participants span at least two traditions and reach
+    every named one. Any other relation family (an ``opposes`` assertion, most concretely) grounds
+    nothing, however approved or admitted it otherwise is.
+
+    ``grounding_mode == "academic"`` is no longer required here: a noetic bridge (``mystical_perennial``,
+    ``symbolic_analogical``) grounds exactly as a historical one does, once the caller's mode has admitted
+    it. ACADEMIC_HISTORICAL's own requirement -- that only historically grounded material stands as its
+    evidence -- is enforced by that mode's own view (M1) before an assertion ever reaches
+    ``admitted_ids``, never by this predicate. B3 (``visibility_boundary``) is not applied here either:
+    it holds between the bridge and each assertion it licenses, which only the caller can see."""
     if len(traditions) < 2:
         return False
-    if assertion.status != "approved" or assertion.grounding_mode != "academic":
+    if assertion.status != "approved":
+        return False
+    if assertion.id not in admitted_ids:
         return False
     if assertion.predicate.relation_family != "corresponds_to":
         return False
+    for refuses in (similarity_only, historical_without_evidence, evidence_not_preservable, research_support_only):
+        if refuses(assertion) is not None:
+            return False
     if cross_tradition_identity_without_academic(assertion) is not None:
         return False
     entity_traditions = traditions_of(participant.entity_id for participant in assertion.participants)

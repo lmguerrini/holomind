@@ -333,6 +333,226 @@
       "provenance": {}
     },
     {
+      "id": "assertion.golden.indra-concept-alpha-beta",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-concept-alpha-beta.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "harmonize"
+      },
+      "participants": [
+        {
+          "entity_id": "concept.golden.alpha",
+          "role": "subject"
+        },
+        {
+          "entity_id": "concept.golden.beta",
+          "role": "object"
+        },
+        {
+          "entity_id": "work.golden.concordance",
+          "role": "term"
+        }
+      ],
+      "claim_type": "textual",
+      "reading_layer": "literal_textual",
+      "grounding_mode": "primary_text",
+      "axes": {
+        "historical_evidence": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-concept-alpha-beta",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 6,
+          "end_byte": 16,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-concept-beta-gamma",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-concept-beta-gamma.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "harmonize"
+      },
+      "participants": [
+        {
+          "entity_id": "concept.golden.beta",
+          "role": "subject"
+        },
+        {
+          "entity_id": "concept.golden.gamma",
+          "role": "object"
+        }
+      ],
+      "claim_type": "textual",
+      "reading_layer": "literal_textual",
+      "grounding_mode": "primary_text",
+      "axes": {
+        "historical_evidence": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-concept-beta-gamma",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 7,
+          "end_byte": 17,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-concept-gamma-delta",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-concept-gamma-delta.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "harmonize"
+      },
+      "participants": [
+        {
+          "entity_id": "concept.golden.gamma",
+          "role": "subject"
+        },
+        {
+          "entity_id": "concept.golden.delta",
+          "role": "object"
+        }
+      ],
+      "claim_type": "textual",
+      "reading_layer": "literal_textual",
+      "grounding_mode": "primary_text",
+      "axes": {
+        "historical_evidence": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-concept-gamma-delta",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 8,
+          "end_byte": 18,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
+      "id": "assertion.golden.indra-concept-delta-alpha",
+      "statement": "Synthetic golden Indra witness for assertion.golden.indra-concept-delta-alpha.",
+      "predicate": {
+        "relation_family": "harmonizes_with",
+        "normalized_operator": "harmonize"
+      },
+      "participants": [
+        {
+          "entity_id": "concept.golden.delta",
+          "role": "subject"
+        },
+        {
+          "entity_id": "concept.golden.alpha",
+          "role": "object"
+        }
+      ],
+      "claim_type": "textual",
+      "reading_layer": "literal_textual",
+      "grounding_mode": "primary_text",
+      "axes": {
+        "historical_evidence": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "creative_potential": "MEDIUM"
+      },
+      "evidence": [
+        {
+          "id": "citation.golden.indra-concept-delta-alpha",
+          "content_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "start_byte": 9,
+          "end_byte": 19,
+          "quoted_text": "Synthetic golden Indra witness.",
+          "language": "und",
+          "temporal_answer": "undetermined",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "work": "Synthetic",
+          "edition": "Synthetic",
+          "manifestation_id": "hm.manifestation.golden-indra-fixture"
+        }
+      ],
+      "interpretation_boundary": "Synthetic only.",
+      "visibility": "private",
+      "rights_class": "ORIGINAL",
+      "public_export_allowed": false,
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "status": "approved",
+      "provenance": {}
+    },
+    {
       "id": "assertion.golden.indra-candidate-bridge",
       "statement": "Synthetic golden Indra witness for assertion.golden.indra-candidate-bridge.",
       "predicate": {

@@ -1,20 +1,36 @@
 # Indra minimum golden fixtures
 
-All material here is synthetic and path-free. `fixtures.json` carries a canon of six approved
-assertions over two synthetic traditions -- Pythagorean ratios (`pythagorean`) and Lullian Figure A
-(`lull`) -- plus one non-approved (`status: candidate`) row that must never count as evidence, a bridge,
-or a relation, whatever it otherwise looks like.
+All material here is synthetic and path-free. `fixtures.json` carries a canon of ten approved
+assertions over two synthetic registry traditions -- Pythagorean ratios (`pythagorean`) and Lullian
+Figure A (`lull`) -- plus a four-node cycle of ordinary, non-registry Concept nodes, plus one
+non-approved (`status: candidate`) row that must never count as evidence, a bridge, or a relation,
+whatever it otherwise looks like.
 
 `assertion.golden.indra-fifth-fourth` and `assertion.golden.indra-fourth-octave` chain
 `ratios.fifth -> ratios.fourth -> ratios.octave` within the Pythagorean tradition, both stated at the
-literal reading layer. `assertion.golden.indra-bridge` is the one approved, academically grounded
-`corresponds_to` assertion spanning `ratios.fifth` and `figure_a.bonitas` -- the sole grounded bridge in
-this canon, stated at a non-literal reading layer, so a mode narrowed to `SOURCE_LITERAL` excludes it.
-`assertion.golden.indra-bonitas-magnitudo` continues on the Lullian side. `ratios.octave` reaches the
-Lullian tradition on its own, but only through `assertion.golden.indra-octave-magnitudo-opposes` (an
-`opposes` relation) and `assertion.golden.indra-fourth-magnitudo-non-academic-correspondence` (a
-`corresponds_to` relation whose grounding is `symbolic_analogical`, not `academic`) -- neither grounds
-anything, so `ratios.octave` has no cross-domain facet of its own.
+literal reading layer -- also a derivable seed-to-target walk for `derive_path`. `assertion.golden.indra-bridge`
+is the one approved, academically grounded `corresponds_to` assertion spanning `ratios.fifth` and
+`figure_a.bonitas` -- the sole *academically* grounded bridge in this canon, stated at a non-literal
+reading layer, so a mode narrowed to `SOURCE_LITERAL` excludes it. `assertion.golden.indra-bonitas-magnitudo`
+continues on the Lullian side. `ratios.octave` reaches the Lullian tradition through two relations of its
+own: `assertion.golden.indra-octave-magnitudo-opposes` (an `opposes` relation, which never grounds a
+bridge whatever its own grounding) and `assertion.golden.indra-fourth-magnitudo-non-academic-correspondence`
+(a `corresponds_to` relation whose grounding is `symbolic_analogical`, not `academic`) -- since the
+bridge gate no longer requires academic grounding, this second relation now grounds a noetic bridge of
+its own once a mode admits it, the positive proof that a non-academic Correspondence can still ground.
+
+`assertion.golden.indra-concept-alpha-beta`, `assertion.golden.indra-concept-beta-gamma`,
+`assertion.golden.indra-concept-gamma-delta` and `assertion.golden.indra-concept-delta-alpha` join four
+ordinary Concept-shaped nodes into a cycle -- `concept.golden.alpha -> concept.golden.beta ->
+concept.golden.gamma -> concept.golden.delta -> concept.golden.alpha` -- none of them registry-shaped (no
+`hm.` prefix), demonstrating that an arbitrary node kind can still be a portal: `concept.golden.alpha`
+co-occurs with `work.golden.concordance` (a canonical `Work` row the loading test inserts directly) in
+the first relation, giving `resolve_contexts` a non-empty context to report even though the node resolves
+no registry family. The seed's own first hop already reaches its two direct neighbours in the cycle,
+`beta` and `delta`; `gamma`, opposite the seed, is two hops away either way round and is what a first
+`expand_bundle` call actually discovers, while a second call from `gamma` discovers nothing new -- both
+of its own relations loop back to already-reached nodes -- and marks each as a cycle rather than
+re-queuing it.
 
 `assertion.golden.indra-candidate-bridge` looks exactly like a second bridge between `ratios.octave` and
 `figure_a.bonitas` -- approved-shaped predicate, academic grounding -- except its own `status` is

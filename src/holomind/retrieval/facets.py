@@ -34,15 +34,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from types import MappingProxyType
+from typing import Literal
 
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 from ..domain.application import NodeFacetBundle
-from ..domain.epistemic import Assertion
+from ..domain.epistemic import Assertion, EpistemicAxes
 from ..domain.identity import CanonicalId, Sha256, content_hash
-from ..domain.vocabularies import EpistemicMode, GraphRelationFamily, NoeticFacet
-from ..epistemic.bridges import _tradition_of, grounds_correspondence, traditions_of
+from ..domain.vocabularies import EpistemicMode, GraphRelationFamily, GroundingMode, NoeticFacet
+from ..epistemic.bridges import _tradition_of, grounds_correspondence, traditions_of, visibility_boundary
 from ..epistemic.modes import view
 from ..mathesis.lens_runtime import LensProjection, _assertion_content_digest
 from ..persistence.database import Database
@@ -51,8 +52,9 @@ from ..persistence.repositories import AssertionRepository, CitationRepository
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True, regex_engine="python-re")
 
 # Bumped whenever the shape of a fact this computation reads from -- never its output alone -- changes,
-# so a stored key can never be mistaken for one produced by a different rule.
-_COMPUTATION_VERSION = "facet-bundle-v1"
+# so a stored key can never be mistaken for one produced by a different rule. Bumped to v2 for the
+# admitted-ids bridge gate, the widened ``CrossDomainFacet`` shape, and progressive expansion.
+_COMPUTATION_VERSION = "facet-bundle-v2"
 
 
 class FacetBudget(BaseModel):
@@ -79,15 +81,38 @@ class LocalRelation(BaseModel):
 
 
 class CrossDomainFacet(BaseModel):
-    """One other tradition reached by a grounded Correspondence bridge, the bridge itself, and the
-    admitted assertions on the other tradition that bridge licenses access to."""
+    """One other context reached by a grounded Correspondence bridge, the bridge's own grounding, facet
+    and axes (byte-identical to the bridge's own), its own interpretation boundary as ``bridge_limits``,
+    and the admitted assertions on the other context that bridge licenses access to -- narrowed to those
+    that do not themselves cross a visibility boundary with the bridge (B3)."""
 
     model_config = _MODEL_CONFIG
 
     tradition: str
+    context_kind: Literal["family", "source", "work", "tradition"]
     noetic_facet: NoeticFacet
+    grounding_mode: GroundingMode
+    axes: EpistemicAxes
+    bridge_limits: str
     bridge_assertion_id: CanonicalId
     evidence_ids: tuple[CanonicalId, ...]
+
+
+class Expansion(BaseModel):
+    """One incremental hop of a bundle's own walk, taken from a node already reached: the admitted
+    relations it discovered, the newly reached nodes among them, every row the mode excluded, and every
+    truncation (a cycle back to an already-visited node, or a budget cap) named rather than silently
+    dropped."""
+
+    model_config = _MODEL_CONFIG
+
+    from_node_id: CanonicalId
+    hop: int = Field(ge=1)
+    relations: tuple[LocalRelation, ...]
+    reached_node_ids: tuple[CanonicalId, ...]
+    excluded: tuple[str, ...]
+    truncation: tuple[str, ...]
+    derivation_key: Sha256
 
 
 class LensFacetEntry(BaseModel):
@@ -114,6 +139,8 @@ class FacetBundle(BaseModel):
     corpus_revision_digest: Sha256
     derivation_key: Sha256
     computation_version: str
+    expansions: tuple[Expansion, ...] = ()
+    visited_node_ids: tuple[CanonicalId, ...] = ()
     lens_facets: Mapping[CanonicalId, LensFacetEntry] = Field(default_factory=dict, validate_default=True)
 
     @field_validator("lens_facets", mode="after")
@@ -156,7 +183,8 @@ def corpus_revision_digest_of(
     return content_hash(payload)
 
 
-def _budget_reason(field: str, limit: int, omitted: int) -> str:
+def budget_reason(field: str, limit: int, omitted: int) -> str:
+    """Shared with ``retrieval.paths``, so both computations name a budget cap that bites the same way."""
     return f"budget: {field} {limit} reached ({omitted} omitted)"
 
 
@@ -290,7 +318,7 @@ def compute_facet_bundle(
         frontier = next_frontier
 
     if reached_hop_limit:
-        refusal_reasons.append(_budget_reason("hops", budget.hops, len(next_frontier)))
+        refusal_reasons.append(budget_reason("hops", budget.hops, len(next_frontier)))
 
     relations: list[LocalRelation] = []
     for assertion_id, assertion in pool.items():
@@ -311,7 +339,7 @@ def compute_facet_bundle(
     if len(relations) > budget.max_relations:
         omitted = len(relations) - budget.max_relations
         relations = relations[: budget.max_relations]
-        refusal_reasons.append(_budget_reason("max_relations", budget.max_relations, omitted))
+        refusal_reasons.append(budget_reason("max_relations", budget.max_relations, omitted))
 
     node_tradition = _tradition_of(node_id)
     facets: list[CrossDomainFacet] = []
@@ -321,6 +349,7 @@ def compute_facet_bundle(
         refusal_reasons.append(f"node id unknown to the canon: no live approved assertion names {node_id}")
     else:
         admitted_assertions = tuple(pool.values())
+        admitted_ids = frozenset(pool)
         other_traditions = sorted(
             traditions_of(
                 participant.entity_id for assertion in admitted_assertions for participant in assertion.participants
@@ -333,12 +362,17 @@ def compute_facet_bundle(
             for tradition in other_traditions:
                 pair = frozenset({node_tradition, tradition})
                 grounding = sorted(
-                    (assertion for assertion in admitted_assertions if grounds_correspondence(assertion, pair)),
+                    (
+                        assertion
+                        for assertion in admitted_assertions
+                        if grounds_correspondence(assertion, pair, admitted_ids=admitted_ids)
+                    ),
                     key=lambda assertion: assertion.id,
                 )
                 if not grounding:
                     refusal_reasons.append(
-                        f"{tradition}: no approved academically grounded Correspondence bridge (B6)"
+                        f"{tradition}: no approved, mode-admitted Correspondence bridge grounds this "
+                        "tradition (B1-B6)"
                     )
                     continue
                 bridge = grounding[0]
@@ -348,12 +382,17 @@ def compute_facet_bundle(
                         for assertion in admitted_assertions
                         if assertion.id != bridge.id
                         and tradition in traditions_of(participant.entity_id for participant in assertion.participants)
+                        and visibility_boundary(bridge, assertion) is None
                     )
                 )
                 facets.append(
                     CrossDomainFacet(
                         tradition=tradition,
+                        context_kind="tradition",
                         noetic_facet=bridge.noetic_facet or "NOT_APPLICABLE",
+                        grounding_mode=bridge.grounding_mode,
+                        axes=bridge.axes,
+                        bridge_limits=bridge.interpretation_boundary,
                         bridge_assertion_id=bridge.id,
                         evidence_ids=evidence_ids,
                     )
@@ -361,7 +400,7 @@ def compute_facet_bundle(
             if len(facets) > budget.max_facets:
                 omitted = len(facets) - budget.max_facets
                 facets = facets[: budget.max_facets]
-                refusal_reasons.append(_budget_reason("max_facets", budget.max_facets, omitted))
+                refusal_reasons.append(budget_reason("max_facets", budget.max_facets, omitted))
 
     corpus_digest = corpus_revision_digest_of(
         pool.values(),
@@ -379,6 +418,149 @@ def compute_facet_bundle(
         corpus_revision_digest=corpus_digest,
         derivation_key=derivation_key,
         computation_version=_COMPUTATION_VERSION,
+        visited_node_ids=tuple(sorted(visited_nodes)),
+    )
+
+
+def _expansion_key(
+    from_node_id: str,
+    hop: int,
+    relations: Sequence[LocalRelation],
+    reached_node_ids: Sequence[str],
+    excluded: Sequence[str],
+    truncation: Sequence[str],
+) -> str:
+    return content_hash(
+        {
+            "from_node_id": from_node_id,
+            "hop": hop,
+            "relations": [relation.model_dump(mode="json") for relation in relations],
+            "reached_node_ids": list(reached_node_ids),
+            "excluded": list(excluded),
+            "truncation": list(truncation),
+            "computation_version": _COMPUTATION_VERSION,
+        }
+    )
+
+
+def expand_bundle(database: Database, bundle: FacetBundle, node_id: str, *, budget: FacetBudget) -> FacetBundle:
+    """Add one incremental expansion layer from ``node_id`` -- the bundle's own node, or a node an
+    earlier expansion already reached -- to ``bundle``. Read-only: every branch below only ever selects
+    from ``assertion``, through ``AssertionRepository`` and one parameterised jsonb-containment query.
+
+    ``node_id`` must be the bundle's own node or already named in ``bundle.visited_node_ids``; a node
+    this bundle has never reached is refused by name, before any SQL is sent, the same way
+    ``attach_lens_projections`` refuses a lens id it cannot place. ``budget.hops`` bounds the total number
+    of expansions a bundle may ever carry (this call would be the ``len(bundle.expansions) + 1``-th); an
+    expansion beyond it is refused by name rather than silently taken. A relation reaching a node
+    ``bundle.visited_node_ids`` already names is kept in ``Expansion.relations`` -- the edge is real -- but
+    is marked ``cycle`` in ``Expansion.truncation`` and the node is never re-queued as newly reached.
+
+    ``corpus_revision_digest`` and ``derivation_key`` cannot be recomputed from ``corpus_revision_digest_of``
+    alone the way ``compute_facet_bundle`` computes them: a bundle carries no history of the assertions its
+    earlier hops or expansions actually consulted, only their derived summary. Both are instead chained --
+    folding the bundle's own prior digest/key together with this expansion's own newly consulted and
+    excluded rows -- so the same uniqueness guarantee holds: a bundle whose expansions differ in any
+    consulted or excluded row, in any order, can never share another bundle's digest or key."""
+    if node_id != bundle.node_id and node_id not in bundle.visited_node_ids:
+        raise ValueError(
+            f"expand_bundle refuses {node_id!r}: neither the bundle's own node nor a node it has reached"
+        )
+    next_hop = len(bundle.expansions) + 1
+    if next_hop > budget.hops:
+        raise ValueError(
+            f"expand_bundle refuses a {next_hop}th expansion: {budget_reason('hops', budget.hops, 1)}"
+        )
+
+    touching = _approved_assertions_touching(database, (node_id,))
+    hop_view = view(touching, bundle.mode)
+    admitted_ids = set(hop_view.evidence_ids)
+    mode_messages = {
+        refusal.assertion_id: refusal.message for refusal in hop_view.refusals if refusal.assertion_id is not None
+    }
+
+    relations: list[LocalRelation] = []
+    reached: set[str] = set()
+    excluded: list[str] = []
+    truncation: list[str] = []
+    consulted: list[Assertion] = []
+    newly_excluded: list[Assertion] = []
+    for assertion in touching:
+        if node_id not in {participant.entity_id for participant in assertion.participants}:
+            continue
+        if assertion.id not in admitted_ids:
+            reason = mode_exclusion_reason(assertion, bundle.mode, mode_messages)
+            excluded.append(f"{assertion.id}: excluded from the walk by mode {bundle.mode!r} ({reason})")
+            newly_excluded.append(assertion)
+            continue
+        consulted.append(assertion)
+        for participant in assertion.participants:
+            if participant.entity_id == node_id:
+                continue
+            relations.append(
+                LocalRelation(
+                    assertion_id=assertion.id,
+                    relation_family=assertion.predicate.relation_family,
+                    other_node_id=participant.entity_id,
+                    hop=next_hop,
+                )
+            )
+            if participant.entity_id in bundle.visited_node_ids:
+                truncation.append(f"cycle: {participant.entity_id} already reached")
+            else:
+                reached.add(participant.entity_id)
+
+    relations.sort(key=lambda relation: (relation.assertion_id, relation.other_node_id))
+    if len(relations) > budget.max_relations:
+        omitted = len(relations) - budget.max_relations
+        relations = relations[: budget.max_relations]
+        kept_other_nodes = {relation.other_node_id for relation in relations}
+        reached &= kept_other_nodes
+        truncation.append(budget_reason("max_relations", budget.max_relations, omitted))
+
+    reached_node_ids = tuple(sorted(reached))
+    excluded_tuple = tuple(sorted(excluded))
+    truncation_tuple = tuple(sorted(set(truncation)))
+
+    expansion = Expansion(
+        from_node_id=node_id,
+        hop=next_hop,
+        relations=tuple(relations),
+        reached_node_ids=reached_node_ids,
+        excluded=excluded_tuple,
+        truncation=truncation_tuple,
+        derivation_key=_expansion_key(
+            node_id, next_hop, relations, reached_node_ids, excluded_tuple, truncation_tuple
+        ),
+    )
+
+    chained_digest = content_hash(
+        {
+            "previous_corpus_revision_digest": bundle.corpus_revision_digest,
+            "expansion_consulted": [
+                _assertion_content_digest(assertion) for assertion in sorted(consulted, key=lambda a: a.id)
+            ],
+            "expansion_excluded": [
+                {"excluded_as": "excluded_by_mode", "content": _assertion_content_digest(assertion)}
+                for assertion in sorted(newly_excluded, key=lambda a: a.id)
+            ],
+        }
+    )
+    chained_key = content_hash(
+        {
+            "previous_derivation_key": bundle.derivation_key,
+            "expansion_derivation_key": expansion.derivation_key,
+            "computation_version": _COMPUTATION_VERSION,
+        }
+    )
+
+    return bundle.model_copy(
+        update={
+            "expansions": bundle.expansions + (expansion,),
+            "visited_node_ids": tuple(sorted(set(bundle.visited_node_ids) | reached)),
+            "corpus_revision_digest": chained_digest,
+            "derivation_key": chained_key,
+        }
     )
 
 

@@ -467,8 +467,13 @@ def _cross_tradition_identity_refusal(
             "tradition cannot be grounded",
         )
     candidate_ids = tuple(projection.provenance) + tuple(projection.correspondence_provenance)
+    # A merged cross-tradition identity keeps its own requirement: only an academically grounded
+    # Correspondence among the admitted pool grounds it. The shared gate is mode-aware for the
+    # meta-topology's facets; the identity merge this rule exists for is never widened by that.
+    admitted_ids = frozenset(assertions_by_id)
     grounded = any(
-        grounds_correspondence(assertions_by_id[assertion_id], traditions)
+        assertions_by_id[assertion_id].grounding_mode == "academic"
+        and grounds_correspondence(assertions_by_id[assertion_id], traditions, admitted_ids=admitted_ids)
         for assertion_id in candidate_ids
         if assertion_id in assertions_by_id
     )
