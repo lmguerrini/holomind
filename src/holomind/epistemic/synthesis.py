@@ -156,7 +156,7 @@ class HolisticSynthesis(BaseModel):
         if len(flattened) != len(set(flattened)):
             raise ValueError("synthesis provenance must be disjoint")
         actual = {facet: tuple(sorted(ids)) for facet, ids in grouped.items()}
-        expected = {facet: tuple(sorted(ids)) for facet, ids in self.readings_by_facet.items()}
+        expected = {facet: tuple(sorted(ids)) for facet, ids in self.readings_by_facet.items() if ids}
         if actual != expected:
             raise ValueError("synthesis provenance must equal readings_by_facet exactly")
         return self
@@ -376,7 +376,7 @@ def compose_synthesis(
         raise ValueError(f"view names an assertion absent from the supplied sequence: {missing_ids[0]!r}")
     contributing = [assertions_by_id[identifier] for identifier in contributing_ids]
 
-    readings_by_facet = {facet: ids for facet, ids in view.readings.items() if ids}
+    readings_by_facet = dict(view.readings)
     readings_by_lens = _readings_by_lens(projections, contributing_ids)
 
     provenance = tuple(
