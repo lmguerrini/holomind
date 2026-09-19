@@ -1,0 +1,522 @@
+{
+  "assertions": [
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "historical",
+      "evidence": [
+        {
+          "content_digest": "41dc0f219c02fa250ce892cdc659e49b7c74d7a9bb2abaecb9fa629a6894dbea",
+          "edition": "Synthetic public edition",
+          "end_byte": 64,
+          "id": "citation.golden.snapshot-context",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-public",
+          "public_export_allowed": true,
+          "quoted_text": "The treatise records this figure within the tradition of change.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "academic",
+      "id": "assertion.golden.snapshot-qian-context",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.qian",
+          "role": "subject"
+        },
+        {
+          "entity_id": "work.golden.snapshot-treatise",
+          "role": "source"
+        },
+        {
+          "entity_id": "tradition.golden.snapshot-changes",
+          "role": "source"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "cites",
+        "relation_family": "cites"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-qian-context.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "HIGH",
+        "historical_evidence": "HIGH",
+        "lens_relevance": "HIGH",
+        "noetic_authority": "HIGH",
+        "perennial_resonance": "HIGH",
+        "symbolic_resonance": "HIGH"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "ebba28e57b5e7678347033dd468ab77ce0717f0ccbc1773af5bd2b6d50639966",
+          "edition": "Synthetic public edition",
+          "end_byte": 40,
+          "id": "citation.golden.snapshot-qian-kun-public",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-public",
+          "public_export_allowed": true,
+          "quoted_text": "Qian and Kun generate the eight figures.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        },
+        {
+          "content_digest": "4c74b4aede450bdb3272dfd6a142b2fab4a44ea2bec6dffe160e47dac1668717",
+          "edition": "Synthetic public edition",
+          "end_byte": 41,
+          "id": "citation.golden.snapshot-qian-kun-private",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-private",
+          "public_export_allowed": false,
+          "quoted_text": "A private research note on the same pair.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-qian-kun",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.qian",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.kun",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-qian-kun.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "3e7f0fa82237bf4cdab4864948c91afa63518d07c707cc9eef92767913591aff",
+          "edition": "Synthetic public edition",
+          "end_byte": 48,
+          "id": "citation.golden.snapshot-kun-zhen",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-public",
+          "public_export_allowed": true,
+          "quoted_text": "Kun transforms toward Zhen by one changing line.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-kun-zhen",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.kun",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.zhen",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "change-line",
+        "relation_family": "manifests_as"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-kun-zhen.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "HIGH"
+      },
+      "claim_type": "interpretive",
+      "evidence": [
+        {
+          "content_digest": "0373233066b2bd9694269a0e49d3c8f969d8b2b8a7c5763ae5082dc72b4a8ca1",
+          "edition": "Synthetic public edition",
+          "end_byte": 68,
+          "id": "citation.golden.snapshot-bridge",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-public",
+          "public_export_allowed": true,
+          "quoted_text": "Qian is read as a symbolic correspondence to the alchemical measure.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "symbolic_analogical",
+      "id": "assertion.golden.snapshot-bridge",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "noetic_facet": "symbolic_analogical",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.qian",
+          "role": "subject"
+        },
+        {
+          "entity_id": "tradition.golden.snapshot-alchemical",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "corresponds_to",
+        "relation_family": "corresponds_to"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "symbolic_allegorical",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-bridge.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "LOW",
+        "historical_evidence": "LOW",
+        "lens_relevance": "LOW",
+        "noetic_authority": "LOW",
+        "perennial_resonance": "LOW",
+        "symbolic_resonance": "LOW"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "bc9ef6b98ac07f68712316aded986cd2a5238318ac6e73809507aca3db7ec36e",
+          "edition": "Synthetic public edition",
+          "end_byte": 79,
+          "id": "citation.golden.snapshot-yin-yang",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-private",
+          "public_export_allowed": false,
+          "quoted_text": "A private-only note relating yin to yang, isolated from the exportable cluster.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-yin-yang-private",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.lines.yin",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.yijing.lines.yang",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-yin-yang-private.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "3d95ef827dad3cdd84f1b06c21cada123d23700154436a54b631f1e87b307a5e",
+          "edition": "Synthetic public edition",
+          "end_byte": 84,
+          "id": "citation.golden.snapshot-superseded",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-superseded-private-v1",
+          "public_export_allowed": false,
+          "quoted_text": "Kan and Gen are read through a manifestation later superseded into public admission.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        },
+        {
+          "content_digest": "1c67e90bbdeaf1a9eee83396fde379aed8c5e3dcca8663c5fee874a330da64c0",
+          "edition": "Synthetic public edition",
+          "end_byte": 79,
+          "id": "citation.golden.snapshot-diverged",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-diverged-private-v1",
+          "public_export_allowed": false,
+          "quoted_text": "Kan and Gen are read through a manifestation superseded by a different witness.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        },
+        {
+          "content_digest": "82ec2fabb65b2cb8254f69ba538b6e8b910eb678c8fa90e1f3a4ad98b02880e0",
+          "edition": "Synthetic public edition",
+          "end_byte": 77,
+          "id": "citation.golden.snapshot-authorised",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-authorised-private",
+          "public_export_allowed": false,
+          "quoted_text": "Kan and Gen are read through a manifestation the founder authorised directly.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        },
+        {
+          "content_digest": "d2070b27d9934c12de071a446caee497a14c0895b4d403108aa69c7da0a8b68a",
+          "edition": "Synthetic public edition",
+          "end_byte": 77,
+          "id": "citation.golden.snapshot-wrong-sha-authorised",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-wrong-sha-authorised-private",
+          "public_export_allowed": false,
+          "quoted_text": "Kan and Gen are read through a manifestation an authorisation entry misnames.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-kan-manifestation-cases",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.kan",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.gen",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-kan-manifestation-cases.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "UNKNOWN",
+        "historical_evidence": "UNKNOWN",
+        "lens_relevance": "UNKNOWN",
+        "noetic_authority": "UNKNOWN",
+        "perennial_resonance": "UNKNOWN",
+        "symbolic_resonance": "UNKNOWN"
+      },
+      "claim_type": "interpretive",
+      "evidence": [],
+      "grounding_mode": "synthetic_research_provisional",
+      "id": "assertion.golden.snapshot-candidate-only",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.yijing.trigrams.zhen",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.yijing.lines.yin",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "opposes",
+        "relation_family": "opposes"
+      },
+      "provenance": {},
+      "public_export_allowed": false,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "RIGHTS_REVIEW_REQUIRED",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-candidate-only.",
+      "status": "candidate",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "private"
+    }
+  ],
+  "candidate_only_ids": [
+    "assertion.golden.snapshot-candidate-only"
+  ],
+  "canonical_records": [
+    {
+      "id": "work.golden.snapshot-treatise",
+      "table": "work"
+    },
+    {
+      "id": "tradition.golden.snapshot-changes",
+      "table": "tradition"
+    },
+    {
+      "id": "tradition.golden.snapshot-alchemical",
+      "table": "tradition"
+    }
+  ],
+  "format": "graph_snapshot_minimum_v1",
+  "manifestation_supersessions": [
+    {
+      "new_id": "hm.manifestation.golden-snapshot-superseded-public-v2",
+      "old_id": "hm.manifestation.golden-snapshot-superseded-private-v1",
+      "public_export_allowed": true,
+      "sha256": "400aa7f5a6fe41fc070d96667e2558b61fc62f09a70fb70863b76b0a10338b62"
+    },
+    {
+      "new_id": "hm.manifestation.golden-snapshot-diverged-public-v2",
+      "old_id": "hm.manifestation.golden-snapshot-diverged-private-v1",
+      "public_export_allowed": true,
+      "sha256": "7b3d8634c6acca6468007180e2c5bc40386a9c10d24367975e5712841b57ef9c"
+    }
+  ],
+  "manifestations": [
+    {
+      "id": "hm.manifestation.golden-snapshot-public",
+      "public_export_allowed": true,
+      "sha256": "f8ecec9eb79c23c7db38c455581f1084d3a895005257b6f573070f45b9d4f86b"
+    },
+    {
+      "id": "hm.manifestation.golden-snapshot-private",
+      "public_export_allowed": false,
+      "sha256": "e1655fc03a91945d5ba227e32a0fa01bc964ba6c270d242fc940acc50a637ad1"
+    },
+    {
+      "id": "hm.manifestation.golden-snapshot-superseded-private-v1",
+      "public_export_allowed": false,
+      "sha256": "400aa7f5a6fe41fc070d96667e2558b61fc62f09a70fb70863b76b0a10338b62"
+    },
+    {
+      "id": "hm.manifestation.golden-snapshot-diverged-private-v1",
+      "public_export_allowed": false,
+      "sha256": "19910ad4193e81663973494a30cee673bc50285de7db2342280548f7965c4d8d"
+    },
+    {
+      "id": "hm.manifestation.golden-snapshot-authorised-private",
+      "public_export_allowed": false,
+      "sha256": "5a798a56677bf94e7704c91837755f56daaf42503a5b0fd527fddd00afbd1157"
+    },
+    {
+      "id": "hm.manifestation.golden-snapshot-wrong-sha-authorised-private",
+      "public_export_allowed": false,
+      "sha256": "6cec1a9f13d59f013f07087ffaf062b1a1400c8d12440c7d984089e9ead9da6a"
+    }
+  ],
+  "synthetic": true
+}

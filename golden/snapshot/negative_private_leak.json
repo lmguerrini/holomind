@@ -1,0 +1,1191 @@
+{
+  "accessibility": {
+    "reduced_motion_path": "0b32b960d7918d5cfe71703353f9c2199fcea71b8e4fa236972f9a1549f73aac",
+    "text_equivalent": "Precomputed snapshot under COMPARATIVE. Seeds: hm.primitive.yijing.trigrams.qian. Nodes: 25. Relations: 22. Omitted private evidence: 1 (assertions: 0, citations: 1). Relations outside this dataset, omitted: 0. Layer 2 truncated: expansion budget of 2 rounds exhausted."
+  },
+  "lens_states": [
+    {
+      "activation_reason": "no admitted seed reference to its primitive sets (bruno.wheels), operator sets (bruno.memory) or topologies (hm.topology.bruno-rotating-wheels, hm.topology.bruno-symbolic-memory)",
+      "emphasis": {},
+      "lens_id": "hm.lens.brunian-memory",
+      "membership": [],
+      "version": "1"
+    },
+    {
+      "activation_reason": "no admitted seed reference to its primitive sets (lull.figure_a), operator sets (lull.figure_t) or topologies (hm.topology.lull-rotating-wheel, hm.topology.lull-relational-wheel)",
+      "emphasis": {},
+      "lens_id": "hm.lens.lullian-combinatory",
+      "membership": [],
+      "version": "1"
+    },
+    {
+      "activation_reason": "no admitted seed reference to its primitive sets (pythagorean.ratios), operator sets (pythagorean.ratios) or topologies (hm.topology.pythagorean-harmonic-ratio, hm.topology.pythagorean-musical-table)",
+      "emphasis": {},
+      "lens_id": "hm.lens.pythagorean-harmony",
+      "membership": [],
+      "version": "1"
+    },
+    {
+      "activation_reason": "matched hm.primitive.yijing.trigrams.kun, hm.primitive.yijing.trigrams.qian, hm.primitive.yijing.trigrams.zhen",
+      "emphasis": {
+        "hm.primitive.yijing.trigrams.kun": 1.0,
+        "hm.primitive.yijing.trigrams.qian": 1.0,
+        "hm.primitive.yijing.trigrams.zhen": 0.66,
+        "tradition.golden.snapshot-alchemical": 0.66,
+        "tradition.golden.snapshot-changes": 0.66,
+        "work.golden.snapshot-treatise": 0.66
+      },
+      "lens_id": "hm.lens.yijing-transformation",
+      "membership": [
+        "hm.primitive.yijing.trigrams.kun",
+        "hm.primitive.yijing.trigrams.qian",
+        "hm.primitive.yijing.trigrams.zhen",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:001",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:010",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:100",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:000",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:101",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:110",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:011",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:101",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:110",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:000",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:001",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:010",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:011",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:100",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:101",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:110",
+        "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:111",
+        "tradition.golden.snapshot-alchemical",
+        "tradition.golden.snapshot-changes",
+        "work.golden.snapshot-treatise"
+      ],
+      "version": "1"
+    }
+  ],
+  "paths": [
+    {
+      "citations": [
+        "citation.golden.snapshot-kun-zhen",
+        "citation.golden.snapshot-qian-kun-public"
+      ],
+      "id": "0b32b960d7918d5cfe71703353f9c2199fcea71b8e4fa236972f9a1549f73aac",
+      "narration": "CURATED \u2014 Yi Jing ascent: hm.primitive.yijing.trigrams.qian -> hm.primitive.yijing.trigrams.kun -> hm.primitive.yijing.trigrams.zhen",
+      "ordered_node_ids": [
+        "hm.primitive.yijing.trigrams.qian",
+        "hm.primitive.yijing.trigrams.kun",
+        "hm.primitive.yijing.trigrams.zhen"
+      ],
+      "relations": [
+        "assertion.golden.snapshot-qian-kun",
+        "assertion.golden.snapshot-kun-zhen"
+      ],
+      "title": "Yi Jing ascent"
+    },
+    {
+      "citations": [
+        "citation.golden.snapshot-kun-zhen",
+        "citation.golden.snapshot-qian-kun-public"
+      ],
+      "id": "9dbc79de7f4b92a24df1baca0286a0427df62f93636b983f930384ce0525d7cd",
+      "narration": "DERIVED \u2014 Derived Yi Jing ascent: hm.primitive.yijing.trigrams.qian -> hm.primitive.yijing.trigrams.kun -> hm.primitive.yijing.trigrams.zhen (hops <= 6, nodes <= 64)",
+      "ordered_node_ids": [
+        "hm.primitive.yijing.trigrams.qian",
+        "hm.primitive.yijing.trigrams.kun",
+        "hm.primitive.yijing.trigrams.zhen"
+      ],
+      "relations": [
+        "assertion.golden.snapshot-qian-kun",
+        "assertion.golden.snapshot-kun-zhen"
+      ],
+      "title": "Derived Yi Jing ascent"
+    }
+  ],
+  "presentation": {
+    "camera_presets": [
+      {
+        "id": "overview",
+        "label": "Overview",
+        "position": [
+          4006,
+          4755,
+          4799
+        ],
+        "target": [
+          -586,
+          163,
+          207
+        ]
+      }
+    ],
+    "layout_seed": 7,
+    "node_positions": {
+      "hm.operator.yijing.transformations.change-line": [
+        -1407,
+        -169,
+        1458
+      ],
+      "hm.operator.yijing.transformations.generate-by-doubling": [
+        -1032,
+        820,
+        1130
+      ],
+      "hm.primitive.yijing.trigrams.kun": [
+        -1589,
+        137,
+        -658
+      ],
+      "hm.primitive.yijing.trigrams.qian": [
+        -65,
+        -1408,
+        1765
+      ],
+      "hm.primitive.yijing.trigrams.zhen": [
+        -1885,
+        774,
+        1705
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:001": [
+        -952,
+        -188,
+        276
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:010": [
+        1704,
+        2036,
+        -1300
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:100": [
+        -614,
+        -831,
+        -1429
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:000": [
+        -1576,
+        -1967,
+        -742
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:101": [
+        -1787,
+        -1674,
+        1069
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:110": [
+        693,
+        -195,
+        1652
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:011": [
+        -1754,
+        812,
+        1755
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:101": [
+        -1935,
+        412,
+        -316
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:110": [
+        -1082,
+        160,
+        -85
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:000": [
+        -566,
+        2013,
+        570
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:001": [
+        52,
+        1588,
+        887
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:010": [
+        1706,
+        -1948,
+        -437
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:011": [
+        -1645,
+        785,
+        -996
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:100": [
+        -744,
+        -800,
+        1772
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:101": [
+        -1703,
+        1646,
+        -1150
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:110": [
+        -1881,
+        -297,
+        -1269
+      ],
+      "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:111": [
+        -396,
+        1573,
+        1645
+      ],
+      "tradition.golden.snapshot-alchemical": [
+        1619,
+        275,
+        141
+      ],
+      "tradition.golden.snapshot-changes": [
+        1014,
+        898,
+        -1832
+      ],
+      "work.golden.snapshot-treatise": [
+        1177,
+        -374,
+        -434
+      ]
+    },
+    "visible_clusters": [
+      {
+        "id": "bridge:tradition:tradition.golden.snapshot-alchemical",
+        "label": "tradition tradition.golden.snapshot-alchemical (symbolic_analogical, symbolic_analogical)",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.qian",
+          "tradition.golden.snapshot-alchemical"
+        ]
+      },
+      {
+        "id": "context:family:yijing",
+        "label": "family yijing",
+        "node_ids": [
+          "hm.operator.yijing.transformations.change-line",
+          "hm.operator.yijing.transformations.generate-by-doubling",
+          "hm.primitive.yijing.trigrams.kun",
+          "hm.primitive.yijing.trigrams.qian",
+          "hm.primitive.yijing.trigrams.zhen"
+        ]
+      },
+      {
+        "id": "context:family:yijing.transformations",
+        "label": "family yijing.transformations",
+        "node_ids": [
+          "hm.operator.yijing.transformations.change-line",
+          "hm.operator.yijing.transformations.generate-by-doubling"
+        ]
+      },
+      {
+        "id": "context:family:yijing.trigrams",
+        "label": "family yijing.trigrams",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.kun",
+          "hm.primitive.yijing.trigrams.qian",
+          "hm.primitive.yijing.trigrams.zhen"
+        ]
+      },
+      {
+        "id": "context:tradition:tradition.golden.snapshot-alchemical",
+        "label": "tradition tradition.golden.snapshot-alchemical",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.qian",
+          "tradition.golden.snapshot-alchemical"
+        ]
+      },
+      {
+        "id": "context:tradition:tradition.golden.snapshot-changes",
+        "label": "tradition tradition.golden.snapshot-changes",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.qian",
+          "tradition.golden.snapshot-changes",
+          "work.golden.snapshot-treatise"
+        ]
+      },
+      {
+        "id": "context:work:work.golden.snapshot-treatise",
+        "label": "work work.golden.snapshot-treatise",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.qian",
+          "tradition.golden.snapshot-changes",
+          "work.golden.snapshot-treatise"
+        ]
+      },
+      {
+        "id": "expansion:hm.primitive.yijing.trigrams.qian:1",
+        "label": "expansion of hm.primitive.yijing.trigrams.qian at layer 1",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.kun",
+          "hm.primitive.yijing.trigrams.qian",
+          "tradition.golden.snapshot-alchemical",
+          "tradition.golden.snapshot-changes",
+          "work.golden.snapshot-treatise"
+        ]
+      },
+      {
+        "id": "expansion:hm.primitive.yijing.trigrams.qian:2",
+        "label": "expansion of hm.primitive.yijing.trigrams.qian at layer 2 (layer truncated)",
+        "node_ids": [
+          "hm.primitive.yijing.trigrams.zhen"
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "corpus_revision_id": "f51a2329443a2d1b03cb3fc892dcdaedb52f17a5a7e7f5dc2ff9b53c5da824c2",
+    "created_at": "2020-05-24T02:34:17Z",
+    "derivation_key": "6431052e68ad553c7f5da461766b01ba6869b9be7bdf157fb2e4e9e0e49b9e68",
+    "digest": "d931b8e43676c9de246d3a48c3923c207bf5a1bdd77868198511616962df45db",
+    "generator_version": "holomind-graph-snapshot-projector-1",
+    "holomind_run_ref": "cc6b63419875b6f3d16eba692124392b8e19228fce5660ac23554a67d9a84adc",
+    "omitted_private_evidence_count": 1,
+    "producer": "PLAN_A_HOLOMIND",
+    "public_export_allowed": true
+  },
+  "schema_version": "1.0",
+  "semantic": {
+    "assertions": [
+      {
+        "claim_type": "interpretive",
+        "epistemic_axes": {
+          "creative_potential": "MEDIUM",
+          "historical_evidence": "MEDIUM",
+          "lens_relevance": "MEDIUM",
+          "noetic_authority": "MEDIUM",
+          "perennial_resonance": "MEDIUM",
+          "symbolic_resonance": "HIGH"
+        },
+        "evidence": [
+          "citation.golden.snapshot-bridge"
+        ],
+        "grounding_mode": "symbolic_analogical",
+        "id": "assertion.golden.snapshot-bridge",
+        "interpretation_boundary": "Synthetic only; no historical claim is made.",
+        "noetic_facet": "symbolic_analogical",
+        "reading_layer": "symbolic_allegorical",
+        "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-bridge.",
+        "status": "approved",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        }
+      },
+      {
+        "claim_type": "textual",
+        "epistemic_axes": {
+          "creative_potential": "MEDIUM",
+          "historical_evidence": "MEDIUM",
+          "lens_relevance": "MEDIUM",
+          "noetic_authority": "MEDIUM",
+          "perennial_resonance": "MEDIUM",
+          "symbolic_resonance": "MEDIUM"
+        },
+        "evidence": [
+          "citation.golden.snapshot-kun-zhen"
+        ],
+        "grounding_mode": "primary_text",
+        "id": "assertion.golden.snapshot-kun-zhen",
+        "interpretation_boundary": "Synthetic only; no historical claim is made.",
+        "reading_layer": "literal_textual",
+        "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-kun-zhen.",
+        "status": "approved",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        }
+      },
+      {
+        "claim_type": "historical",
+        "epistemic_axes": {
+          "creative_potential": "MEDIUM",
+          "historical_evidence": "MEDIUM",
+          "lens_relevance": "MEDIUM",
+          "noetic_authority": "MEDIUM",
+          "perennial_resonance": "MEDIUM",
+          "symbolic_resonance": "MEDIUM"
+        },
+        "evidence": [
+          "citation.golden.snapshot-context"
+        ],
+        "grounding_mode": "academic",
+        "id": "assertion.golden.snapshot-qian-context",
+        "interpretation_boundary": "Synthetic only; no historical claim is made.",
+        "reading_layer": "literal_textual",
+        "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-qian-context.",
+        "status": "approved",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        }
+      },
+      {
+        "claim_type": "textual",
+        "epistemic_axes": {
+          "creative_potential": "HIGH",
+          "historical_evidence": "HIGH",
+          "lens_relevance": "HIGH",
+          "noetic_authority": "HIGH",
+          "perennial_resonance": "HIGH",
+          "symbolic_resonance": "HIGH"
+        },
+        "evidence": [
+          "citation.golden.snapshot-qian-kun-public"
+        ],
+        "grounding_mode": "primary_text",
+        "id": "assertion.golden.snapshot-qian-kun",
+        "interpretation_boundary": "Synthetic only; no historical claim is made.",
+        "reading_layer": "literal_textual",
+        "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-qian-kun.",
+        "status": "approved",
+        "temporal": {
+          "temporal_answer": "undetermined"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "hm.operator.yijing.transformations.change-line",
+        "kind": "operator",
+        "label": "hm.operator.yijing.transformations.change-line",
+        "lens_membership": [],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "hm.operator.yijing.transformations.generate-by-doubling",
+        "kind": "operator",
+        "label": "hm.operator.yijing.transformations.generate-by-doubling",
+        "lens_membership": [],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "HIGH",
+            "historical_evidence": "HIGH",
+            "lens_relevance": "HIGH",
+            "noetic_authority": "HIGH",
+            "perennial_resonance": "HIGH",
+            "symbolic_resonance": "HIGH"
+          },
+          "status": "verified_primary"
+        },
+        "id": "hm.primitive.yijing.trigrams.kun",
+        "kind": "primitive",
+        "label": "hm.primitive.yijing.trigrams.kun",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "HIGH",
+            "historical_evidence": "HIGH",
+            "lens_relevance": "HIGH",
+            "noetic_authority": "HIGH",
+            "perennial_resonance": "HIGH",
+            "symbolic_resonance": "HIGH"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "hm.primitive.yijing.trigrams.qian",
+        "kind": "primitive",
+        "label": "hm.primitive.yijing.trigrams.qian",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "MEDIUM",
+            "historical_evidence": "MEDIUM",
+            "lens_relevance": "MEDIUM",
+            "noetic_authority": "MEDIUM",
+            "perennial_resonance": "MEDIUM",
+            "symbolic_resonance": "MEDIUM"
+          },
+          "status": "verified_primary"
+        },
+        "id": "hm.primitive.yijing.trigrams.zhen",
+        "kind": "primitive",
+        "label": "hm.primitive.yijing.trigrams.zhen",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:001",
+        "kind": "figure",
+        "label": "001",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:010",
+        "kind": "figure",
+        "label": "010",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:100",
+        "kind": "figure",
+        "label": "100",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:000",
+        "kind": "figure",
+        "label": "000",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:101",
+        "kind": "figure",
+        "label": "101",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:110",
+        "kind": "figure",
+        "label": "110",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:011",
+        "kind": "figure",
+        "label": "011",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:101",
+        "kind": "figure",
+        "label": "101",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:110",
+        "kind": "figure",
+        "label": "110",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:000",
+        "kind": "figure",
+        "label": "000",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:001",
+        "kind": "figure",
+        "label": "001",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:010",
+        "kind": "figure",
+        "label": "010",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:011",
+        "kind": "figure",
+        "label": "011",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:100",
+        "kind": "figure",
+        "label": "100",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:101",
+        "kind": "figure",
+        "label": "101",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:110",
+        "kind": "figure",
+        "label": "110",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "UNKNOWN",
+            "historical_evidence": "UNKNOWN",
+            "lens_relevance": "UNKNOWN",
+            "noetic_authority": "UNKNOWN",
+            "perennial_resonance": "UNKNOWN",
+            "symbolic_resonance": "UNKNOWN"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:111",
+        "kind": "figure",
+        "label": "111",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "MEDIUM",
+            "historical_evidence": "MEDIUM",
+            "lens_relevance": "MEDIUM",
+            "noetic_authority": "MEDIUM",
+            "perennial_resonance": "MEDIUM",
+            "symbolic_resonance": "HIGH"
+          },
+          "status": "synthetic_or_design_hypothesis"
+        },
+        "id": "tradition.golden.snapshot-alchemical",
+        "kind": "tradition",
+        "label": "tradition.golden.snapshot-alchemical",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "MEDIUM",
+            "historical_evidence": "MEDIUM",
+            "lens_relevance": "MEDIUM",
+            "noetic_authority": "MEDIUM",
+            "perennial_resonance": "MEDIUM",
+            "symbolic_resonance": "MEDIUM"
+          },
+          "status": "verified_secondary"
+        },
+        "id": "tradition.golden.snapshot-changes",
+        "kind": "tradition",
+        "label": "tradition.golden.snapshot-changes",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      },
+      {
+        "epistemic": {
+          "epistemic_axes": {
+            "creative_potential": "MEDIUM",
+            "historical_evidence": "MEDIUM",
+            "lens_relevance": "MEDIUM",
+            "noetic_authority": "MEDIUM",
+            "perennial_resonance": "MEDIUM",
+            "symbolic_resonance": "MEDIUM"
+          },
+          "status": "verified_secondary"
+        },
+        "id": "work.golden.snapshot-treatise",
+        "kind": "work",
+        "label": "work.golden.snapshot-treatise",
+        "lens_membership": [
+          "hm.lens.yijing-transformation"
+        ],
+        "public_export_allowed": true
+      }
+    ],
+    "relations": [
+      {
+        "claim_type": "interpretive",
+        "family": "corresponds_to",
+        "grounding_mode": "symbolic_analogical",
+        "id": "assertion.golden.snapshot-bridge",
+        "source": "hm.primitive.yijing.trigrams.qian",
+        "target": "tradition.golden.snapshot-alchemical"
+      },
+      {
+        "claim_type": "textual",
+        "family": "manifests_as",
+        "grounding_mode": "primary_text",
+        "id": "assertion.golden.snapshot-kun-zhen",
+        "source": "hm.primitive.yijing.trigrams.kun",
+        "target": "hm.primitive.yijing.trigrams.zhen"
+      },
+      {
+        "claim_type": "historical",
+        "family": "cites",
+        "grounding_mode": "academic",
+        "id": "assertion.golden.snapshot-qian-context:0",
+        "n_ary_configuration_ref": "assertion.golden.snapshot-qian-context",
+        "source": "hm.primitive.yijing.trigrams.qian",
+        "target": "work.golden.snapshot-treatise"
+      },
+      {
+        "claim_type": "historical",
+        "family": "cites",
+        "grounding_mode": "academic",
+        "id": "assertion.golden.snapshot-qian-context:1",
+        "n_ary_configuration_ref": "assertion.golden.snapshot-qian-context",
+        "source": "work.golden.snapshot-treatise",
+        "target": "tradition.golden.snapshot-changes"
+      },
+      {
+        "claim_type": "textual",
+        "family": "combines_with",
+        "grounding_mode": "primary_text",
+        "id": "assertion.golden.snapshot-qian-kun",
+        "source": "hm.primitive.yijing.trigrams.qian",
+        "target": "hm.primitive.yijing.trigrams.kun"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:001",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:001"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:010",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:010"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:100",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:000:100"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:000",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:000"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:101",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:101"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:110",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:100:110"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:011",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:011"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:101",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:101"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:110",
+        "source": "hm.operator.yijing.transformations.change-line",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.change-line:111:110"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:000",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:000"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:001",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:001"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:010",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:010"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:011",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:011"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:100",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:100"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:101",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:101"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:110",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:110"
+      },
+      {
+        "claim_type": "mathematical",
+        "family": "encodes",
+        "grounding_mode": "formal_computation",
+        "id": "encodes:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:111",
+        "source": "hm.operator.yijing.transformations.generate-by-doubling",
+        "target": "result:hm.lens.yijing-transformation:hm.operator.yijing.transformations.generate-by-doubling:0+1:111"
+      }
+    ],
+    "source_references": [
+      {
+        "edition": "Synthetic public edition",
+        "id": "citation.golden.snapshot-bridge",
+        "language": "en",
+        "licence_id": "project_owned",
+        "locator": {
+          "content_digest": "0373233066b2bd9694269a0e49d3c8f969d8b2b8a7c5763ae5082dc72b4a8ca1",
+          "end_byte": 68,
+          "kind": "byte_range",
+          "quoted_span": "Qian is read as a symbolic correspondence to the alchemical measure.",
+          "start_byte": 0
+        },
+        "manifestation_id": "hm.manifestation.golden-snapshot-public",
+        "public_export_allowed": false,
+        "rights_class": "ORIGINAL",
+        "work": "Synthetic golden snapshot treatise"
+      },
+      {
+        "edition": "Synthetic public edition",
+        "id": "citation.golden.snapshot-context",
+        "language": "en",
+        "licence_id": "project_owned",
+        "locator": {
+          "content_digest": "41dc0f219c02fa250ce892cdc659e49b7c74d7a9bb2abaecb9fa629a6894dbea",
+          "end_byte": 64,
+          "kind": "byte_range",
+          "quoted_span": "The treatise records this figure within the tradition of change.",
+          "start_byte": 0
+        },
+        "manifestation_id": "hm.manifestation.golden-snapshot-public",
+        "public_export_allowed": true,
+        "rights_class": "ORIGINAL",
+        "work": "Synthetic golden snapshot treatise"
+      },
+      {
+        "edition": "Synthetic public edition",
+        "id": "citation.golden.snapshot-kun-zhen",
+        "language": "en",
+        "licence_id": "project_owned",
+        "locator": {
+          "content_digest": "3e7f0fa82237bf4cdab4864948c91afa63518d07c707cc9eef92767913591aff",
+          "end_byte": 48,
+          "kind": "byte_range",
+          "quoted_span": "Kun transforms toward Zhen by one changing line.",
+          "start_byte": 0
+        },
+        "manifestation_id": "hm.manifestation.golden-snapshot-public",
+        "public_export_allowed": true,
+        "rights_class": "ORIGINAL",
+        "work": "Synthetic golden snapshot treatise"
+      },
+      {
+        "edition": "Synthetic public edition",
+        "id": "citation.golden.snapshot-qian-kun-public",
+        "language": "en",
+        "licence_id": "project_owned",
+        "locator": {
+          "content_digest": "ebba28e57b5e7678347033dd468ab77ce0717f0ccbc1773af5bd2b6d50639966",
+          "end_byte": 40,
+          "kind": "byte_range",
+          "quoted_span": "Qian and Kun generate the eight figures.",
+          "start_byte": 0
+        },
+        "manifestation_id": "hm.manifestation.golden-snapshot-public",
+        "public_export_allowed": true,
+        "rights_class": "ORIGINAL",
+        "work": "Synthetic golden snapshot treatise"
+      }
+    ]
+  },
+  "snapshot_id": "holomind-snapshot-6431052e68ad553c7f5da461766b01ba"
+}

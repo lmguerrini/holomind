@@ -1,0 +1,30 @@
+{
+  "budgets": {
+    "derive_hops": 6,
+    "derive_max_nodes": 64,
+    "expansion_layers": 2,
+    "facet_max_facets": 8,
+    "facet_max_relations": 64,
+    "max_nodes": 500,
+    "max_relations": 1000,
+    "max_results_per_lens": 20
+  },
+  "bundle_derivation_keys": {
+    "hm.primitive.yijing.trigrams.qian": "e26739a66b4cd241ee3cda9b0487e25def03487580788bdac49728586d1664d9"
+  },
+  "corpus_revision_digest": "f51a2329443a2d1b03cb3fc892dcdaedb52f17a5a7e7f5dc2ff9b53c5da824c2",
+  "digest": "cc6b63419875b6f3d16eba692124392b8e19228fce5660ac23554a67d9a84adc",
+  "generator_version": "holomind-graph-snapshot-projector-1",
+  "lens_plan_derivation_key": "c4260752c9d2fc20ac8bf6f4dc613bfd1c1abb77ac174ac5aa8d99326423b1fe",
+  "mode_requested": "COMPARATIVE",
+  "mode_resolved": "COMPARATIVE",
+  "omitted_private_evidence_count": 1,
+  "path_derivation_keys": {
+    "Derived Yi Jing ascent": "9dbc79de7f4b92a24df1baca0286a0427df62f93636b983f930384ce0525d7cd",
+    "Yi Jing ascent": "0b32b960d7918d5cfe71703353f9c2199fcea71b8e4fa236972f9a1549f73aac"
+  },
+  "registries_digest": "de472ea495ef76c09485e5c49cf9d33138ef836b39e12e38c304719f4536870b",
+  "seeds": [
+    "hm.primitive.yijing.trigrams.qian"
+  ]
+}

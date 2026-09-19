@@ -1,0 +1,25 @@
+{
+  "snapshots": [
+    {
+      "digest": "6535f5bbacb4248b82128eee3a04bc2c1b1740116afb7a08294516f5a9e02990",
+      "id": "golden-snapshot",
+      "path": "golden/snapshot/expected_document.json",
+      "producer": "PLAN_A_HOLOMIND",
+      "verifier": "accept"
+    },
+    {
+      "digest": "d931b8e43676c9de246d3a48c3923c207bf5a1bdd77868198511616962df45db",
+      "id": "golden-snapshot-negative-private-leak",
+      "path": "golden/snapshot/negative_private_leak.json",
+      "producer": "PLAN_A_HOLOMIND",
+      "verifier": "refuse"
+    },
+    {
+      "digest": "185a112d9847842a7e02ee5310e1fff41bf9b09acd3bf36581c0f2d4e70aafb5",
+      "id": "golden-snapshot-negative-mixed-producer",
+      "path": "golden/snapshot/negative_mixed_producer.json",
+      "producer": "PLAN_B_CURATED",
+      "verifier": "refuse"
+    }
+  ]
+}
