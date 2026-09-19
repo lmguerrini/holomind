@@ -136,6 +136,25 @@ def test_grounds_correspondence_requires_approved_academic_corresponds_to_reachi
     assert grounds_correspondence(narrower_reach, _TRADITIONS) is False
 
 
+def test_grounds_correspondence_refuses_a_singleton_or_empty_tradition_set() -> None:
+    """A ``traditions`` argument naming fewer than two traditions is never a cross-tradition merge to
+    ground, whatever the assertion itself reaches."""
+    grounded = _bridge("bridge.singleton", status="approved")
+    assert grounds_correspondence(grounded, frozenset({"alpha"})) is False
+    assert grounds_correspondence(grounded, frozenset()) is False
+
+
+def test_grounds_correspondence_refuses_participants_confined_to_one_tradition() -> None:
+    """An assertion whose own participants never leave one tradition cannot reach a pair of traditions,
+    however the caller's ``traditions`` argument is shaped."""
+    single_tradition_participants = (
+        Participant(entity_id="hm.primitive.alpha.ratios.one", role="subject"),
+        Participant(entity_id="hm.primitive.alpha.ratios.two", role="object"),
+    )
+    confined = _bridge("bridge.confined", status="approved", participants=single_tradition_participants)
+    assert grounds_correspondence(confined, _TRADITIONS) is False
+
+
 def test_grounds_correspondence_refuses_a_non_academic_cross_tradition_identity_operator() -> None:
     """A ``corresponds_to`` assertion carrying an identity-like operator across more than one entity is
     also subject to B6: academic grounding is what makes it a bridge, not the relation family alone."""

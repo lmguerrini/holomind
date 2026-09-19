@@ -1,9 +1,11 @@
 """``Path``: an ordered walk over canonical nodes, joined only by approved relations under one mode.
 
-``build_path`` verifies every consecutive pair of ``ordered_node_ids`` through an approved assertion
-admitted by ``epistemic.modes.view`` under the caller's mode; a pair joined by no such assertion --
-whether none exists at all, or only a non-approved or mode-excluded row does -- is refused by name
-(``PathRefused``), never bridged by similarity or by an unapproved relation. When several admitted
+``build_path`` refuses ``ordered_node_ids`` naming fewer than two nodes, or any consecutive pair of
+identical node ids, by name and before any SQL is sent -- there is no walk to take and no relation could
+ever join a node to itself without inventing one. Every remaining consecutive pair is then verified
+through an approved assertion admitted by ``epistemic.modes.view`` under the caller's mode; a pair joined
+by no such assertion -- whether none exists at all, or only a non-approved or mode-excluded row does --
+is refused by name (``PathRefused``), never bridged by similarity or by an unapproved relation. When several admitted
 assertions join one pair, the lowest assertion id is chosen (frozen decision), and every other row that
 joined the pair but was not admitted is recorded on ``limits.refused_expansions``, named with its own
 status -- transparency, never a silent drop. Citations and evidence nodes come from the chosen
@@ -89,11 +91,17 @@ class Path(BaseModel):
 
 
 class PathRefused(Exception):
-    """A consecutive pair with no admitted approved relation: ``status`` names what the only joining
-    row(s) actually carried, or is ``None`` when no row joins the pair at all."""
+    """A consecutive pair with no admitted approved relation, or a degenerate ``ordered_node_ids`` input
+    refused before any SQL is ever sent: ``status`` names what the only joining row(s) actually carried,
+    is ``None`` when no row joins the pair at all, or names the input defect itself (``"too_short"`` for
+    fewer than two nodes, ``"repeated_node"`` for a consecutive pair of identical node ids)."""
 
-    def __init__(self, from_node: str, to_node: str, status: str | None) -> None:
-        if status is None:
+    def __init__(self, from_node: str | None, to_node: str | None, status: str | None) -> None:
+        if status == "too_short":
+            detail = "ordered_node_ids must name at least two nodes"
+        elif status == "repeated_node":
+            detail = f"{from_node!r} repeats itself as the next node in the path"
+        elif status is None:
             detail = f"no relation joins {from_node!r} and {to_node!r}"
         else:
             detail = f"{from_node!r} and {to_node!r} are joined only by a {status!r} row, never an approved relation"
@@ -154,6 +162,12 @@ def build_path(
 ) -> Path:
     """Read-only: every branch below only ever selects from ``assertion``, through
     ``AssertionRepository`` and one parameterised jsonb-containment query -- nothing here writes."""
+    if len(ordered_node_ids) < 2:
+        raise PathRefused(None, None, "too_short")
+    for from_node, to_node in pairwise(ordered_node_ids):
+        if from_node == to_node:
+            raise PathRefused(from_node, to_node, "repeated_node")
+
     repository = AssertionRepository(database, CitationRepository(database))
     relations: list[PathRelation] = []
     consulted: list[Assertion] = []

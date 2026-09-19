@@ -108,11 +108,15 @@ def traditions_of(entity_ids: Iterable[str]) -> frozenset[str]:
 
 
 def grounds_correspondence(assertion: Assertion, traditions: frozenset[str]) -> bool:
-    """``assertion`` grounds a merge across ``traditions`` only when it is itself an approved,
-    academically grounded Correspondence -- ``predicate.relation_family == "corresponds_to"`` -- not
-    itself refused by this module's own cross-tradition-identity check, and reaching every named
-    tradition. Any other relation family (an ``opposes`` assertion, most concretely) grounds nothing,
-    however approved or academic it otherwise is."""
+    """``assertion`` grounds a merge across ``traditions`` only when ``traditions`` itself names at least
+    two traditions (a singleton or empty set is never a cross-tradition merge to ground), ``assertion``
+    is itself an approved, academically grounded Correspondence -- ``predicate.relation_family ==
+    "corresponds_to"`` -- not itself refused by this module's own cross-tradition-identity check, and its
+    own participants span at least two traditions and reach every named one. Any other relation family
+    (an ``opposes`` assertion, most concretely) grounds nothing, however approved or academic it
+    otherwise is."""
+    if len(traditions) < 2:
+        return False
     if assertion.status != "approved" or assertion.grounding_mode != "academic":
         return False
     if assertion.predicate.relation_family != "corresponds_to":
@@ -120,4 +124,6 @@ def grounds_correspondence(assertion: Assertion, traditions: frozenset[str]) -> 
     if cross_tradition_identity_without_academic(assertion) is not None:
         return False
     entity_traditions = traditions_of(participant.entity_id for participant in assertion.participants)
+    if len(entity_traditions) < 2:
+        return False
     return traditions <= entity_traditions

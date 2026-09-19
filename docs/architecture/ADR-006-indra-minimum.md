@@ -35,12 +35,13 @@ tradition and is never guessed at.
 
 `retrieval.facets.compute_facet_bundle(database, node_id, *, mode, budget)` walks the approved assertions
 naming `node_id` (a parameterised jsonb-containment read, never a query string built from the id), then
-their other participants' approved assertions, breadth-first, up to `budget.hops` — each round's frontier
-is exactly the nodes the previous round discovered, so a round that would have kept expanding past the
-budget is reported, never silently dropped. Everything the walk collects is narrowed once by
-`epistemic.modes.view(pool, mode)` before a relation or a facet is ever built from it, so a mode that
-excludes a reading layer (`SOURCE_LITERAL`, most concretely) excludes whatever it would otherwise have
-grounded too. Local context is one `LocalRelation` per admitted assertion and non-triggering participant,
+their other participants' approved assertions, breadth-first, up to `budget.hops`. Each round's own
+findings are narrowed by `epistemic.modes.view` before any of them is added to the pool or expands the
+next round's frontier, so a row a mode excludes (`SOURCE_LITERAL`'s reading-layer boundary, most
+concretely) never contributes its other participants to a later hop, and is named in `refusal_reasons` as
+a mode exclusion rather than silently missing. Each round's frontier is exactly the mode-admitted nodes
+the previous round discovered, so a round that would have kept expanding past the budget is reported,
+never silently dropped. Local context is one `LocalRelation` per admitted assertion and non-triggering participant,
 sorted by hop then assertion id then the other node, capped at `budget.max_relations` with a named budget
 reason when the cap bites. Cross-domain facets are one `CrossDomainFacet` per other tradition the admitted
 pool actually reaches, grounded by the lowest-id admitted assertion that
@@ -50,14 +51,19 @@ node whose own id resolves to no tradition is refused the same way while its loc
 reported on their own terms. Every cap — hops, relations, facets — is a `refusal_reasons` entry naming the
 field, the limit and how much was omitted; nothing here is ever truncated without saying so.
 `corpus_revision_digest` is a sha256 over the canonical JSON of the admitted assertions actually consulted
-(ids, statements, predicates, participants, axes, noetic facet, status, and every citation's own locator
-fields), and `derivation_key` folds the node id, mode, budget and that digest together with a fixed
-computation version, so two runs over the same canon are byte-identical and a changed relation or a
-changed citation byte range is never silently absorbed into an unchanged key. `attach_lens_projections`
-is the only way a lens's own reading joins a bundle, keyed by lens id in an immutable mapping; two
-projections sharing a lens id, or a lens id already attached, are refused by name rather than ever folded
-into one facet — the same `keep_facets_separate_unless_explicit_correspondence` policy ADR-005 already
-applies to two lenses over one seed.
+— ids, statements, predicates, participants, axes, status, grounding mode, claim type, reading layer,
+noetic facet, visibility, and every citation's own locator fields, the same field set
+`mathesis.lens_runtime` digests a corpus revision through, so the two layers can never disagree about what
+changed — and `derivation_key` folds the node id, mode, budget and that digest together with a fixed
+computation version, so two runs over the same canon are byte-identical and a changed relation, a changed
+bridge-grounding field (a bridge's own `grounding_mode`, most concretely) or a changed citation byte range
+is never silently absorbed into an unchanged key. `attach_lens_projections` is the only way a lens's own
+reading joins a bundle, keyed by lens id in an immutable mapping — a `MappingProxyType` a bundle validates
+into on construction and that `attach_lens_projections` rebuilds through the same validation on every
+attachment, so neither a freshly computed bundle nor an already-attached one can ever be mutated in place;
+two projections sharing a lens id, or a lens id already attached, are refused by name rather than ever
+folded into one facet — the same `keep_facets_separate_unless_explicit_correspondence` policy ADR-005
+already applies to two lenses over one seed.
 
 ### Path
 
