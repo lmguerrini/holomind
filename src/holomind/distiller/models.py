@@ -54,14 +54,16 @@ _RIGHTS = frozenset(
 _EVENT_KINDS = frozenset(get_args(EventKind))
 _RUN_STATES = frozenset(get_args(RunState))
 # A run only ever reaches state COMPLETED through its own COMPLETED event, and each of these kinds
-# keeps to its own state; HUMAN_DECISION_REQUIRED/HUMAN_DECISION_RECORDED are left to the pause rule
-# the ledgers already enforce.
+# keeps to its own state; a pause carries its own paused state and a recorded resolution carries the
+# run back to RUNNING -- it can never itself be a terminal state.
 _KIND_REQUIRES_STATE: dict[str, str] = {
     "RUN_STARTED": "RUNNING",
     "NODE_COMPLETED": "RUNNING",
     "QUARANTINED": "QUARANTINED",
     "REVIEW_REQUIRED": "REVIEW_REQUIRED",
     "COMPLETED": "COMPLETED",
+    "HUMAN_DECISION_REQUIRED": "HUMAN_DECISION_REQUIRED",
+    "HUMAN_DECISION_RECORDED": "RUNNING",
 }
 
 
@@ -200,6 +202,7 @@ class WorkflowEvent:
     applied_decision_ids: tuple[str, ...] = ()
     reviewer_id: str | None = None
     rationale: str | None = None
+    proposer_identity_fingerprints: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         for field in ("event_id", "run_id", "source_id", "manifestation_id"):
@@ -259,6 +262,8 @@ class WorkflowEvent:
             _require_identifier(self.parent_run_id, "parent_run_id")
         for decision_id in self.applied_decision_ids:
             _require_identifier(decision_id, "applied_decision_ids")
+        for fingerprint in self.proposer_identity_fingerprints:
+            _require_digest(fingerprint, "proposer_identity_fingerprints")
         if self.reviewer_id is not None:
             _require_identifier(self.reviewer_id, "reviewer_id")
         if self.rationale is not None:
