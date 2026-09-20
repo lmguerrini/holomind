@@ -516,9 +516,14 @@ def compute_facet_bundle(
                     family_refusals.append(f"{family}: {lowest.id} refused ({reason})")
                 continue
             bridge = grounding[0]
-            for participant in bridge.participants:
-                if family in traditions_of((participant.entity_id,)):
-                    explained.add((bridge.id, participant.entity_id))
+            # Every grounding bridge reaching this family explains its own family-bearing participants,
+            # not only the lowest-id one the facet below is attributed to: a second grounded bridge
+            # reaching the same family through another participant accounts for that participant exactly
+            # as much, and leaving it unexplained would name it as exposing nothing of its own.
+            for grounding_bridge in grounding:
+                for participant in grounding_bridge.participants:
+                    if family in traditions_of((participant.entity_id,)):
+                        explained.add((grounding_bridge.id, participant.entity_id))
             evidence_ids = _evidence_ids(
                 bridge, lambda assertion, family=family: family in traditions_of(p.entity_id for p in assertion.participants)
             )
@@ -538,7 +543,8 @@ def compute_facet_bundle(
         # A ``work.*``/``tradition.*`` participant a grounded bridge reaches names its own context, never
         # subtracted merely for already being one of the node's own attested contexts too -- only a
         # canonical row backs it as a facet; a bridge reaching an unregistered id still names it in
-        # ``refusal_reasons``, and its own attested sources still stand as source facets.
+        # ``refusal_reasons``, and only its own attested sources can stand as its source facets,
+        # whatever the mode admits of them.
         for kind, table, prefix in (("tradition", "tradition", "tradition."), ("work", "work", "work.")):
             reached_by_id: dict[str, list[Assertion]] = {}
             for bridge in grounded_bridges:
@@ -552,7 +558,7 @@ def compute_facet_bundle(
                 if not _canonical_row_exists(database, table, context_id):
                     refusal_reasons.append(
                         f"{context_id}: unregistered, no canonical {table} record names it; "
-                        "its attested sources are exposed as source facets"
+                        "only its attested sources can stand as source facets"
                     )
                     continue
                 bridge = min(reached_by_id[context_id], key=lambda assertion: assertion.id)
@@ -605,8 +611,12 @@ def compute_facet_bundle(
                         else:
                             facet_excluded_extra[assertion.id] = assertion
                     own_source_ids_by_participant[other_id] = own_source_ids
-                    for source_id in own_source_ids:
-                        source_candidates.setdefault(source_id, []).append(bridge)
+                # Every grounded bridge reaching this participant stands as a candidate for the sources
+                # that participant attests, never only the first one the pool happened to reach it
+                # through: the lowest-id choice below is then taken over all of them, the same rule the
+                # work/tradition branch already applies.
+                for source_id in own_source_ids_by_participant.get(other_id, ()):
+                    source_candidates.setdefault(source_id, []).append(bridge)
                 if own_source_ids_by_participant.get(other_id):
                     explained.add((bridge.id, other_id))
         for source_id in sorted(source_candidates):
@@ -647,11 +657,16 @@ def compute_facet_bundle(
             refusal_reasons.append(f"{narrowed_id}: B3: a bridge may not cross a visibility boundary")
 
         facets.sort(key=lambda facet: (facet.context_kind, facet.tradition))
+        # The generic reason speaks only for a node no admitted Correspondence names at all: a bridge
+        # naming the node is always explained above -- by a facet, a family refusal, a named endpoint
+        # gap, or an unregistered endpoint's own notice -- whatever that endpoint exposes, so the
+        # generic sentence never stands beside one of those.
         if (
             not facets
             and not family_refusals
             and not correspondence_refusals_named
             and not participant_gap_reasons
+            and not correspondences_naming_node
         ):
             refusal_reasons.append(f"no cross-domain context within hops={budget.hops}")
         else:
