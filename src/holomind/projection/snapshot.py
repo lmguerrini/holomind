@@ -691,6 +691,8 @@ def project_snapshot(
     # 2. Requested paths, resolved now (before the node set is capped) so an accepted path's own nodes
     #    and assertions are pinned into the exported set rather than at the mercy of the node budget.
     # -----------------------------------------------------------------------------------------------
+    omitted_assertion_ids: set[str] = set()
+    omitted_citation_ids: set[str] = set()
     accepted_paths: list[RetrievedPath] = []
     path_refusal_notes: list[str] = []
     path_assertions: dict[str, Assertion] = {}
@@ -727,7 +729,21 @@ def project_snapshot(
             assertion_id: candidate_assertions.get(assertion_id) or _fetch_assertion(database, repository, assertion_id)
             for assertion_id in path_assertion_ids
         }
-        if not all(_is_assertion_exportable(database, assertion, active_authorisations) for assertion in resolved.values()):
+        withheld = {
+            assertion_id: assertion
+            for assertion_id, assertion in resolved.items()
+            if not _is_assertion_exportable(database, assertion, active_authorisations)
+        }
+        if withheld:
+            # The walk consulted these rows even though none of them reaches the document: each is
+            # counted once, together with every citation of its own that could not export, exactly as
+            # a withheld row of the closure's own pool is -- whether or not the closure reached it too.
+            for assertion_id, assertion in withheld.items():
+                omitted_assertion_ids.add(assertion_id)
+                exportable_heads = _exportable_citation_heads(database, assertion, active_authorisations)
+                for citation in assertion.evidence:
+                    if citation.id not in exportable_heads:
+                        omitted_citation_ids.add(citation.id)
             path_refusal_notes.append(f"{spec.title!r} ({spec.kind}) refused: relies on evidence that is not public-exportable")
             continue
         accepted_paths.append(path)
@@ -742,8 +758,6 @@ def project_snapshot(
         path_node_ids.update(path.ordered_node_ids)
     uncapped_universe = closure_universe | path_node_ids
 
-    omitted_assertion_ids: set[str] = set()
-    omitted_citation_ids: set[str] = set()
     exportable_pool: dict[str, Assertion] = {}
     for assertion_id, assertion in all_candidate_assertions.items():
         exportable_heads = _exportable_citation_heads(database, assertion, active_authorisations)
@@ -1117,38 +1131,40 @@ def project_snapshot(
             if participant.entity_id in final_node_ids:
                 _add_to_cluster(cluster_id, label, participant.entity_id)
 
-    # expansion:<seed>:<k> membership never outruns what the exported relations themselves attest: a
-    # node the private-canon walk reached at layer k is only ever shown once it is itself joined, by a
-    # chain of relations already in ``final_edges``, back to the seed or to a node an earlier (or the
-    # same) layer already established -- never merely because the private walk happened to pass through
-    # it. A layer node the exported relations never connect is dropped and folded into the same silent
-    # count every other unexportable structure already falls into, never named.
-    exported_adjacency: dict[str, set[str]] = {}
-    for _assertion_id, edge in final_edges:
-        exported_adjacency.setdefault(edge["source"], set()).add(edge["target"])
-        exported_adjacency.setdefault(edge["target"], set()).add(edge["source"])
+    # expansion:<seed>:<k> is a breadth-first walk over the exported relations alone: a node's layer is
+    # its distance from the seed through the assertions behind ``final_edges``, each joining every
+    # endpoint it exported at one step (an n-ary assertion is one relation, never a chain of its own
+    # pairwise edges), bounded by the same number of layers the private walk ran for. The private walk
+    # bounds the assertion pool and names its own truncations, but the layer it happened to reach a
+    # node at is never a fact of this document: a withheld assertion could have shortened it. The seed
+    # opens its own layer 1; a node the exported relations never join to the seed is in no layer, and
+    # is counted nowhere here -- the withheld evidence behind it is already counted once as private.
+    exported_neighbours: dict[str, set[str]] = {}
+    members_by_assertion: dict[str, set[str]] = {}
+    for assertion_id, edge in final_edges:
+        members_by_assertion.setdefault(assertion_id, set()).update((edge["source"], edge["target"]))
+    for members in members_by_assertion.values():
+        for node_id in members:
+            exported_neighbours.setdefault(node_id, set()).update(members - {node_id})
 
     for seed, closure in closures.items():
-        established: set[str] = {seed}
-        for layer in sorted(closure.layers):
-            candidates = {node_id for node_id in closure.layers[layer] if node_id in final_node_ids}
-            retained: set[str] = set()
-            changed = True
-            while changed:
-                changed = False
-                for node_id in candidates - retained:
-                    if node_id in established or (exported_adjacency.get(node_id, set()) & (established | retained)):
-                        retained.add(node_id)
-                        changed = True
-            outside_dataset_omitted += len(candidates - retained)
-            if not retained:
-                continue
+        reached: set[str] = {seed}
+        frontier: set[str] = {seed}
+        for layer in range(1, budgets.expansion_layers + 1):
+            newly_reached: set[str] = set()
+            for node_id in frontier:
+                newly_reached |= exported_neighbours.get(node_id, set())
+            newly_reached -= reached
+            members = newly_reached | ({seed} if layer == 1 else set())
+            if not members:
+                break
             label = f"expansion of {seed} at layer {layer}"
             if layer in closure.layer_truncations:
                 label += " (layer truncated)"
-            for node_id in retained:
+            for node_id in members:
                 _add_to_cluster(f"expansion:{seed}:{layer}", label, node_id)
-            established |= retained
+            reached |= newly_reached
+            frontier = newly_reached
 
     visible_clusters = [
         {"id": cluster_id, "label": entry["label"], "node_ids": sorted(entry["node_ids"])}

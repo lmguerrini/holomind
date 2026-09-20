@@ -7,8 +7,9 @@ from the document's `semantic`, `presentation`, `lens_states` and `paths`; a Can
 WebGL2 renderer draw that same scene over the same node identities, and a pure-JS reference rasteriser
 draws it again, in Node, for the acceptance suite and the bundle's own untracked PNG stills (the tracked
 stills beside the golden snapshot are a deterministic SVG rendering of that same scene). `mount(container, options)`
-is host-agnostic: it never assumes `container` has layout, and it returns `{ unmount, select, expand,
-replay, compare }` over a provenance drawer, lens comparison, path replay labelled CURATED/DERIVED,
+is host-agnostic: it never assumes `container` has layout, and it returns `{ unmount, select,
+selectRelation, expand, replay, compare }` over a provenance drawer (for a node or a relation), lens
+comparison, path replay labelled CURATED/DERIVED,
 step-by-step neighbourhood expansion from the file alone, an explicit "not in this dataset" notice, and a
 reduced-motion path -- never a live query, never an invented node, never a re-computed layout.
 

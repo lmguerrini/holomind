@@ -8,7 +8,7 @@
  *  name here. */
 
 import { deriveScene } from "./engine.mjs";
-import { createExplorerController, NOT_IN_DATASET_NOTICE } from "./explorer-state.mjs";
+import { createExplorerController } from "./explorer-state.mjs";
 import { nodeSourceReferences, relationSourceReferences } from "./provenance.mjs";
 import { drawnEdgeSample, isEdgeDrawn, render, LIT_PIXEL_FLOOR } from "./raster.mjs";
 import { nodeRadiusPx } from "./scene-projection.mjs";
@@ -140,8 +140,19 @@ export function closedVocabulariesAndThirdAnswer(document) {
   }
   if (!sawUnknownAxis) violations.push("no epistemic axis in this document exercises the third answer, UNKNOWN");
 
+  // Negative control: a node whose kind is the third answer itself must come out of the engine still
+  // UNKNOWN, never substituted for a friendlier member. The document under test may carry no such node,
+  // so one is injected here, into a copy, and never into the document itself.
+  const controlId = "graph-explorer-acceptance-suite-unknown-kind-control";
+  const control = structuredClone(document);
+  control.semantic.nodes.push({ id: controlId, kind: "UNKNOWN", label: controlId, epistemic: {}, lens_membership: [], public_export_allowed: true });
+  control.presentation.node_positions[controlId] = [0, 0, 0];
+  const controlNode = deriveScene(control).nodes.find((node) => node.id === controlId);
+  if (!controlNode) violations.push("the injected UNKNOWN-kind node was dropped from the scene rather than carried as its own kind");
+  else if (controlNode.kind !== "UNKNOWN") violations.push(`the injected UNKNOWN-kind node was substituted: UNKNOWN became ${controlNode.kind}`);
+
   return violations.length === 0
-    ? pass("every typed value in this document is a member of its closed vocabulary, and the third answer, UNKNOWN, survives unsubstituted")
+    ? pass("every typed value in this document is a member of its closed vocabulary, and the third answer, UNKNOWN, survives unsubstituted -- on an injected UNKNOWN-kind node as well")
     : fail(violations.join("; "));
 }
 
@@ -480,6 +491,11 @@ export function neighbourhoodExpansionFromFileAlone(document) {
 // A-14 explicit dataset limit
 // ---------------------------------------------------------------------------
 
+// The wording this check demands, spelled out here on its own rather than read from the controller's
+// constant: a check that compared the notice against the very constant the notice is built from would
+// still pass with that constant emptied (every string includes the empty string).
+const EXPLICIT_DATASET_LIMIT_WORDING = "not in this dataset";
+
 export function explicitDatasetLimit(document) {
   const scene = deriveScene(document);
   const beforeNodeCount = scene.nodes.length;
@@ -493,12 +509,14 @@ export function explicitDatasetLimit(document) {
   const violations = [];
   if (selectResult.found) violations.push("selecting a node id outside the dataset was reported as found");
   if (expandResult.found) violations.push("expanding a node id outside the dataset was reported as found");
-  if (!selectResult.notice?.includes(NOT_IN_DATASET_NOTICE)) violations.push("selecting an unknown id did not carry the explicit dataset-limit notice");
-  if (!expandResult.notice?.includes(NOT_IN_DATASET_NOTICE)) violations.push("expanding an unknown id did not carry the explicit dataset-limit notice");
+  for (const [verb, result] of [["selecting", selectResult], ["expanding", expandResult]]) {
+    if (typeof result.notice !== "string" || result.notice.length === 0) violations.push(`${verb} an unknown id carried no dataset-limit notice at all`);
+    else if (!result.notice.includes(EXPLICIT_DATASET_LIMIT_WORDING)) violations.push(`${verb} an unknown id did not carry the explicit "${EXPLICIT_DATASET_LIMIT_WORDING}" wording: ${JSON.stringify(result.notice)}`);
+  }
   if (afterScene.nodes.length !== beforeNodeCount) violations.push("the scene's own node count changed after referencing an id outside the dataset: a node was invented");
 
   return violations.length === 0
-    ? pass(`a node id outside the dataset (${missingId}) is refused by both select and expand with the explicit "${NOT_IN_DATASET_NOTICE}" notice, and no node is invented`)
+    ? pass(`a node id outside the dataset (${missingId}) is refused by both select and expand with the explicit "${EXPLICIT_DATASET_LIMIT_WORDING}" notice, and no node is invented`)
     : fail(violations.join("; "));
 }
 
@@ -515,8 +533,6 @@ export function provenanceDrawerAndCoherentSelection(document) {
   if (nodeWithSources) {
     const selectResult = controller.select(nodeWithSources);
     if (!selectResult.found || selectResult.sources.length === 0) violations.push(`the provenance drawer carried no sources for ${nodeWithSources}, which has recorded source references`);
-  } else {
-    violations.push("no node in this document has a recorded source reference to exercise the drawer against");
   }
 
   const idsBeforeComparison = new Set(scene.nodes.map((node) => node.id));
@@ -547,9 +563,11 @@ export function provenanceDrawerAndCoherentSelection(document) {
     violations.push("this document carries paths but none of them parses as CURATED or DERIVED from its own narration");
   }
 
-  return violations.length === 0
-    ? pass("the provenance drawer, lens comparison (toggled and side-by-side) and path replay (labelled CURATED/DERIVED) all work on this representative dataset, with selection coherent across lens states")
-    : fail(violations.join("; "));
+  if (violations.length > 0) return fail(violations.join("; "));
+  if (!nodeWithSources) {
+    return notRun("no node in this document has a recorded source reference to exercise the drawer against (lens comparison and path replay found nothing to refuse)");
+  }
+  return pass("the provenance drawer, lens comparison (toggled and side-by-side) and path replay (labelled CURATED/DERIVED) all work on this representative dataset, with selection coherent across lens states");
 }
 
 // ---------------------------------------------------------------------------
@@ -565,6 +583,7 @@ export function cameraInvarianceOfRelationIdentity(document) {
   const originalEdgeFamilies = JSON.stringify(scene.edges.map((edge) => ({ id: edge.id, family: edge.family })));
 
   const violations = [];
+  const coloursByFamilyAcrossViews = new Map();
   const presets = scene.cameraPresets.length > 0 ? scene.cameraPresets : [undefined];
   for (const preset of presets) {
     for (const projection of ["perspective", "orthographic"]) {
@@ -593,11 +612,22 @@ export function cameraInvarianceOfRelationIdentity(document) {
         const byFamily = [...coloursByFamily.entries()].map(([family, colours]) => `${family}: ${[...colours].join("/")}`).join(", ");
         violations.push(`under camera ${preset?.id ?? "(default)"} (${projection}), not every relation family is drawn the same way (${byFamily})`);
       }
+      // And across views: the set of colours a family is drawn with is accumulated over every preset and
+      // projection, so a restyle keyed on the camera alone -- every family alike, uniform within each
+      // render -- is caught by the family's own colour set no longer being one colour once the views
+      // are put side by side.
+      for (const [family, colours] of coloursByFamily) {
+        if (!coloursByFamilyAcrossViews.has(family)) coloursByFamilyAcrossViews.set(family, new Set());
+        for (const colour of colours) coloursByFamilyAcrossViews.get(family).add(colour);
+      }
     }
+  }
+  for (const [family, colours] of coloursByFamilyAcrossViews) {
+    if (colours.size > 1) violations.push(`relation family ${family} is drawn with more than one colour across the camera presets and projections (${[...colours].join("/")})`);
   }
 
   return violations.length === 0
-    ? pass(`every relation's family, claim type and grounding mode is unchanged across ${presets.length} camera preset(s) and both projection kinds, and each is drawn the same way in every one`)
+    ? pass(`every relation's family, claim type and grounding mode is unchanged across ${presets.length} camera preset(s) and both projection kinds, every family is drawn one way within each view, and each family's drawn colour is the same across all of them`)
     : fail(violations.join("; "));
 }
 

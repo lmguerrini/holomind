@@ -64,9 +64,14 @@ never silently substituted), and every downstream computation — the facet walk
 curated or derived path — runs under that one value. For each requested seed, one local hop
 (`compute_facet_bundle`) and a declared number of further progressive rounds (`expand_bundle`, called
 once per node the previous round newly reached, in sorted order) build the closure the seed's own
-representative neighbourhood is drawn from; each round's own newly reached nodes become one
-`presentation.visible_clusters` entry (`expansion:<seed>:<round>`), so a viewer can walk the same
-neighbourhood one precomputed step at a time from the file alone, with a truncated round named as such.
+representative neighbourhood is drawn from. That walk bounds the pool of assertions the document can
+be built from and names its own truncations, but never the layers a viewer sees: each
+`presentation.visible_clusters` entry `expansion:<seed>:<k>` holds the nodes at exported distance `k`
+from the seed — a breadth-first walk over the exported relations alone, an n-ary assertion joining every
+endpoint it exported at one step, run for the same number of layers — so a viewer can walk the same
+neighbourhood one precomputed step at a time from the file alone, with a truncated round named as such,
+and a withheld assertion can never shorten the distance the document states. A node the exported
+relations never join to the seed is in no layer; the withheld evidence behind it is already counted.
 A relation is emitted only when both its endpoints survive into the exported node set; an edge that
 would otherwise dangle is dropped and counted into the accessible text's own tally, never emitted with an
 endpoint the document does not carry. A declared node or relation budget only ever trims the
@@ -76,8 +81,11 @@ budget's own bite is always named.
 
 ### Contexts, refractions and bridges ride the fields the schema already has
 
-A node's own resolved contexts (`retrieval.contexts.resolve_contexts`) become `context:family:*`,
-`context:source:*`, `context:work:*` and `context:tradition:*` clusters; its epistemic status and axes are
+A node's contexts become `context:family:*`, `context:source:*`, `context:work:*` and
+`context:tradition:*` clusters, built only from what the document itself already carries — the
+registry-shaped family of the id, and the sources, works and traditions the *exported* assertions and
+citations naming the node actually attest (never `retrieval.contexts.resolve_contexts`, which reads every
+admitted assertion, private ones included); its epistemic status and axes are
 derived only from the exportable, admitted assertions that actually name it, and read `UNKNOWN`
 throughout when none does — the third answer, never a default. Every registered lens gets one
 `lens_states` entry, active or not, so a viewer never has to infer a lens's absence from silence; an
@@ -112,7 +120,10 @@ suite already does, and adds a second, independent pass over the produced docume
 reference is checked again for its own public-export shape, every nested producer-shaped field is
 checked again against the declared one, and every id a relation, a path, a lens state or a visible
 cluster names is checked again for actually resolving among the document's own nodes, relations and
-lenses. Neither pass trusts the other; the combined verdict accepts only when both do.
+lenses. Given a store, a third, store-backed pass re-resolves every named `manifestation_id` fresh
+against the live supersession chain and the tracked authorisations, so a flag the document merely
+asserts is never taken on trust. No pass trusts another; the combined verdict accepts only when every
+pass that ran does.
 
 ### The viewer is a true derivative, never a second source of truth
 

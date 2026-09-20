@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { runAcceptanceSuite, countByOutcome, drawnEqualsPicked } from "graph-explorer/src/acceptance.mjs";
+import { runAcceptanceSuite, countByOutcome, drawnEqualsPicked, closedVocabulariesAndThirdAnswer, explicitDatasetLimit, provenanceDrawerAndCoherentSelection, cameraInvarianceOfRelationIdentity } from "graph-explorer/src/acceptance.mjs";
 import { ACCEPTANCE_OUTCOMES } from "graph-explorer/src/vocabularies.mjs";
 import { deriveScene } from "graph-explorer/src/engine.mjs";
 import { render } from "graph-explorer/src/raster.mjs";
@@ -69,4 +69,45 @@ test("drawnEqualsPicked fails when two nodes are doubled onto the same drawn pos
   mutated.presentation.node_positions[nodeIds[1]] = [...mutated.presentation.node_positions[nodeIds[0]]];
   const outcome = drawnEqualsPicked(mutated);
   assert.equal(outcome.outcome, "FAIL");
+});
+
+test("the closed-vocabulary check injects its own UNKNOWN-kind control into a copy and leaves the document untouched", async () => {
+  const document = await loadGoldenDocument();
+  const nodeCountBefore = document.semantic.nodes.length;
+  const outcome = closedVocabulariesAndThirdAnswer(document);
+  assert.equal(outcome.outcome, "PASS");
+  assert.match(outcome.detail, /injected UNKNOWN-kind node/);
+  assert.equal(document.semantic.nodes.length, nodeCountBefore);
+  assert.ok(!("graph-explorer-acceptance-suite-unknown-kind-control" in document.presentation.node_positions));
+});
+
+test("the dataset-limit check demands the literal wording in its own detail", async () => {
+  const document = await loadGoldenDocument();
+  const outcome = explicitDatasetLimit(document);
+  assert.equal(outcome.outcome, "PASS");
+  assert.match(outcome.detail, /"not in this dataset"/);
+});
+
+test("the drawer check reports NOT_RUN, never PASS, when no node carries a source reference -- and still runs the rest", async () => {
+  const document = await loadGoldenDocument();
+  const withoutSources = structuredClone(document);
+  withoutSources.semantic.source_references = [];
+  for (const assertion of withoutSources.semantic.assertions) assertion.evidence = [];
+  for (const path of withoutSources.paths) path.citations = [];
+  const outcome = provenanceDrawerAndCoherentSelection(withoutSources);
+  assert.equal(outcome.outcome, "NOT_RUN");
+  assert.match(outcome.detail, /no node in this document has a recorded source reference/);
+
+  // A replay defect is still a FAIL on the same source-less document: the other parts are not skipped.
+  const brokenReplay = structuredClone(withoutSources);
+  for (const path of brokenReplay.paths) path.narration = path.narration.replace(/^CURATED — /, "").replace(/^DERIVED — /, "");
+  const broken = provenanceDrawerAndCoherentSelection(brokenReplay);
+  assert.equal(broken.outcome, "FAIL");
+});
+
+test("the camera-invariance check compares each family's drawn colour across the presets and projections", async () => {
+  const document = await loadGoldenDocument();
+  const outcome = cameraInvarianceOfRelationIdentity(document);
+  assert.equal(outcome.outcome, "PASS");
+  assert.match(outcome.detail, /drawn colour is the same across all of them/);
 });

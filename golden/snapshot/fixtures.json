@@ -629,6 +629,82 @@
         "temporal_answer": "undetermined"
       },
       "visibility": "private"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "4c100dcb7a6a432d28327a9087e0fb730ea2667e1ae47975c65618f4eda19ccb",
+          "edition": "Synthetic registry edition",
+          "end_byte": 76,
+          "id": "citation.golden.snapshot-source-context-public",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-registry-public",
+          "public_export_allowed": true,
+          "quoted_text": "A registry-backed witness relating the source-context subject to its object.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot registry source"
+        },
+        {
+          "content_digest": "3cf2a93fe6f749a8a6393dde6018903db058d2aa327a1b749f760eeacf1a8e1a",
+          "edition": "Synthetic registry edition",
+          "end_byte": 64,
+          "id": "citation.golden.snapshot-source-context-private",
+          "language": "en",
+          "manifestation_id": "hm.manifestation.golden-snapshot-registry-private",
+          "public_export_allowed": false,
+          "quoted_text": "A private registry-backed note on the same pair, never exported.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PRIVATE_RESEARCH_ONLY",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic private research material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot registry source"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-source-context",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.golden-snapshot.source-context-subject",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.golden-snapshot.source-context-object",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-source-context.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
     }
   ],
   "candidate_only_ids": [
@@ -700,6 +776,61 @@
       "public_export_allowed": false,
       "rights_class": "PUBLIC_DOMAIN",
       "sha256": "cfbac3d63f2a06f98cc723d6c003e321176853628eb6560a1c6023e9a1c4ba38"
+    }
+  ],
+  "registry_manifestations": [
+    {
+      "asset_class": "text",
+      "availability": "AVAILABLE",
+      "landing_page": "https://example.invalid/golden-snapshot-registry-public",
+      "licence_id": "project_owned",
+      "manifestation_id": "hm.manifestation.golden-snapshot-registry-public",
+      "preferred_formats": [
+        "text"
+      ],
+      "public_export_allowed": true,
+      "repository": "example",
+      "repository_id": "golden-snapshot-registry-public",
+      "rights_class": "ORIGINAL",
+      "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+      "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+      "sha256": "10800a48bd74ba525fcfd4947ce0c9e8717cb619e5a92eee4f31be4eedeaf27a",
+      "source_id": "hm.source.golden-snapshot-registry-public",
+      "storage_uri": "holomind://raw/10800a48bd74ba525fcfd4947ce0c9e8717cb619e5a92eee4f31be4eedeaf27a"
+    },
+    {
+      "asset_class": "text",
+      "availability": "AVAILABLE",
+      "landing_page": "https://example.invalid/golden-snapshot-registry-private",
+      "manifestation_id": "hm.manifestation.golden-snapshot-registry-private",
+      "preferred_formats": [
+        "text"
+      ],
+      "public_export_allowed": false,
+      "repository": "example",
+      "repository_id": "golden-snapshot-registry-private",
+      "rights_class": "PRIVATE_RESEARCH_ONLY",
+      "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+      "rights_statement": "Synthetic private research material prepared for the golden snapshot canon.",
+      "sha256": "a3f80e28351a7e21c95ad6d4e463305535640b3ac5c0476ef31c6e895abb8e63",
+      "source_id": "hm.source.golden-snapshot-registry-private",
+      "storage_uri": "holomind://raw/a3f80e28351a7e21c95ad6d4e463305535640b3ac5c0476ef31c6e895abb8e63"
+    }
+  ],
+  "registry_sources": [
+    {
+      "edition": "Synthetic registry edition",
+      "source_id": "hm.source.golden-snapshot-registry-public",
+      "status": "ACTIVE",
+      "tier": "TIER_0",
+      "work": "Synthetic golden snapshot registry source"
+    },
+    {
+      "edition": "Synthetic registry edition",
+      "source_id": "hm.source.golden-snapshot-registry-private",
+      "status": "PRIVATE_RESEARCH",
+      "tier": "TIER_0",
+      "work": "Synthetic golden snapshot registry source"
     }
   ],
   "synthetic": true
