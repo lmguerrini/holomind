@@ -361,7 +361,7 @@
           "language": "en",
           "manifestation_id": "hm.manifestation.golden-snapshot-authorised-private",
           "public_export_allowed": false,
-          "quoted_text": "Kan and Gen are read through a manifestation the founder authorised directly.",
+          "quoted_text": "Kan and Gen are read through a manifestation the project authorised directly.",
           "recorded_at": "1970-01-01T00:00:00Z",
           "rights_class": "PRIVATE_RESEARCH_ONLY",
           "start_byte": 0,
@@ -407,6 +407,183 @@
       "recorded_at": "1970-01-01T00:00:00Z",
       "rights_class": "ORIGINAL",
       "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-kan-manifestation-cases.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "a8a1bbf11de061fe86c27609782edf42d82cb4128fd46c54e2e37df2741f4ea5",
+          "edition": "Synthetic public edition",
+          "end_byte": 60,
+          "id": "citation.golden.snapshot-visibility-guard",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-public",
+          "public_export_allowed": true,
+          "quoted_text": "An otherwise public witness held back by its own assertion's visibility.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-visibility-guard",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.golden-snapshot.visibility-guard-subject",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.golden-snapshot.visibility-guard-object",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-visibility-guard.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "private"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "1f0d3fafb320e16b982daf49c3527985b840182088d93d249b53397fc7eeac0b",
+          "edition": "Synthetic public edition",
+          "end_byte": 63,
+          "id": "citation.golden.snapshot-export-flag-guard",
+          "language": "en",
+          "licence_id": "project_owned",
+          "manifestation_id": "hm.manifestation.golden-snapshot-public",
+          "public_export_allowed": true,
+          "quoted_text": "An otherwise public witness held back by its own assertion's export flag.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "ORIGINAL",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-export-flag-guard",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.golden-snapshot.export-flag-guard-subject",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.golden-snapshot.export-flag-guard-object",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": false,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-export-flag-guard.",
+      "status": "approved",
+      "temporal": {
+        "temporal_answer": "undetermined"
+      },
+      "visibility": "public_allowed"
+    },
+    {
+      "axes": {
+        "creative_potential": "MEDIUM",
+        "historical_evidence": "MEDIUM",
+        "lens_relevance": "MEDIUM",
+        "noetic_authority": "MEDIUM",
+        "perennial_resonance": "MEDIUM",
+        "symbolic_resonance": "MEDIUM"
+      },
+      "claim_type": "textual",
+      "evidence": [
+        {
+          "content_digest": "1743ab793aa9fc48256bf8f34282697d238e38f595c6ba59cc3fa7006b98719e",
+          "edition": "Synthetic public edition",
+          "end_byte": 65,
+          "id": "citation.golden.snapshot-head-flag-guard",
+          "language": "en",
+          "licence_id": "public_domain",
+          "manifestation_id": "hm.manifestation.golden-snapshot-head-flag-guard",
+          "public_export_allowed": true,
+          "quoted_text": "An otherwise exportable witness held back by its manifestation's own flag.",
+          "recorded_at": "1970-01-01T00:00:00Z",
+          "rights_class": "PUBLIC_DOMAIN",
+          "rights_evidence": "https://example.invalid/rights/golden-snapshot",
+          "rights_statement": "Synthetic, project-owned material prepared for the golden snapshot canon.",
+          "start_byte": 0,
+          "temporal_answer": "undetermined",
+          "work": "Synthetic golden snapshot treatise"
+        }
+      ],
+      "grounding_mode": "primary_text",
+      "id": "assertion.golden.snapshot-head-flag-guard",
+      "interpretation_boundary": "Synthetic only; no historical claim is made.",
+      "participants": [
+        {
+          "entity_id": "hm.primitive.golden-snapshot.head-flag-guard-subject",
+          "role": "subject"
+        },
+        {
+          "entity_id": "hm.primitive.golden-snapshot.head-flag-guard-object",
+          "role": "object"
+        }
+      ],
+      "predicate": {
+        "normalized_operator": "generate-by-doubling",
+        "relation_family": "combines_with"
+      },
+      "provenance": {},
+      "public_export_allowed": true,
+      "reading_layer": "literal_textual",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "rights_class": "ORIGINAL",
+      "statement": "Synthetic golden snapshot witness for assertion.golden.snapshot-head-flag-guard.",
       "status": "approved",
       "temporal": {
         "temporal_answer": "undetermined"
@@ -516,6 +693,13 @@
       "id": "hm.manifestation.golden-snapshot-wrong-sha-authorised-private",
       "public_export_allowed": false,
       "sha256": "6cec1a9f13d59f013f07087ffaf062b1a1400c8d12440c7d984089e9ead9da6a"
+    },
+    {
+      "id": "hm.manifestation.golden-snapshot-head-flag-guard",
+      "licence_id": "public_domain",
+      "public_export_allowed": false,
+      "rights_class": "PUBLIC_DOMAIN",
+      "sha256": "cfbac3d63f2a06f98cc723d6c003e321176853628eb6560a1c6023e9a1c4ba38"
     }
   ],
   "synthetic": true

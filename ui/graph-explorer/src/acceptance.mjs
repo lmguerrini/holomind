@@ -10,7 +10,7 @@
 import { deriveScene } from "./engine.mjs";
 import { createExplorerController, NOT_IN_DATASET_NOTICE } from "./explorer-state.mjs";
 import { nodeSourceReferences, relationSourceReferences } from "./provenance.mjs";
-import { render, LIT_PIXEL_FLOOR } from "./raster.mjs";
+import { drawnEdgeSample, isEdgeDrawn, render, LIT_PIXEL_FLOOR } from "./raster.mjs";
 import { nodeRadiusPx } from "./scene-projection.mjs";
 import {
   ACCEPTANCE_OUTCOMES,
@@ -152,6 +152,9 @@ export function closedVocabulariesAndThirdAnswer(document) {
 export function provenanceLocatorsTravel(document) {
   const nodeId = document.semantic.nodes[0]?.id;
   if (nodeId === undefined) return notRun("this document carries no node to check a provenance locator against");
+  if (document.semantic.source_references.length === 0) {
+    return notRun("this document carries no source reference to check a provenance locator against");
+  }
 
   const nodeSources = nodeSourceReferences(document, nodeId);
   const relation = document.semantic.relations.find((candidate) => candidate.family !== "encodes");
@@ -289,6 +292,7 @@ export function drawnEqualsPicked(document) {
 
 export function relationsTouchTheirEndpoints(document) {
   const scene = deriveScene(document);
+  if (scene.edges.length === 0) return notRun("this document carries no relation to check an endpoint against");
   const nodeIds = new Set(scene.nodes.map((node) => node.id));
   const violations = [];
 
@@ -307,12 +311,19 @@ export function relationsTouchTheirEndpoints(document) {
       const targetPosition = result.screenPositions.get(edge.target);
       if (!sourcePosition || !targetPosition || from[0] !== sourcePosition[0] || from[1] !== sourcePosition[1] || to[0] !== targetPosition[0] || to[1] !== targetPosition[1]) {
         violations.push(`edge ${edge.id} drawn endpoints do not coincide with its own source/target positions in the ${view.mode} view`);
+        continue;
+      }
+      // The recorded endpoints alone only say what the draw call was handed, never what it actually
+      // painted: a line drawn away from the path those endpoints describe would still report matching
+      // endpoints above, so the rendered buffer itself is sampled along the path between them.
+      if (!isEdgeDrawn(result, edge.id)) {
+        violations.push(`edge ${edge.id} recorded endpoints coincide with its nodes in the ${view.mode} view, but nothing is actually drawn along the path between them`);
       }
     }
   }
 
   return violations.length === 0
-    ? pass(`every one of ${scene.edges.length} relations' drawn endpoints coincide with its source and target node positions in 2D and in 3D`)
+    ? pass(`every one of ${scene.edges.length} relations' drawn endpoints coincide with its source and target node positions in 2D and in 3D, and each is actually painted along that path`)
     : fail(violations.join("; "));
 }
 
@@ -547,6 +558,7 @@ export function provenanceDrawerAndCoherentSelection(document) {
 
 export function cameraInvarianceOfRelationIdentity(document) {
   const scene = deriveScene(document);
+  if (scene.edges.length === 0) return notRun("this document carries no relation to check camera invariance against");
   const originalRelations = JSON.stringify(
     document.semantic.relations.map((relation) => ({ id: relation.id, family: relation.family, claim_type: relation.claim_type, grounding_mode: relation.grounding_mode })),
   );
@@ -556,18 +568,36 @@ export function cameraInvarianceOfRelationIdentity(document) {
   const presets = scene.cameraPresets.length > 0 ? scene.cameraPresets : [undefined];
   for (const preset of presets) {
     for (const projection of ["perspective", "orthographic"]) {
-      render(scene, { mode: "3d", cameraPresetId: preset?.id, projection });
+      const result = render(scene, { mode: "3d", cameraPresetId: preset?.id, projection });
       const relationsNow = JSON.stringify(
         document.semantic.relations.map((relation) => ({ id: relation.id, family: relation.family, claim_type: relation.claim_type, grounding_mode: relation.grounding_mode })),
       );
       const edgeFamiliesNow = JSON.stringify(scene.edges.map((edge) => ({ id: edge.id, family: edge.family })));
       if (relationsNow !== originalRelations) violations.push(`rendering under camera ${preset?.id ?? "(default)"} (${projection}) changed a relation's own family, claim type or grounding mode`);
       if (edgeFamiliesNow !== originalEdgeFamilies) violations.push(`rendering under camera ${preset?.id ?? "(default)"} (${projection}) changed the scene's own edge families`);
+
+      // A per-edge drawn record, keyed by family, within this one render alone (never compared across
+      // two different renders, where two legitimately different projections can occlude the very same
+      // edge's midpoint with a different node without either one being wrong): every family this
+      // rasteriser actually draws is drawn with the one colour it always uses, so a family singled out
+      // for a colour no other family carries in the very same render is caught regardless of camera.
+      const coloursByFamily = new Map();
+      for (const edge of scene.edges) {
+        const drawn = drawnEdgeSample(result, edge.id);
+        if (drawn === null) continue; // fell outside this view; not a drawn-record comparison.
+        if (!coloursByFamily.has(edge.family)) coloursByFamily.set(edge.family, new Set());
+        coloursByFamily.get(edge.family).add(JSON.stringify(drawn));
+      }
+      const everyColourDrawn = new Set([...coloursByFamily.values()].flatMap((colours) => [...colours]));
+      if (everyColourDrawn.size > 1) {
+        const byFamily = [...coloursByFamily.entries()].map(([family, colours]) => `${family}: ${[...colours].join("/")}`).join(", ");
+        violations.push(`under camera ${preset?.id ?? "(default)"} (${projection}), not every relation family is drawn the same way (${byFamily})`);
+      }
     }
   }
 
   return violations.length === 0
-    ? pass(`every relation's family, claim type and grounding mode is unchanged across ${presets.length} camera preset(s) and both projection kinds`)
+    ? pass(`every relation's family, claim type and grounding mode is unchanged across ${presets.length} camera preset(s) and both projection kinds, and each is drawn the same way in every one`)
     : fail(violations.join("; "));
 }
 

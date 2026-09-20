@@ -51,7 +51,7 @@ from ..mathesis.lens_runtime import (
 from ..mathesis.registry import Registries, load_registries
 from ..persistence.database import REPOSITORY_ROOT, Database
 from ..persistence.repositories import AssertionRepository, CitationRepository
-from ..retrieval.contexts import resolve_contexts
+from ..retrieval.contexts import _canonical_row_exists, _families_of, _source_id_of
 from ..retrieval.facets import CrossDomainFacet, FacetBudget, FacetBundle, compute_facet_bundle, expand_bundle
 from ..retrieval.paths import Path as RetrievedPath
 from ..retrieval.paths import PathLimits, PathRefused, build_path, derive_path
@@ -143,13 +143,17 @@ class ProjectionBudgets(BaseModel):
     """Every cap this projection may hit, named up front so a truncation is always a declared budget
     doing its job, never a surprise. ``expansion_layers`` is the number of progressive
     ``expand_bundle`` rounds run from each seed (frozen floor of two, per the representative-graph
-    requirement); ``max_nodes``/``max_relations`` bound the exported document as a whole; the
-    ``facet_max_*`` pair is forwarded to the retrieval layer's own per-bundle budget; ``derive_*`` are
-    the defaults a ``DERIVED`` path spec falls back to when it names no bound of its own."""
+    requirement); ``max_expansions_per_layer`` is how many of a layer's own frontier nodes may each be
+    expanded within that one layer (never a ceiling shared across every layer the way a single running
+    call count would conflate a layer with a call); ``max_nodes``/``max_relations`` bound the exported
+    document as a whole; the ``facet_max_*`` pair is forwarded to the retrieval layer's own per-bundle
+    budget; ``derive_*`` are the defaults a ``DERIVED`` path spec falls back to when it names no bound of
+    its own."""
 
     model_config = _MODEL_CONFIG
 
     expansion_layers: int = Field(default=2, ge=2)
+    max_expansions_per_layer: int = Field(default=8, ge=1)
     max_nodes: int = Field(default=500, ge=1)
     max_relations: int = Field(default=1000, ge=1)
     max_results_per_lens: int = Field(default=20, ge=1)
@@ -585,23 +589,31 @@ def _seed_closure(
     ``FacetBudget.hops`` has a floor of one, so the very first layer cannot itself come from an
     ``expand_bundle`` call the way every later layer does) followed by ``budgets.expansion_layers - 1``
     further progressive rounds, each round calling ``expand_bundle`` once per node the previous round
-    newly reached, in sorted order -- deterministic, and named, layer by layer, on the returned
-    ``layers`` mapping (``FacetBundle.expansions`` itself is the record every round beyond the first
-    actually produces)."""
+    newly reached, up to ``budgets.max_expansions_per_layer`` of that round's own frontier, in sorted
+    order -- deterministic, and named, layer by layer, on the returned ``layers`` mapping
+    (``FacetBundle.expansions`` itself is the record every round beyond the first actually produces).
+    The per-layer cap is its own budget, never the running total of every round this closure has ever
+    run: a wide layer 2 frontier is never starved by rounds a later layer has not even reached yet."""
     facet_budget = FacetBudget(hops=1, max_relations=budgets.facet_max_relations, max_facets=budgets.facet_max_facets)
     bundle = compute_facet_bundle(database, seed, mode=mode, budget=facet_budget, registries=registries)
     layers: dict[int, tuple[str, ...]] = {1: bundle.visited_node_ids}
     truncations: dict[int, tuple[str, ...]] = {}
     frontier = set(bundle.visited_node_ids)
-    expansion_budget = FacetBudget(
-        hops=budgets.expansion_layers, max_relations=budgets.facet_max_relations, max_facets=budgets.facet_max_facets
-    )
     for layer in range(2, budgets.expansion_layers + 1):
         reached_this_layer: set[str] = set()
         layer_truncation: list[str] = []
-        for node in sorted(frontier):
+        ordered_frontier = sorted(frontier)
+        round_cap = min(len(ordered_frontier), budgets.max_expansions_per_layer)
+        expansion_budget = FacetBudget(
+            hops=len(bundle.expansions) + round_cap,
+            max_relations=budgets.facet_max_relations,
+            max_facets=budgets.facet_max_facets,
+        )
+        for node in ordered_frontier:
             if len(bundle.expansions) >= expansion_budget.hops:
-                layer_truncation.append(f"expansion budget of {expansion_budget.hops} rounds exhausted")
+                layer_truncation.append(
+                    f"expansion budget of {budgets.max_expansions_per_layer} node(s) per layer exhausted for seed {seed!r}"
+                )
                 break
             bundle = expand_bundle(database, bundle, node, budget=expansion_budget)
             reached_this_layer |= set(bundle.expansions[-1].reached_node_ids)
@@ -700,8 +712,15 @@ def project_snapshot(
                     limits=limits,
                     title=spec.title,
                 )
-        except PathRefused as error:
-            path_refusal_notes.append(f"{spec.title!r} ({spec.kind}) refused: {error}")
+        except PathRefused:
+            # The refusal's own detail names the private canon's own node ids and which row joined (or
+            # failed to join) them -- never repeated here, even indirectly: only the caller's own title
+            # and a neutral sentence reach the document, the same as every other omission this module
+            # counts but never itemises by name.
+            path_refusal_notes.append(
+                f"{spec.title!r} ({spec.kind}) refused: a requested path could not be derived from the "
+                "exportable relations"
+            )
             continue
         path_assertion_ids = sorted({relation.assertion_id for relation in path.relations})
         resolved = {
@@ -946,8 +965,41 @@ def project_snapshot(
         relation_id_by_edge[(assertion_id, edge["source"], edge["target"])] = edge["id"]
         relation_id_by_edge[(assertion_id, edge["target"], edge["source"])] = edge["id"]
 
+    def _consecutive_participant_index(assertion: Assertion, from_node: str, to_node: str) -> int | None:
+        """The index ``i`` such that ``(from_node, to_node)`` is the consecutive pair
+        ``(participants[i], participants[i + 1])`` of ``assertion``'s own ordered participants, in
+        either direction -- ``None`` when no such consecutive pair exists (an n-ary assertion states
+        only its own consecutive pairs; a path walking any other pair of its participants states a
+        relationship the assertion itself never makes)."""
+        participants = list(assertion.participants)
+        for index in range(len(participants) - 1):
+            if {participants[index].entity_id, participants[index + 1].entity_id} == {from_node, to_node}:
+                return index
+        return None
+
     paths_document: list[dict[str, object]] = []
     for path in accepted_paths:
+        # A walk over a non-consecutive pair of an n-ary assertion is refused by name, before anything
+        # of this path reaches the document: no edge is ever minted for a pair the assertion itself does
+        # not state, and never one without its own n_ary_configuration_ref.
+        non_consecutive = False
+        for relation in path.relations:
+            key = (relation.assertion_id, relation.from_node, relation.to_node)
+            if key in relation_id_by_edge:
+                continue
+            assertion = path_assertions[relation.assertion_id]
+            if len(assertion.participants) > 2 and _consecutive_participant_index(
+                assertion, relation.from_node, relation.to_node
+            ) is None:
+                non_consecutive = True
+                break
+        if non_consecutive:
+            path_refusal_notes.append(
+                f"{path.title!r} ({path.provenance_kind}) refused: a requested path could not be "
+                "derived from the exportable relations"
+            )
+            continue
+
         relation_ids: list[str] = []
         citation_ids: set[str] = set()
         for relation in path.relations:
@@ -958,17 +1010,20 @@ def project_snapshot(
                 # can name a pair the closure never reached): mint one now, over the same exported node
                 # set, and add it so the path's own relation id resolves.
                 assertion = path_assertions[relation.assertion_id]
-                relation_id = assertion.id
-                relations_document.append(
-                    {
-                        "id": relation_id,
-                        "family": assertion.predicate.relation_family,
-                        "source": relation.from_node,
-                        "target": relation.to_node,
-                        "claim_type": assertion.claim_type,
-                        "grounding_mode": assertion.grounding_mode,
-                    }
-                )
+                is_nary = len(assertion.participants) > 2
+                index = _consecutive_participant_index(assertion, relation.from_node, relation.to_node)
+                relation_id = f"{assertion.id}:{index}" if is_nary else assertion.id
+                new_edge: dict[str, object] = {
+                    "id": relation_id,
+                    "family": assertion.predicate.relation_family,
+                    "source": relation.from_node,
+                    "target": relation.to_node,
+                    "claim_type": assertion.claim_type,
+                    "grounding_mode": assertion.grounding_mode,
+                }
+                if is_nary:
+                    new_edge["n_ary_configuration_ref"] = assertion.id
+                relations_document.append(new_edge)
                 relation_id_by_edge[key] = relation_id
             relation_ids.append(relation_id)
             citation_ids.update(citation_ids_by_assertion.get(relation.assertion_id, ()))
@@ -1010,16 +1065,46 @@ def project_snapshot(
         entry = clusters.setdefault(cluster_id, {"id": cluster_id, "label": label, "node_ids": set()})
         entry["node_ids"].add(node_id)
 
+    # context:family/source/work/tradition are built only from what the document itself already carries
+    # -- the registry-shaped id family (a fact of the id's own shape, never the private canon) and the
+    # exported assertions naming a node (never every admitted assertion the private canon holds): a
+    # source or a work/tradition co-participant this run never exported can never surface as a cluster.
     context_eligible = sorted(node_id for node_id in final_node_ids if node_id not in result_nodes)
+    exported_assertions_naming: dict[str, list[Assertion]] = {node_id: [] for node_id in context_eligible}
+    for assertion in exported_assertions:
+        for participant in assertion.participants:
+            if participant.entity_id in exported_assertions_naming:
+                exported_assertions_naming[participant.entity_id].append(assertion)
+
     for node_id in context_eligible:
-        contexts = resolve_contexts(database, node_id, mode=effective_mode, registries=active_registries)
-        for slug in contexts.families:
+        for slug in _families_of(node_id, active_registries):
             _add_to_cluster(f"context:family:{slug}", f"family {slug}", node_id)
-        for source_id in contexts.sources:
+
+        source_ids: set[str] = set()
+        co_participant_ids: set[str] = set()
+        for assertion in exported_assertions_naming[node_id]:
+            for citation_id in citation_ids_by_assertion.get(assertion.id, ()):
+                manifestation_id = source_references[citation_id]["manifestation_id"]
+                source_id = _source_id_of(database, manifestation_id)
+                if source_id is not None:
+                    source_ids.add(source_id)
+            for participant in assertion.participants:
+                if participant.entity_id != node_id:
+                    co_participant_ids.add(participant.entity_id)
+        works = {pid for pid in co_participant_ids if pid.startswith("work.") and _canonical_row_exists(database, "work", pid)}
+        if _canonical_row_exists(database, "work", node_id):
+            works.add(node_id)
+        traditions = {
+            pid for pid in co_participant_ids if pid.startswith("tradition.") and _canonical_row_exists(database, "tradition", pid)
+        }
+        if _canonical_row_exists(database, "tradition", node_id):
+            traditions.add(node_id)
+
+        for source_id in sorted(source_ids):
             _add_to_cluster(f"context:source:{source_id}", f"source {source_id}", node_id)
-        for work_id in contexts.works:
+        for work_id in sorted(works):
             _add_to_cluster(f"context:work:{work_id}", f"work {work_id}", node_id)
-        for tradition_id in contexts.traditions:
+        for tradition_id in sorted(traditions):
             _add_to_cluster(f"context:tradition:{tradition_id}", f"tradition {tradition_id}", node_id)
 
     for seed, facet in bridge_facets:
@@ -1032,16 +1117,38 @@ def project_snapshot(
             if participant.entity_id in final_node_ids:
                 _add_to_cluster(cluster_id, label, participant.entity_id)
 
+    # expansion:<seed>:<k> membership never outruns what the exported relations themselves attest: a
+    # node the private-canon walk reached at layer k is only ever shown once it is itself joined, by a
+    # chain of relations already in ``final_edges``, back to the seed or to a node an earlier (or the
+    # same) layer already established -- never merely because the private walk happened to pass through
+    # it. A layer node the exported relations never connect is dropped and folded into the same silent
+    # count every other unexportable structure already falls into, never named.
+    exported_adjacency: dict[str, set[str]] = {}
+    for _assertion_id, edge in final_edges:
+        exported_adjacency.setdefault(edge["source"], set()).add(edge["target"])
+        exported_adjacency.setdefault(edge["target"], set()).add(edge["source"])
+
     for seed, closure in closures.items():
-        for layer, reached in closure.layers.items():
-            in_dataset = tuple(node_id for node_id in reached if node_id in final_node_ids)
-            if not in_dataset:
+        established: set[str] = {seed}
+        for layer in sorted(closure.layers):
+            candidates = {node_id for node_id in closure.layers[layer] if node_id in final_node_ids}
+            retained: set[str] = set()
+            changed = True
+            while changed:
+                changed = False
+                for node_id in candidates - retained:
+                    if node_id in established or (exported_adjacency.get(node_id, set()) & (established | retained)):
+                        retained.add(node_id)
+                        changed = True
+            outside_dataset_omitted += len(candidates - retained)
+            if not retained:
                 continue
             label = f"expansion of {seed} at layer {layer}"
             if layer in closure.layer_truncations:
                 label += " (layer truncated)"
-            for node_id in in_dataset:
+            for node_id in retained:
                 _add_to_cluster(f"expansion:{seed}:{layer}", label, node_id)
+            established |= retained
 
     visible_clusters = [
         {"id": cluster_id, "label": entry["label"], "node_ids": sorted(entry["node_ids"])}
@@ -1070,12 +1177,14 @@ def project_snapshot(
             "lens_plan_derivation_key": plan.derivation_key,
         }
     )
+    lens_ids_override = list(lens_ids) if lens_ids is not None else None
+    path_specs_dump = [spec.model_dump(mode="json") for spec in path_specs]
     derivation_key = content_hash(
         {
             "mode": effective_mode,
             "seeds": list(seeds),
-            "lens_ids_override": list(lens_ids) if lens_ids is not None else None,
-            "path_specs": [spec.model_dump(mode="json") for spec in path_specs],
+            "lens_ids_override": lens_ids_override,
+            "path_specs": path_specs_dump,
             "layout_seed": layout_seed,
             "producer": producer,
             "budgets": budgets.model_dump(mode="json"),
@@ -1106,6 +1215,7 @@ def project_snapshot(
             text_parts.append(f"Layer {layer} truncated: {'; '.join(notes)}.")
     text_parts.extend(lens_result_truncation_notes)
     text_parts.extend(f"Refused derivation: {note}" for note in path_refusal_notes)
+    text_parts.append("provenance.created_at is a synthetic instant derived from the corpus revision, never the clock.")
     accessibility: dict[str, object] = {"text_equivalent": " ".join(text_parts)}
     if paths_document:
         accessibility["reduced_motion_path"] = paths_document[0]["id"]
@@ -1152,6 +1262,9 @@ def project_snapshot(
         "registries_digest": registries_digest,
         "corpus_revision_digest": corpus_revision_digest,
         "seeds": list(seeds),
+        "layout_seed": layout_seed,
+        "lens_ids_override": lens_ids_override,
+        "path_specs": path_specs_dump,
         "budgets": budgets.model_dump(mode="json"),
         "lens_plan_derivation_key": plan.derivation_key,
         "bundle_derivation_keys": dict(sorted(seed_bundle_keys.items())),
@@ -1175,15 +1288,23 @@ def project_snapshot(
     return ProjectionResult(document=document, run_record=run_record, reference=reference)
 
 
-_EPOCH_YEARS_SPAN = 10 * 365 * 24 * 3600  # a ten-year window is ample spread for a deterministic instant.
+_EPOCH_START = "2020-01-01T00:00:00Z"
+# This generator version's own fixed release instant -- a constant of the module, never the clock, and
+# never moved by a later run: the folded window below never reaches past it, so provenance.created_at
+# can never state a synthetic instant that reads as being in the future of this very generator version.
+_GENERATOR_RELEASE_INSTANT = "2026-09-20T00:00:00Z"
 
 
 def _created_at_from_digest(digest: str) -> str:
-    """A deterministic RFC 3339 instant folded from ``digest`` alone -- never the wall clock. The
-    reference instant is fixed (2020-01-01T00:00:00Z) and the offset is bounded to a ten-year span, so
-    the result is always a real, ordinary calendar instant regardless of the digest's own bits."""
+    """A deterministic RFC 3339 instant folded from ``digest`` alone -- never the wall clock. The window
+    runs from a fixed reference instant (2020-01-01T00:00:00Z) up to this generator version's own fixed
+    release instant, so the result is always a real, ordinary calendar instant that can never read as
+    later than the generator that produced it, regardless of the digest's own bits."""
     from datetime import UTC, datetime, timedelta
 
-    offset_seconds = int(digest[:8], 16) % _EPOCH_YEARS_SPAN
-    instant = datetime(2020, 1, 1, tzinfo=UTC) + timedelta(seconds=offset_seconds)
+    start = datetime.strptime(_EPOCH_START, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    end = datetime.strptime(_GENERATOR_RELEASE_INSTANT, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    span_seconds = int((end - start).total_seconds())
+    offset_seconds = int(digest[:8], 16) % span_seconds
+    instant = start + timedelta(seconds=offset_seconds)
     return instant.strftime("%Y-%m-%dT%H:%M:%SZ")

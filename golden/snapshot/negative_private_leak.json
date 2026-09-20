@@ -1,7 +1,7 @@
 {
   "accessibility": {
     "reduced_motion_path": "0b32b960d7918d5cfe71703353f9c2199fcea71b8e4fa236972f9a1549f73aac",
-    "text_equivalent": "Precomputed snapshot under COMPARATIVE. Seeds: hm.primitive.yijing.trigrams.qian. Nodes: 25. Relations: 22. Omitted private evidence: 1 (assertions: 0, citations: 1). Relations outside this dataset, omitted: 0. Layer 2 truncated: expansion budget of 2 rounds exhausted."
+    "text_equivalent": "Precomputed snapshot under COMPARATIVE. Seeds: hm.primitive.yijing.trigrams.qian. Nodes: 25. Relations: 22. Omitted private evidence: 1 (assertions: 0, citations: 1). Relations outside this dataset, omitted: 0. provenance.created_at is a synthetic instant derived from the corpus revision, never the clock."
   },
   "lens_states": [
     {
@@ -323,7 +323,7 @@
       },
       {
         "id": "expansion:hm.primitive.yijing.trigrams.qian:2",
-        "label": "expansion of hm.primitive.yijing.trigrams.qian at layer 2 (layer truncated)",
+        "label": "expansion of hm.primitive.yijing.trigrams.qian at layer 2",
         "node_ids": [
           "hm.primitive.yijing.trigrams.zhen"
         ]
@@ -331,12 +331,12 @@
     ]
   },
   "provenance": {
-    "corpus_revision_id": "f51a2329443a2d1b03cb3fc892dcdaedb52f17a5a7e7f5dc2ff9b53c5da824c2",
-    "created_at": "2020-05-24T02:34:17Z",
-    "derivation_key": "6431052e68ad553c7f5da461766b01ba6869b9be7bdf157fb2e4e9e0e49b9e68",
-    "digest": "d931b8e43676c9de246d3a48c3923c207bf5a1bdd77868198511616962df45db",
+    "corpus_revision_id": "8e94c97f8da18df7ff741a19ce4a0f549c6c91aafa5c43a5c71c261d6f046619",
+    "created_at": "2021-11-23T12:33:03Z",
+    "derivation_key": "b0c0081b64c6f2cfe7f7646d8797152c8323a43d7bc3196bd8cb3f0cdfcb95f4",
+    "digest": "4be16a5e47ae0f4b5809ee7f0d6df83dffb21117ca3d8ab14e82ea6ffa03c2af",
     "generator_version": "holomind-graph-snapshot-projector-1",
-    "holomind_run_ref": "cc6b63419875b6f3d16eba692124392b8e19228fce5660ac23554a67d9a84adc",
+    "holomind_run_ref": "057cd2eab32d83c4f82603e21d4e27b2ae67e8e8570eb9deadf7ae9012d6ea93",
     "omitted_private_evidence_count": 1,
     "producer": "PLAN_A_HOLOMIND",
     "public_export_allowed": true
@@ -1187,5 +1187,5 @@
       }
     ]
   },
-  "snapshot_id": "holomind-snapshot-6431052e68ad553c7f5da461766b01ba"
+  "snapshot_id": "holomind-snapshot-b0c0081b64c6f2cfe7f7646d8797152c"
 }

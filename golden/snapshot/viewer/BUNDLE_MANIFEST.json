@@ -44,7 +44,7 @@
         "outcome": "PASS"
       },
       {
-        "detail": "every one of 22 relations' drawn endpoints coincide with its source and target node positions in 2D and in 3D",
+        "detail": "every one of 22 relations' drawn endpoints coincide with its source and target node positions in 2D and in 3D, and each is actually painted along that path",
         "id": "A-08",
         "outcome": "PASS"
       },
@@ -84,7 +84,7 @@
         "outcome": "PASS"
       },
       {
-        "detail": "every relation's family, claim type and grounding mode is unchanged across 1 camera preset(s) and both projection kinds",
+        "detail": "every relation's family, claim type and grounding mode is unchanged across 1 camera preset(s) and both projection kinds, and each is drawn the same way in every one",
         "id": "A-16",
         "outcome": "PASS"
       }
@@ -93,15 +93,15 @@
   "bundle_version": "0.1.0",
   "bundled_files": {
     "index.html": "3b8803bbba888c2a7c0ce3e89bd09a1f8963a81193777b7ac2fb57e0b98c75f7",
-    "src/acceptance.mjs": "108a3ee65194d70c2904db8c0b169d66a7d1b7ffbd1ef0f34d9a9f63ae7da8a8",
+    "src/acceptance.mjs": "108ed3d6494111ff7539a07bc554272b62491016c44e68b450dd399354cd3790",
     "src/data-source.mjs": "c27849177d2a3cbfe1d7521945a9367d1ce3399b8d4c3dfca6356924656e7c16",
     "src/engine.mjs": "410b629550ab7d4edf95667cd7cd6654942ffa2d81eadb82a6466ada55c36f8a",
     "src/explorer-state.mjs": "5273ff80ac88b3482301d60a50e256844add5fbb05dca069322b25d613e3c5b0",
     "src/hit-testing.mjs": "2f693a7ae70c1a9f8dfd1ab44369d26c636edca58e8e592248e8f380ba31a044",
     "src/index.mjs": "0e449d3ab45d5e37cd455a9981d626d0c880cad55f60bcf5e9a7a1f271bfd05d",
-    "src/mount.mjs": "277e31304a88263b94c3956711e2a216942fb570f064da4d092b51ede4391787",
+    "src/mount.mjs": "8cd15aabf4501dbe071a3ddb49e5c13d48fd6286ecee5383eb5e0a5d054ccb3f",
     "src/provenance.mjs": "c9619a038de9374f9846095664b3403acde454384b4b4680e1bd17802f031537",
-    "src/raster.mjs": "f3b3eba4bc4471d6443cc940ec6344b40b2008b9d0a3142a4cf3e99e3360e44d",
+    "src/raster.mjs": "2f61b42c3ae7efbe56d43a41926fc87a5c6b024464f5b98e89a7e1eebce15082",
     "src/renderer2d.mjs": "0bf8e8977819e5b9eb0d26187aebb0d28691e4ef2576c2879706852d4ef80f67",
     "src/renderer3d.mjs": "68076bdf2c249c559c86c3e50c5986dfbb88cc2501d93794c2239c553cf2e514",
     "src/scene-projection.mjs": "4decee4ecc6552c1d0ce0fff116fa5a3cd08d34d90923103e63dbe98aea7f556",
@@ -117,9 +117,9 @@
       "sha256": "e75d59942b3179481017faa4487d1107b096b80f02637ad68eb7da6344231094"
     },
     "text-equivalent.txt": {
-      "sha256": "53ecae9d0d554d641942757d2285f3d03b31964b48101a8046ac032cded64fe5"
+      "sha256": "fd751c714bbaa87a48df7c57abe1a082a4c12774c1fd5bc8e757385c65ac3874"
     }
   },
-  "snapshot_digest": "6535f5bbacb4248b82128eee3a04bc2c1b1740116afb7a08294516f5a9e02990",
-  "snapshot_id": "holomind-snapshot-6431052e68ad553c7f5da461766b01ba"
+  "snapshot_digest": "39704393124ec79c9fce3ba8feb1fd73338c36f152ee109094c4a2e6555eae07",
+  "snapshot_id": "holomind-snapshot-b0c0081b64c6f2cfe7f7646d8797152c"
 }

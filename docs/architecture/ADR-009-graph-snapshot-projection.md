@@ -53,9 +53,9 @@ alone is sufficient, and both are still held to the same public-build allowlists
 supersession renamed anything. The loader refuses, by name, before returning anything: a malformed
 entry, a duplicate manifestation id, a rights class or licence id outside the pinned schema's own
 public-build allowlists, an empty authorisation basis, and a path-shaped value in any field — this
-repository's own copy of the file carries only the synthetic entries the golden canon needs, named
-`authorised_by: "synthetic golden canon"`; the project's own authorisation of real material is a governance
-record added to the tracked file after this capability, never invented here.
+repository's own copy of the file carries the synthetic entries the golden canon needs, named
+`authorised_by: "synthetic golden canon"`, alongside the project's own real, governance-recorded
+authorisations of actual material; neither set is invented here.
 
 ### The exported graph is a closure under one resolved mode
 
@@ -145,9 +145,10 @@ a path's own `CURATED —`/`DERIVED —` narration prefix is the only source of 
 relation's family, claim type and grounding mode read identically under every camera preset, because the
 camera only ever changes the view the one derived scene is seen through. A bundle built from this
 snapshot records its own sixteen-check acceptance result (each check's outcome kept as data, never
-folded into a pass by a thrown exception), a still rendered by its own reference rasteriser in 2D and in
-3D, and a text equivalent naming what each still shows -- built by this bundle, from its own render, over
-this one document, every time.
+folded into a pass by a thrown exception), a tracked SVG still of the same scene in 2D and in 3D --
+rendered as text, not pixels, so every tracked byte stays as scannable as any other tracked file, while
+the reference rasteriser's own pixel buffer stays the acceptance suite's -- and a text equivalent naming
+what each still shows -- built by this bundle, from its own render, over this one document, every time.
 
 ## What this decision does not do
 

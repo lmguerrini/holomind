@@ -53,8 +53,7 @@ async function listFilesRecursively(root) {
   return files;
 }
 
-async function buildDist(pngStillsByName) {
-  const distRoot = packagePath("dist");
+async function buildDist(pngStillsByName, distRoot) {
   await rm(distRoot, { recursive: true, force: true });
   await mkdir(distRoot, { recursive: true });
 
@@ -106,7 +105,14 @@ async function buildDist(pngStillsByName) {
   return bundledFiles;
 }
 
-async function main() {
+/** Builds the bundle. With no options, this is `npm run bundle`'s own effect: `dist/` under the
+ *  package root, the tracked record written beside the golden snapshot. `options.distRoot` and
+ *  `options.viewerDir`, when given, redirect both writes elsewhere entirely -- the only way this
+ *  function ever touches anything other than the tracked locations, so a caller building into a
+ *  temporary directory (as `npm test` now does) can never dirty the tracked record merely by running. */
+async function main(options = {}) {
+  const distRoot = options.distRoot ?? packagePath("dist");
+  const viewerDir = options.viewerDir ?? repoPath("golden", "snapshot", "viewer");
   const packageJson = JSON.parse(await readFile(packagePath("package.json"), "utf8"));
   const goldenDocumentPath = repoPath("golden", "snapshot", "expected_document.json");
 
@@ -137,9 +143,8 @@ async function main() {
     "still-3d.svg: the same nodes and relations viewed through this snapshot's own overview camera preset.",
   ].join("\n") + "\n";
 
-  const bundledFiles = await buildDist({ "still-2d.png": still2DPng, "still-3d.png": still3DPng });
+  const bundledFiles = await buildDist({ "still-2d.png": still2DPng, "still-3d.png": still3DPng }, distRoot);
 
-  const viewerDir = repoPath("golden", "snapshot", "viewer");
   await mkdir(viewerDir, { recursive: true });
   await writeFile(path.join(viewerDir, "still-2d.svg"), still2DSvg);
   await writeFile(path.join(viewerDir, "still-3d.svg"), still3DSvg);

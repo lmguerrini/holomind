@@ -88,6 +88,13 @@ export function mount(container, options = {}) {
     return result;
   }
 
+  function selectRelation(id) {
+    const result = controller.selectRelation(id);
+    renderNotice();
+    renderDrawer(result);
+    return result;
+  }
+
   function expand(seedId) {
     const result = controller.expand(seedId);
     renderNotice();
@@ -138,5 +145,5 @@ export function mount(container, options = {}) {
     container.removeChild(root);
   }
 
-  return { unmount, select, expand, replay, compare };
+  return { unmount, select, selectRelation, expand, replay, compare };
 }

@@ -9,7 +9,6 @@ public export, a mixed or untruthful producer, or an id named in ``relations``/`
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -20,6 +19,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from ..domain.vocabularies import LICENCE_ID_PUBLIC_BUILD_ALLOWLIST, RIGHTS_CLASS_PUBLIC_BUILD_ALLOWLIST
+from ..persistence.database import Database, resolve_env
+from .snapshot import ExportAuthorisation, _resolve_export_head
 
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -44,7 +45,7 @@ class VerificationReport(BaseModel):
 
 
 def _contracts_root() -> Path:
-    root = os.environ.get("HOLOCONTRACTS_ROOT")
+    root = resolve_env("HOLOCONTRACTS_ROOT")
     if not root:
         raise RuntimeError("HOLOCONTRACTS_ROOT is not set; the pinned verifier cannot be located")
     return Path(root)
@@ -211,12 +212,52 @@ def _holomind_dangling_reference_findings(document: Mapping[str, object]) -> lis
     return findings
 
 
-def verify_snapshot(document: Mapping[str, object]) -> VerificationReport:
+def _holomind_unresolvable_manifestation_findings(
+    document: Mapping[str, object], store: Database, authorisations: Mapping[str, ExportAuthorisation]
+) -> list[VerificationFinding]:
+    """Every ``manifestation_id`` named in ``semantic.source_references`` must itself resolve, read
+    fresh from ``store``, to an exportable chain head or a tracked public-export authorisation entry --
+    never trusted from the document's own flags alone, which a mixed or untruthful producer could forge
+    without disturbing them. Only runs when a ``store`` is actually given: without one, this pass would
+    have nothing to read against and could only ever repeat what the document already claims."""
+    findings: list[VerificationFinding] = []
+    for index, source in enumerate(_values_at(document, "semantic", "source_references")):
+        if not isinstance(source, Mapping):
+            continue
+        manifestation_id = source.get("manifestation_id")
+        resolved = (
+            _resolve_export_head(store, manifestation_id, authorisations)
+            if isinstance(manifestation_id, str)
+            else None
+        )
+        if resolved is None:
+            findings.append(
+                VerificationFinding(
+                    kind="PRIVATE_CITATION",
+                    path=_pointer("semantic", "source_references", index, "manifestation_id"),
+                    message="manifestation does not resolve to an exportable head or a tracked authorisation",
+                )
+            )
+    return findings
+
+
+def verify_snapshot(
+    document: Mapping[str, object],
+    *,
+    store: Database | None = None,
+    authorisations: tuple[ExportAuthorisation, ...] | None = None,
+) -> VerificationReport:
     """Run the pinned verifier over ``document``, then HoloMind's own additional public-safety
-    controls; the combined verdict is ``ACCEPTED`` only when both passes find nothing to refuse."""
+    controls; the combined verdict is ``ACCEPTED`` only when every pass finds nothing to refuse. When
+    ``store`` is given, every named ``manifestation_id`` is also re-resolved fresh against it (and
+    ``authorisations``, when given) -- a control the document's own flags alone cannot provide, since a
+    mixed or untruthful producer could forge them without the pinned schema noticing."""
     findings = list(_run_pinned_verifier(document))
     findings.extend(_holomind_private_citation_findings(document))
     findings.extend(_holomind_mixed_producer_findings(document))
     findings.extend(_holomind_dangling_reference_findings(document))
+    if store is not None:
+        active_authorisations = {entry.manifestation_id: entry for entry in (authorisations or ())}
+        findings.extend(_holomind_unresolvable_manifestation_findings(document, store, active_authorisations))
     verdict: Literal["ACCEPTED", "REFUSED"] = "ACCEPTED" if not findings else "REFUSED"
     return VerificationReport(verdict=verdict, findings=tuple(findings))

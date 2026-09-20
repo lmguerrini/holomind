@@ -35,6 +35,25 @@ test("select finds a real node and reports its provenance", async () => {
   assert.ok(result.sources.length > 0);
 });
 
+test("selectRelation finds a real relation and reports its provenance", async () => {
+  const document = await loadGoldenDocument();
+  const { container } = createFakeContainer();
+  const explorer = mount(container, { document });
+  const relationId = document.semantic.relations.find((relation) => relation.family !== "encodes").id;
+  const result = explorer.selectRelation(relationId);
+  assert.equal(result.found, true);
+  assert.equal(result.id, relationId);
+});
+
+test("selecting a relation outside the dataset shows the explicit notice and invents nothing", async () => {
+  const document = await loadGoldenDocument();
+  const { container } = createFakeContainer();
+  const explorer = mount(container, { document });
+  const result = explorer.selectRelation("not-a-real-relation-id");
+  assert.equal(result.found, false);
+  assert.match(result.notice, /not in this dataset/);
+});
+
 test("selecting a node outside the dataset shows the explicit notice and invents nothing", async () => {
   const document = await loadGoldenDocument();
   const { container } = createFakeContainer();

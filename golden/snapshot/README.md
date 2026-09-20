@@ -36,10 +36,9 @@ marks exportable, resolved instead through `fixtures/registry/public_export_auth
 names a manifestation a *misdeclared* authorisation entry names the wrong `sha256` for (refused). Two of
 the four citations survive; the other two are each counted once as omitted evidence.
 
-`fixtures/registry/public_export_authorisations.json` is created here with only the two synthetic
-entries this canon needs (`authorised_by: "synthetic golden canon"`); it names no real manifestation id
--- the project's own authorisation of real material belongs to that tracked file's own governance record,
-never to this synthetic fixture set.
+`fixtures/registry/public_export_authorisations.json` carries the two synthetic entries this canon needs
+(`authorised_by: "synthetic golden canon"`) alongside the project's own real, governance-recorded
+authorisations of actual material; only the two synthetic entries belong to this canon.
 
 `expected_document.json`, `expected_run_record.json` and `expected_reference.json` are one recorded run
 of `project_snapshot` over this canon (seed `trigrams.qian`, `layout_seed=7`, mode `COMPARATIVE`, one
