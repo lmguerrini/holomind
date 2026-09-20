@@ -55,3 +55,5 @@ reference), each with its own digest recomputed so the mutation is the verifier'
 No digest is pinned as ground truth anywhere in this fixture set beyond what each file's own
 `provenance.digest` already recomputes to; the adjacent sha256 manifest pins the bytes of every file in
 this directory, this one included.
+
+The `viewer/` directory beneath this one is the graph explorer's tracked bundle record over this same snapshot (its acceptance outcomes, stills and text equivalent), pinned by its own manifest of digests; the sha256 manifest here covers the files at this level only.

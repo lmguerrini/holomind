@@ -1,0 +1,4 @@
+Precomputed snapshot under COMPARATIVE. Seeds: hm.primitive.yijing.trigrams.qian. Nodes: 25. Relations: 22. Omitted private evidence: 1 (assertions: 0, citations: 1). Relations outside this dataset, omitted: 0. Layer 2 truncated: expansion budget of 2 rounds exhausted.
+
+still-2d.svg: a top-down projection of every node and relation in this snapshot, drawn at its own recorded layout positions.
+still-3d.svg: the same nodes and relations viewed through this snapshot's own overview camera preset.

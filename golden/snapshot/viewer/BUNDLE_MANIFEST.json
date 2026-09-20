@@ -1,0 +1,125 @@
+{
+  "acceptance": {
+    "counts_by_outcome": {
+      "FAIL": 0,
+      "NOT_RUN": 0,
+      "PASS": 16,
+      "UNKNOWN": 0
+    },
+    "omitted_private_evidence_count": 1,
+    "outcomes": [
+      {
+        "detail": "every one of 25 nodes, 22 edges, 9 clusters, 4 lens states and 2 paths draws only from the one semantic object",
+        "id": "A-01",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "every typed value in this document is a member of its closed vocabulary, and the third answer, UNKNOWN, survives unsubstituted",
+        "id": "A-02",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "every source reference reaching the drawer for hm.operator.yijing.transformations.change-line and assertion.golden.snapshot-bridge carries its own byte-range locator, and a locator-less citation is excluded",
+        "id": "A-03",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "omitted_private_evidence_count (1) is displayed exactly as reported; the viewer performs no redaction of its own",
+        "id": "A-04",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "two derivations of the golden document are byte-identical, and a changed layout_seed with unchanged node_positions leaves every position untouched",
+        "id": "A-05",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "the 2D projection, the 3D perspective projection, the 3D orthographic projection and every lens state all resolve their ids to the same 25 scene identities",
+        "id": "A-06",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "every one of 25 drawn nodes picks back to itself, and the doubling-offset negative control is detected",
+        "id": "A-07",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "every one of 22 relations' drawn endpoints coincide with its source and target node positions in 2D and in 3D",
+        "id": "A-08",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "the scene model carries no epistemic field, every emphasis value lies in the unit interval, and emphasis drives radius monotonically",
+        "id": "A-09",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "every render (2d, motion allowed: 6124, 2d, reduced motion: 6124, 3d, motion allowed: 4351, 3d, reduced motion: 4351) clears the lit-pixel floor of 400",
+        "id": "A-10",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "the acceptance outcome vocabulary carries NOT_RUN and UNKNOWN as first-class members, and per-outcome counts are kept apart from the omitted-evidence count",
+        "id": "A-11",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "no key or string value in this document names a disallowed legacy record, a performance figure, a local path or a UUID",
+        "id": "A-12",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "1 seed(s) carry precomputed expansion layers, and opening hm.primitive.yijing.trigrams.qian's own 2 layers step by step from the file alone matches them exactly",
+        "id": "A-13",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "a node id outside the dataset (graph-explorer-acceptance-suite-node-outside-the-dataset) is refused by both select and expand with the explicit \"not in this dataset\" notice, and no node is invented",
+        "id": "A-14",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "the provenance drawer, lens comparison (toggled and side-by-side) and path replay (labelled CURATED/DERIVED) all work on this representative dataset, with selection coherent across lens states",
+        "id": "A-15",
+        "outcome": "PASS"
+      },
+      {
+        "detail": "every relation's family, claim type and grounding mode is unchanged across 1 camera preset(s) and both projection kinds",
+        "id": "A-16",
+        "outcome": "PASS"
+      }
+    ]
+  },
+  "bundle_version": "0.1.0",
+  "bundled_files": {
+    "index.html": "3b8803bbba888c2a7c0ce3e89bd09a1f8963a81193777b7ac2fb57e0b98c75f7",
+    "src/acceptance.mjs": "108a3ee65194d70c2904db8c0b169d66a7d1b7ffbd1ef0f34d9a9f63ae7da8a8",
+    "src/data-source.mjs": "c27849177d2a3cbfe1d7521945a9367d1ce3399b8d4c3dfca6356924656e7c16",
+    "src/engine.mjs": "410b629550ab7d4edf95667cd7cd6654942ffa2d81eadb82a6466ada55c36f8a",
+    "src/explorer-state.mjs": "5273ff80ac88b3482301d60a50e256844add5fbb05dca069322b25d613e3c5b0",
+    "src/hit-testing.mjs": "2f693a7ae70c1a9f8dfd1ab44369d26c636edca58e8e592248e8f380ba31a044",
+    "src/index.mjs": "0e449d3ab45d5e37cd455a9981d626d0c880cad55f60bcf5e9a7a1f271bfd05d",
+    "src/mount.mjs": "277e31304a88263b94c3956711e2a216942fb570f064da4d092b51ede4391787",
+    "src/provenance.mjs": "c9619a038de9374f9846095664b3403acde454384b4b4680e1bd17802f031537",
+    "src/raster.mjs": "f3b3eba4bc4471d6443cc940ec6344b40b2008b9d0a3142a4cf3e99e3360e44d",
+    "src/renderer2d.mjs": "0bf8e8977819e5b9eb0d26187aebb0d28691e4ef2576c2879706852d4ef80f67",
+    "src/renderer3d.mjs": "68076bdf2c249c559c86c3e50c5986dfbb88cc2501d93794c2239c553cf2e514",
+    "src/scene-projection.mjs": "4decee4ecc6552c1d0ce0fff116fa5a3cd08d34d90923103e63dbe98aea7f556",
+    "src/vocabularies.mjs": "5729e16917b5708e3dcd163dbbae52ce041104a29c1321cf5a2cdb6f97d84948",
+    "still-2d.png": "8cc139e58461c01fa97a1400b48957ad8b5e1deac9894c48e05629e9de717fd5",
+    "still-3d.png": "4cfc19d429ad3b6865c2903ba3e5555b4e33e4662f4be273f338baef9fcdb212"
+  },
+  "generated_files": {
+    "still-2d.svg": {
+      "sha256": "7100b334636875bc17482764bc3614de28e27dcf2ccb7ee7f0677c41dd39d73b"
+    },
+    "still-3d.svg": {
+      "sha256": "e75d59942b3179481017faa4487d1107b096b80f02637ad68eb7da6344231094"
+    },
+    "text-equivalent.txt": {
+      "sha256": "53ecae9d0d554d641942757d2285f3d03b31964b48101a8046ac032cded64fe5"
+    }
+  },
+  "snapshot_digest": "6535f5bbacb4248b82128eee3a04bc2c1b1740116afb7a08294516f5a9e02990",
+  "snapshot_id": "holomind-snapshot-6431052e68ad553c7f5da461766b01ba"
+}

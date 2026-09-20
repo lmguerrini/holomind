@@ -1,3 +1,13 @@
-/** Public surface of the graph explorer scaffold. The mount API and the data-source interfaces are introduced together with the
- *  snapshot projector; until then the package exposes only its own version so that a host can verify what it holds. */
+/** Public surface of the graph explorer: one static consumer of a GraphSnapshotV1 document, built and
+ *  tested apart from the Python package that produces one. */
 export const VIEWER_VERSION = "0.1.0";
+
+export { GraphDataSource, StaticGraphDataSource } from "./data-source.mjs";
+export { Engine, deriveScene } from "./engine.mjs";
+export { createExplorerController, NOT_IN_DATASET_NOTICE } from "./explorer-state.mjs";
+export { mount } from "./mount.mjs";
+export { nodeSourceReferences, relationSourceReferences } from "./provenance.mjs";
+export { render as referenceRaster, LIT_PIXEL_FLOOR } from "./raster.mjs";
+export { createRenderer2D } from "./renderer2d.mjs";
+export { createRenderer3D } from "./renderer3d.mjs";
+export { runAcceptanceSuite, countByOutcome } from "./acceptance.mjs";

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <rect x="0" y="0" width="640" height="480" fill="#08080c" />
+  <g stroke="#6e788c" stroke-width="1">
+    <line x1="327.40" y1="378.38" x2="579.00" y2="216.93" />
+    <line x1="99.70" y1="230.17" x2="55.47" y2="169.06" />
+    <line x1="327.40" y1="378.38" x2="512.96" y2="279.19" />
+    <line x1="512.96" y1="279.19" x2="488.61" y2="157.17" />
+    <line x1="327.40" y1="378.38" x2="99.70" y2="230.17" />
+    <line x1="126.89" y1="259.52" x2="194.87" y2="261.34" />
+    <line x1="126.89" y1="259.52" x2="591.70" y2="48.00" />
+    <line x1="126.89" y1="259.52" x2="245.37" y2="323.03" />
+    <line x1="126.89" y1="259.52" x2="101.64" y2="432.00" />
+    <line x1="126.89" y1="259.52" x2="70.11" y2="403.89" />
+    <line x1="126.89" y1="259.52" x2="440.65" y2="262.02" />
+    <line x1="126.89" y1="259.52" x2="75.04" y2="165.42" />
+    <line x1="126.89" y1="259.52" x2="48.00" y2="203.79" />
+    <line x1="126.89" y1="259.52" x2="175.45" y2="227.96" />
+    <line x1="182.92" y1="164.65" x2="252.54" y2="50.21" />
+    <line x1="182.92" y1="164.65" x2="344.88" y2="90.98" />
+    <line x1="182.92" y1="164.65" x2="592.00" y2="430.18" />
+    <line x1="182.92" y1="164.65" x2="91.33" y2="168.01" />
+    <line x1="182.92" y1="164.65" x2="225.95" y2="320.05" />
+    <line x1="182.92" y1="164.65" x2="82.66" y2="85.41" />
+    <line x1="182.92" y1="164.65" x2="56.07" y2="271.80" />
+    <line x1="182.92" y1="164.65" x2="277.94" y2="92.41" />
+  </g>
+  <g fill="#ebebf5">
+    <circle cx="126.89" cy="259.52" r="6.00" />
+    <circle cx="182.92" cy="164.65" r="6.00" />
+    <circle cx="99.70" cy="230.17" r="6.00" />
+    <circle cx="327.40" cy="378.38" r="6.00" />
+    <circle cx="55.47" cy="169.06" r="6.00" />
+    <circle cx="194.87" cy="261.34" r="6.00" />
+    <circle cx="591.70" cy="48.00" r="6.00" />
+    <circle cx="245.37" cy="323.03" r="6.00" />
+    <circle cx="101.64" cy="432.00" r="6.00" />
+    <circle cx="70.11" cy="403.89" r="6.00" />
+    <circle cx="440.65" cy="262.02" r="6.00" />
+    <circle cx="75.04" cy="165.42" r="6.00" />
+    <circle cx="48.00" cy="203.79" r="6.00" />
+    <circle cx="175.45" cy="227.96" r="6.00" />
+    <circle cx="252.54" cy="50.21" r="6.00" />
+    <circle cx="344.88" cy="90.98" r="6.00" />
+    <circle cx="592.00" cy="430.18" r="6.00" />
+    <circle cx="91.33" cy="168.01" r="6.00" />
+    <circle cx="225.95" cy="320.05" r="6.00" />
+    <circle cx="82.66" cy="85.41" r="6.00" />
+    <circle cx="56.07" cy="271.80" r="6.00" />
+    <circle cx="277.94" cy="92.41" r="6.00" />
+    <circle cx="579.00" cy="216.93" r="6.00" />
+    <circle cx="488.61" cy="157.17" r="6.00" />
+    <circle cx="512.96" cy="279.19" r="6.00" />
+  </g>
+  <g fill="#a8b0c0" font-family="monospace" font-size="9">
+    <text x="134.89" y="262.52">hm.operator.yijing.transformations.change-line</text>
+    <text x="190.92" y="167.65">hm.operator.yijing.transformations.generate-by-doubling</text>
+    <text x="107.70" y="233.17">hm.primitive.yijing.trigrams.kun</text>
+    <text x="335.40" y="381.38">hm.primitive.yijing.trigrams.qian</text>
+    <text x="63.47" y="172.06">hm.primitive.yijing.trigrams.zhen</text>
+    <text x="202.87" y="264.34">001</text>
+    <text x="599.70" y="51.00">010</text>
+    <text x="253.37" y="326.03">100</text>
+    <text x="109.64" y="435.00">000</text>
+    <text x="78.11" y="406.89">101</text>
+    <text x="448.65" y="265.02">110</text>
+    <text x="83.04" y="168.42">011</text>
+    <text x="56.00" y="206.79">101</text>
+    <text x="183.45" y="230.96">110</text>
+    <text x="260.54" y="53.21">000</text>
+    <text x="352.88" y="93.98">001</text>
+    <text x="600.00" y="433.18">010</text>
+    <text x="99.33" y="171.01">011</text>
+    <text x="233.95" y="323.05">100</text>
+    <text x="90.66" y="88.41">101</text>
+    <text x="64.07" y="274.80">110</text>
+    <text x="285.94" y="95.41">111</text>
+    <text x="587.00" y="219.93">tradition.golden.snapshot-alchemical</text>
+    <text x="496.61" y="160.17">tradition.golden.snapshot-changes</text>
+    <text x="520.96" y="282.19">work.golden.snapshot-treatise</text>
+  </g>
+</svg>

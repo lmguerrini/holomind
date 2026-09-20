@@ -114,6 +114,41 @@ checked again against the declared one, and every id a relation, a path, a lens 
 cluster names is checked again for actually resolving among the document's own nodes, relations and
 lenses. Neither pass trusts the other; the combined verdict accepts only when both do.
 
+### The viewer is a true derivative, never a second source of truth
+
+`ui/graph-explorer` is a separately buildable consumer of the document above, never a second projector:
+an `Engine` derives one renderer-neutral scene model from a validated document's `semantic`,
+`presentation`, `lens_states` and `paths`, and every renderer -- the Canvas2D renderer, the WebGL2
+renderer, and the pure-JS reference rasteriser the acceptance suite and the bundle's own stills run
+against under Node -- draws that one scene through the same shared projection and hit-testing math, over
+the same node identities. The engine never lays the graph out a second time: every position it reports
+came from `presentation.node_positions` already, and a document whose `layout_seed` changes while its
+recorded positions do not leaves every position the engine derives untouched. No epistemic field -- claim type,
+grounding mode, rights class, an epistemic axis -- ever reaches the scene a renderer reads; only ids,
+labels, kinds, positions, cluster and lens membership, and emphasis in `[0, 1]` do, so a renderer can
+never key a visual choice on an evidentiary judgement the document itself never asked it to see.
+
+A `StaticGraphDataSource` is the viewer's only way to reach a document -- an object handed in directly, a
+file read once, or a same-origin fetch of a static file -- and it revalidates the shape the engine
+depends on before deriving anything from it: a source reference not marked for public export, or a
+document whose own producer and run-reference fields contradict each other, is refused by name before
+the engine ever sees it, exactly as the private-leak and mixed-producer negative fixtures beside the
+golden document exercise. Nothing here re-runs the contract verifier or recomputes the document's own
+digest; it is the last, cheap refusal a static consumer owes itself, never a replacement for the
+producer-side and contract-level checks above.
+
+The representative dataset's own promises are kept by the same one scene: a node's precomputed expansion
+layers (`expansion:<seed>:<k>`) are walked one step at a time from the file alone, never from a live
+query; a node id outside `semantic.nodes` -- however it was reached, a stale link, a search, a truncated
+layer -- shows the explicit "not in this dataset" notice rather than an invented node or a silent no-op;
+a path's own `CURATED —`/`DERIVED —` narration prefix is the only source of its replay label; and a
+relation's family, claim type and grounding mode read identically under every camera preset, because the
+camera only ever changes the view the one derived scene is seen through. A bundle built from this
+snapshot records its own sixteen-check acceptance result (each check's outcome kept as data, never
+folded into a pass by a thrown exception), a still rendered by its own reference rasteriser in 2D and in
+3D, and a text equivalent naming what each still shows -- built by this bundle, from its own render, over
+this one document, every time.
+
 ## What this decision does not do
 
 It does not add a field to the pinned schema, recompute anything the contract's own verifier already
