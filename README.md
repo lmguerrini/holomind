@@ -8,8 +8,9 @@ and a deterministic producer of artifact specifications consumed by HoloGenesis 
 
 **Status:** foundation build — the layout, the validation stack and the contracts pin are in place; the canonical
 domain model, provenance, the corpus and registry adapters, the distiller pipeline, retrieval, the epistemic policy
-layer, the mathesis layer's registries, topology library and lens runtime, and the static graph snapshot projector
-are implemented. The descriptions below state what each layer is for.
+layer, the mathesis layer's registries, topology library and lens runtime, the static graph snapshot projector,
+and the artifact specification producer with its tracked golden specification are implemented. The
+descriptions below state what each layer is for.
 
 ## Posture
 
