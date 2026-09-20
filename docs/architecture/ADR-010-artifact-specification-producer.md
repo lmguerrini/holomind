@@ -40,6 +40,21 @@ in a production writes: the production issues reads through the repositories and
 them, and a probe that watches every statement the run sends confirms no writing verb ever
 appears.
 
+### A declared source family is one of exactly two kinds
+
+A direction's declared source families — the ratified sources the direction stands on — resolve
+through exactly two kinds: a registry primitive set, the numeric anchors, resolved to the
+registered primitives the set carries, or a governed Work family, a canonical `work` row's own
+identity without its prefix, resolved read-only against the store to that row's single `work.`
+participant and admitted when an assertion carries exactly that participant. Nothing else is a
+family: a scope record that names one a registry set does not carry and no canonical work row backs
+is refused by name, with both kinds named, because a scope record may never name a family no
+evidence can ever belong to. The Work kind is what lets a direction rest on the treatises it
+actually cites — an assertion whose only family link is the work it names — rather than on
+registered primitives alone, while the accounting stays exactly as it was: an assertion touching
+no declared family of either kind is counted out of scope once and never exported, and the declared
+families travel inside the direction digest, so adding one moves the derivation key.
+
 ### Public safety narrows first; nothing is read for its own sake and redacted after
 
 The export rule is the graph snapshot projector's own rule, applied before anything downstream
