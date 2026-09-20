@@ -23,8 +23,16 @@ step: each seed's own resolved contexts and the retrieval layer's own facet bund
 expansion rounds; every consulted assertion id resolved again through the repositories (a consulted
 id that no longer resolves is a refusal, not a skip); the direction's declared source families as
 the only scope; the lens plan, its executions and its validations; one path, derived by default or
-curated by explicit instruction, never both; the holistic synthesis over the already-narrowed
-export, with the seed bundles' own grounded correspondences as the only bridges it may admit. The
+curated by explicit instruction, never both — and a derived walk never outruns the evidence the run
+actually consulted, because its search is bounded by the facet walks' own reach, no wider than the
+nodes they visited and no deeper than the farthest of those nodes lies from the first seed over the
+relations the walks admitted, so a path that rests on a relation this run cannot carry refuses with
+the reason that actually kept each relation out — never consulted, out of family, or approved but
+withheld; the holistic synthesis over the already-narrowed
+export, with the seed bundles' own grounded correspondences as the only bridges it may admit, and a
+mode that leaves the synthesis nothing it can compose per assertion — every reading filed under a
+facet the contributing rows themselves do not carry — refuses as this producer's own refusal, by
+the mode's name, never as the synthesis layer's validation error on the producer's behalf. The
 run record beside the document carries each seed's resolved contexts and every derivation key the
 chain produced — bundle keys, expansion keys, the lens plan key, each projection's key, the path
 key, the synthesis key — so the account names the whole computation, not just its output. Nothing
@@ -44,25 +52,42 @@ naming no withheld id; the store's insert clock (`recorded_at`) never travels in
 the same reason the snapshot projector drops it: it is a fact about when the canon was written to
 the store, not about what the canon says, and carrying it would make the bytes depend on load
 order. Sources export only with a byte-range locator, an allowlisted rights class and licence, and
-an attribution whenever the licence demands one.
+an attribution whenever the licence demands one. A citation's own mirrored rights statement and
+rights evidence never travel into the document: a rights text is a fact of the live head, which may
+have superseded what the citation mirrored when it was recorded, so this producer omits both
+exactly the way the graph snapshot projector's own public projection omits them — the head's own
+rights statement still travels as the attribution whenever the licence itself demands one.
 
 ### The bytes are a function of the inputs, and the run record binds them
 
 The derivation key folds the generator version, the schema version, the direction digest, the
 declared context, the seeds, the resolved mode, the corpus revision digest, the registries digest,
-the governed policy digest and every intermediate derivation key the chain produced; the produced
+the governed policy digest, every intermediate derivation key the chain produced, the layout seed
+and the whole production budgets — which carry whether a graph snapshot was produced at all, so
+two layouts, two budgets or a run without its snapshot can never share one key; the produced
 instant is folded from the corpus revision digest the same way, never from the clock. The run
 record's own digest — computed over a payload that carries the document's digest, every count,
 every key and the snapshot reference — is bound into the document's provenance as its run
-reference, and `rebind` re-verifies each binding by name (run reference, derivation key, corpus
+reference, and `rebind` re-verifies the record's own digest first, recomputed over the record's
+whole payload by the one shared function the writer itself uses, so any field of the record's own
+account edited after the fact — a chain key, the mode, the seeds, a count, the snapshot reference,
+any field at all — refuses before any document-side binding is even read; then each binding by
+name (run reference, derivation key, corpus
 revision, produced instant, exported counts, document digest, snapshot reference, generated-choice
-counts), so a document and a record that drifted apart can never pass for one production. A
+counts), so a document and a record that drifted apart, or a record edited and honestly re-digested
+into a record the document was never bound to, can never pass for one production. A
 tracked golden trio — expected document, expected run record, expected index row — is reproduced
-byte-for-byte by a fresh run over a freshly loaded isolated schema, which is the determinism claim
+byte-for-byte by a fresh run over a freshly loaded isolated schema and by fresh interpreters under
+differing hash seeds, which is the determinism claim
 made checkable rather than asserted; the specification index (a versioned fixture of index rows,
 each row identity, digests and instants only, no content) is the registry of record for documents
 this project produced and stands behind, and its loader refuses anything but well-formed rows of
-the recognised format.
+the recognised format. A row produced over the tracked synthetic golden canon carries that canon's
+own marker — a marker no production over the project corpus may claim — so the synthetic canon's
+document and a real production of the same direction and version sit in the index beside each
+other without either impersonating the other; the tracked console script writes a production's
+three artifacts under its output directory and registers the index row, refusing a derivation the
+index already carries.
 
 ### Prohibitions are governed, generated choices are appended, never interleaved
 
@@ -72,7 +97,10 @@ supplies the document's governed prohibitions verbatim and first; a production o
 the policy does not carry is refused ungoverned, never run on a borrowed entry. The synthesis's own
 admitted bridges and refused bridges, and the differences between exported assertions that share a
 node, generate preserve-invariants, prohibited-claim invariants and form-constraint entries that
-are appended after the direction's declared invariants in one canonical order — so a reader can
+are appended after the direction's declared invariants in one canonical order — and a generated
+prohibited claim names its correspondence by the two participants the bridge connects, never by
+the store identifier that recorded it, so a consumer of the public document reads the terms of the
+correspondence without dereferencing anything — so a reader can
 always tell declared intent from derived material, and a retired determinant relation is visible
 as the disappearance of exactly the material it grounded.
 

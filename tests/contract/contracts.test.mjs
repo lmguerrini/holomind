@@ -137,3 +137,17 @@ test("TypeScript validator reproduces all fixture outcomes", () => {
     assert.equal(validate(document, entry.schema).length === 0, entry.expect === "accept", entry.path);
   }
 });
+
+// The produced golden specification lives under this repository's own golden directory rather than
+// the shared contracts fixtures (which must stay portable to the contracts repository, where no
+// such golden exists), so it is validated here in its own right: the same pinned TypeScript
+// validator, the same stem the shared accept fixture carries, and the expectation that a document
+// this project stands behind is accepted -- not merely the Python-side validator's word for it.
+test("TypeScript validator accepts the produced golden specification", () => {
+  const goldenRoot = path.join(repositoryRoot, "golden/specification");
+  const document = loadDocument(fs.readFileSync(path.join(goldenRoot, "expected_document.json")));
+  const errors = validate(document, "artifact_specification_v1");
+  assert.equal(errors.length, 0, JSON.stringify(errors));
+  const runRecord = JSON.parse(fs.readFileSync(path.join(goldenRoot, "expected_run_record.json"), "utf8"));
+  assert.equal(document.provenance.holomind_run_ref, runRecord.digest);
+});
