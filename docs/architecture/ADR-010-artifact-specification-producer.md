@@ -47,7 +47,12 @@ correspondences the seed bundles handed the synthesis, `bridges_admitted` names 
 own bridges — exactly the ones the generated prohibitions hang from — and `bridges_not_admitted`
 names each offered bridge that admission passed over, with the synthesis's own recorded limit for
 it when it carries one and with the statement that it recorded none otherwise, a skipped
-correspondence being a fact of the run to report rather than a silence. Nothing
+correspondence being a fact of the run to report rather than a silence. Beside those keys and
+accounts, `facet_refusals` names each seed's own refusals — the seed's bundle refusal reasons in
+bundle order, then each expansion hop's own named exclusions and truncations prefixed with the hop
+they belong to — every string carried verbatim from the retrieval layer rather than rephrased,
+filtered or reordered, an empty account carried as an empty one, and the whole mapping bound by the
+record digest like every other field of the record's account. Nothing
 in a production writes: the production issues reads through the repositories and the layers above
 them, and a probe that watches every statement the run sends confirms no writing verb ever
 appears.
