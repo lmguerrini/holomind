@@ -40,7 +40,14 @@ declared families, the carried-relation refusal just named stays for a curated w
 walk that cannot be derived inside that set refuses by name. The
 run record beside the document carries each seed's resolved contexts and every derivation key the
 chain produced — bundle keys, expansion keys, the lens plan key, each projection's key, the path
-key, the synthesis key — so the account names the whole computation, not just its output. Nothing
+key, the synthesis key — so the account names the whole computation, not just its output; its
+account of the synthesis's bridges is threefold and never collapsed, because what the bundles
+offered and what the synthesis admitted are two facts: `bridges_offered` names the grounded
+correspondences the seed bundles handed the synthesis, `bridges_admitted` names the synthesis's
+own bridges — exactly the ones the generated prohibitions hang from — and `bridges_not_admitted`
+names each offered bridge that admission passed over, with the synthesis's own recorded limit for
+it when it carries one and with the statement that it recorded none otherwise, a skipped
+correspondence being a fact of the run to report rather than a silence. Nothing
 in a production writes: the production issues reads through the repositories and the layers above
 them, and a probe that watches every statement the run sends confirms no writing verb ever
 appears.
@@ -73,7 +80,11 @@ citation omitted — and the document's own unresolved-questions block states th
 naming no withheld id; the store's insert clock (`recorded_at`) never travels in the document, for
 the same reason the snapshot projector drops it: it is a fact about when the canon was written to
 the store, not about what the canon says, and carrying it would make the bytes depend on load
-order. Sources export only with a byte-range locator, an allowlisted rights class and licence, and
+order. The scope's own exclusions are stated in the same block in the same idiom — one sentence
+naming how many consulted assertions are out of scope because they touch no declared source
+family, and that no statement of the specification is drawn from them — so the public account of
+the accounting is complete: omitted, withheld and out of scope each stand as their own count.
+Sources export only with a byte-range locator, an allowlisted rights class and licence, and
 an attribution whenever the licence demands one. A citation's own mirrored rights statement and
 rights evidence never travel into the document: a rights text is a fact of the live head, which may
 have superseded what the citation mirrored when it was recorded, so this producer omits both
