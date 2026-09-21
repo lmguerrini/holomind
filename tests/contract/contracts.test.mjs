@@ -151,3 +151,62 @@ test("TypeScript validator accepts the produced golden specification", () => {
   const runRecord = JSON.parse(fs.readFileSync(path.join(goldenRoot, "expected_run_record.json"), "utf8"));
   assert.equal(document.provenance.holomind_run_ref, runRecord.digest);
 });
+
+// The same canonicalisation the Python side digests through, written a second time in this language
+// from the same rule: keys sorted, no whitespace between them, non-ASCII left as the characters
+// themselves. Two implementations of one rule agree here or the binding below is not a binding.
+function sortKeysDeep(value) {
+  if (Array.isArray(value)) return value.map(sortKeysDeep);
+  if (value !== null && typeof value === "object") {
+    const sorted = {};
+    for (const key of Object.keys(value).sort()) sorted[key] = sortKeysDeep(value[key]);
+    return sorted;
+  }
+  return value;
+}
+
+function canonicalSha256(value) {
+  return crypto.createHash("sha256").update(Buffer.from(JSON.stringify(sortKeysDeep(value)), "utf8")).digest("hex");
+}
+
+// The handoff manifest is bound to the golden specification, that document's own snapshot reference
+// and the run record beside it. Its digests are recomputed here rather than read: the digest of the
+// document with the run reference removed from its provenance, the digest of the record's payload
+// with its own digest removed, and the digest of the manifest's payload with the manifest digest
+// removed. The document and the snapshot reference are put to the pinned validator in this language
+// as well, so its word for the handoff's two inputs is not the Python validator's word alone.
+test("TypeScript validator accepts the golden snapshot reference and the manifest digests recompute", () => {
+  const handoffRoot = path.join(repositoryRoot, "fixtures/handoff");
+  const handoffText = fs.readFileSync(path.join(handoffRoot, "expected_manifest.json"), "utf8");
+  const handoff = JSON.parse(handoffText);
+  const goldenRoot = path.join(repositoryRoot, "golden/specification");
+  const document = loadDocument(fs.readFileSync(path.join(goldenRoot, "expected_document.json")));
+  const record = JSON.parse(fs.readFileSync(path.join(goldenRoot, "expected_run_record.json"), "utf8"));
+
+  const specificationErrors = validate(document, "artifact_specification_v1");
+  assert.equal(specificationErrors.length, 0, JSON.stringify(specificationErrors));
+  const referenceErrors = validate(document.graph_snapshot_reference, "graph_snapshot_reference_v1");
+  assert.equal(referenceErrors.length, 0, JSON.stringify(referenceErrors));
+  assert.deepEqual(handoff.graph_snapshot_reference, document.graph_snapshot_reference);
+
+  const provenance = { ...document.provenance };
+  delete provenance.holomind_run_ref;
+  assert.equal(handoff.specification_ref.sha256, canonicalSha256({ ...document, provenance }));
+  assert.equal(handoff.specification_ref.id, document.id);
+  assert.equal(handoff.specification_ref.version, document.version);
+
+  const recordPayload = { ...record };
+  delete recordPayload.digest;
+  assert.equal(handoff.run_ref, canonicalSha256(recordPayload));
+  assert.equal(handoff.run_ref, document.provenance.holomind_run_ref);
+  assert.equal(handoff.derivation_key, document.provenance.derivation_key);
+  assert.equal(handoff.corpus_revision_id, document.provenance.corpus_revision_id);
+  assert.equal(handoff.produced_at, record.produced_at);
+  assert.equal(handoff.generator_version, record.generator_version);
+
+  const manifestPayload = { ...handoff };
+  delete manifestPayload.manifest_sha256;
+  assert.equal(handoff.manifest_sha256, canonicalSha256(manifestPayload));
+
+  assert.equal(handoffText, JSON.stringify(sortKeysDeep(handoff), null, 2) + "\n");
+});

@@ -1,0 +1,26 @@
+{
+  "contract": {
+    "revision": "7c6aee418b4a52500a90032a74704624b43d12ba",
+    "version": "1.0.0"
+  },
+  "corpus_revision_id": "8da26ef636ff4a14a989f8a53716a4461b9fcb47f3fc890edc682e66ad030242",
+  "derivation_key": "b1e651cd9a4368533809494059e2f7015424cc47a118117de6c74b2d8bbdb712",
+  "format": "holomind_handoff_manifest_v1",
+  "generator_version": "holomind-artifact-specification-producer-1",
+  "graph_snapshot_reference": {
+    "digest": "1f3f5ac33ece807eda3b9bcd0229c9230190a29854a80d8e9003527975527f16",
+    "producer_kind": "PLAN_A_HOLOMIND",
+    "schema_version": "1.0",
+    "snapshot_id": "holomind-snapshot-022c9c600aaf3d15e2b57e16cb13deb5"
+  },
+  "manifest_sha256": "594bd00b6b06fede35d9245db887d13b48b5f6c56c3ef668b298ef8fabac588c",
+  "produced_at": "2021-05-23T16:38:14Z",
+  "producer_kind": "PLAN_A_HOLOMIND",
+  "project_id": "metaphysics_of_light",
+  "run_ref": "3152e95e5fc512cddaca3bc6001a97d6f11d121abdacb07a45e7a572a71ac15e",
+  "specification_ref": {
+    "id": "holomind.spec.metaphysics_of_light",
+    "sha256": "6a11ec8809a4574b8c6d30548ac0ded19e25a1808f04eb83db842302bb249727",
+    "version": "1.0.0"
+  }
+}

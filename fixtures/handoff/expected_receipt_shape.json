@@ -1,0 +1,46 @@
+{
+  "fields": [
+    {
+      "meaning": "the identifier of the commit the producing repository ran at, as that repository states it",
+      "name": "commit"
+    },
+    {
+      "meaning": "the identifier of the tree that commit carried, as that repository states it",
+      "name": "tree"
+    },
+    {
+      "meaning": "the contract version and revision the run was made under, as the two closed keys this handoff's manifest carries them",
+      "name": "pin"
+    },
+    {
+      "meaning": "the digest of the specification the receipt is about, computed by the producing side over the specification it ran on",
+      "name": "input_digest"
+    },
+    {
+      "meaning": "the producing side's own identifier for the run this receipt accounts for",
+      "name": "run_id"
+    },
+    {
+      "meaning": "the producing side's own words for what that run concluded",
+      "name": "outcome"
+    },
+    {
+      "meaning": "the producing side's own list of what its run did not establish, each element its own words, in its own order",
+      "name": "limits"
+    }
+  ],
+  "format": "holomind_handoff_receipt_shape_v1",
+  "optional_fields": [
+    {
+      "meaning": "a demo run bundle reference the producing side may send; it is read as it arrived, and whether its own specification digest equals this manifest's is reported, never required",
+      "name": "demo_run_bundle_ref"
+    }
+  ],
+  "rules": [
+    "the input digest equals the manifest's specification digest, character for character",
+    "the pin's version equals the manifest's contract version and the pin's revision equals the manifest's contract revision, character for character",
+    "a pin carrying no revision is unverifiable and is refused",
+    "the outcome and every element of the limits are carried verbatim: nothing is added, trimmed, reordered, deduplicated or filled in where the producing side left it empty",
+    "the receipt is the producing side's own document; no field of it is authored, edited or completed by the receiving side"
+  ]
+}
