@@ -38,7 +38,10 @@ def _preservable_support(support: object) -> bool:
 
 
 def similarity_only(link: object) -> BridgeRefusal | None:
-    """Refuse a bridge whose only stated support is vector or semantic similarity."""
+    """Refuse a bridge whose only stated support is vector or semantic similarity. The clause reads a
+    link's own ``basis``/``kind``/``similarity_only`` fields, which a canonical ``Assertion`` does not
+    carry, so for an approved assertion it is a defence-in-depth guard that cannot fire and the
+    historical and evidential refusals (B2, B4) are what do the work."""
     basis = str(_field(link, "basis", _field(link, "kind", ""))).casefold().replace("-", "_")
     explicit = _field(link, "similarity_only", False) is True
     similarity = "similar" in basis or "vector" in basis or "embedding" in basis
