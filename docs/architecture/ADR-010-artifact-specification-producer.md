@@ -33,6 +33,11 @@ export, with the seed bundles' own grounded correspondences as the only bridges 
 mode that leaves the synthesis nothing it can compose per assertion — every reading filed under a
 facet the contributing rows themselves do not carry — refuses as this producer's own refusal, by
 the mode's name, never as the synthesis layer's validation error on the producer's behalf. The
+derived walk is likewise derived inside the evidence the run may carry — every relation it may
+choose is one of the consulted assertions that survived both the scope and the export narrowing —
+so it takes the in-family walk when the lowest-id relation out of the seed lies outside the
+declared families, the carried-relation refusal just named stays for a curated walk alone, and a
+walk that cannot be derived inside that set refuses by name. The
 run record beside the document carries each seed's resolved contexts and every derivation key the
 chain produced — bundle keys, expansion keys, the lens plan key, each projection's key, the path
 key, the synthesis key — so the account names the whole computation, not just its output. Nothing

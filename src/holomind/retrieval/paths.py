@@ -376,6 +376,7 @@ def derive_path(
     mode: EpistemicMode,
     target_node_id: str | None = None,
     limits: PathLimits | None = None,
+    relation_ids: frozenset[str] | None = None,
     title: str,
 ) -> Path:
     """Read-only: every branch below only ever selects from ``assertion``, through
@@ -391,6 +392,19 @@ def derive_path(
     both, frozen decision 4's own reason a plain BFS with lexicographic tie-breaks is sufficient here.
     ``limits=None`` composes the default bound at call time (``PathLimits.mode`` has no default of its
     own, so a literal default expression cannot name it before ``mode`` is known).
+
+    ``relation_ids`` restricts the walk's whole universe and is additive: when ``None`` (the default)
+    the walk consults every live row exactly as it always has, byte-identically for every existing
+    caller; when given, a step may only choose among admitted relations whose assertion id the set
+    carries -- the same lowest-id rule, applied inside the set, so a lower-id relation outside it is
+    passed over without ever being read -- and a row whose id the set does not carry is never
+    consulted at all: never chosen, never recorded as a refused expansion on either ledger, never
+    folded into the digest. A seed with no admitted relation inside the set is refused by name as
+    today's isolated seed (``"isolated"``); a target the walk never reaches inside the set is
+    refused exactly the way ``build_path`` refuses an unjoined pair. The restriction binds nothing
+    new into the path's key: the key already binds the relations the walk used, through the corpus
+    revision digest over the chosen rows and the refused expansions that border them, so two
+    restriction sets that settle on the same walk over the same corpus share one key by design.
 
     The seed carrying no admitted relation at all is refused by name (``PathRefused``, status
     ``"isolated"``); a seed the search never got to expand at all because its own hop or node budget was
@@ -435,6 +449,12 @@ def derive_path(
             continue
 
         touching = _assertions_touching_node(database, repository, current)
+        if relation_ids is not None:
+            # The caller's restriction is the walk's whole universe: a row whose id the set does
+            # not carry was never a relation this walk could traverse, so it is not consulted at
+            # all -- never chosen, never ledgered as a refused expansion, never digested -- exactly
+            # as though the store did not hold it.
+            touching = tuple(assertion for assertion in touching if assertion.id in relation_ids)
         pair_view = view(touching, mode)
         admitted_ids = set(pair_view.evidence_ids)
         mode_messages = {
@@ -466,7 +486,12 @@ def derive_path(
                 if existing is None or assertion.id < existing.id:
                     by_neighbour[neighbour] = assertion
 
-        for retired in _superseded_assertions_touching_node(database, repository, current):
+        retired_touching = _superseded_assertions_touching_node(database, repository, current)
+        if relation_ids is not None:
+            retired_touching = tuple(
+                retired for retired in retired_touching if retired.id in relation_ids
+            )
+        for retired in retired_touching:
             if retired.id in seen_assertion_ids:
                 continue
             seen_assertion_ids.add(retired.id)
