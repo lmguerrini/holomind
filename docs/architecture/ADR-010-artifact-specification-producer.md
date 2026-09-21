@@ -52,7 +52,12 @@ accounts, `facet_refusals` names each seed's own refusals — the seed's bundle 
 bundle order, then each expansion hop's own named exclusions and truncations prefixed with the hop
 they belong to — every string carried verbatim from the retrieval layer rather than rephrased,
 filtered or reordered, an empty account carried as an empty one, and the whole mapping bound by the
-record digest like every other field of the record's account. Nothing
+record digest like every other field of the record's account. Beside the registries and policy
+digests, the derivation key and the record both carry an `authorisations_digest` over the
+public-export authorisation entries the run consulted — each entry's manifestation id, byte
+identity, rights class, licence and rights statement, sorted by manifestation id and nothing else —
+so a production under one authorisation state is never reproducible under another, an empty
+registry included. Nothing
 in a production writes: the production issues reads through the repositories and the layers above
 them, and a probe that watches every statement the run sends confirms no writing verb ever
 appears.
