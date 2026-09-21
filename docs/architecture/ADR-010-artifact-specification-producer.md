@@ -50,10 +50,12 @@ participant and admitted when an assertion carries exactly that participant. Not
 family: a scope record that names one a registry set does not carry and no canonical work row backs
 is refused by name, with both kinds named, because a scope record may never name a family no
 evidence can ever belong to. The Work kind is what lets a direction rest on the treatises it
-actually cites — an assertion whose only family link is the work it names — rather than on
-registered primitives alone, while the accounting stays exactly as it was: an assertion touching
-no declared family of either kind is counted out of scope once and never exported, and the declared
-families travel inside the direction digest, so adding one moves the derivation key.
+actually cites — the two treatises of Boethius, De institutione arithmetica and De institutione
+musica, beside De luce and the Timaeus, each one reachable through an assertion whose only family
+link is the work it names — rather than on registered primitives alone, while the accounting stays
+exactly as it was: an assertion touching no declared family of either kind is counted out of scope
+once and never exported, and the declared families travel inside the direction digest, so adding
+one moves the derivation key.
 
 ### Public safety narrows first; nothing is read for its own sake and redacted after
 
