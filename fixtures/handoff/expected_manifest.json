@@ -4,23 +4,23 @@
     "version": "1.0.0"
   },
   "corpus_revision_id": "8da26ef636ff4a14a989f8a53716a4461b9fcb47f3fc890edc682e66ad030242",
-  "derivation_key": "b1e651cd9a4368533809494059e2f7015424cc47a118117de6c74b2d8bbdb712",
+  "derivation_key": "f43d6cad11e7d76b7a9b598f8b6d437af0728bbd3fee8b1cfc1fdc94608f5671",
   "format": "holomind_handoff_manifest_v1",
   "generator_version": "holomind-artifact-specification-producer-1",
   "graph_snapshot_reference": {
-    "digest": "1f3f5ac33ece807eda3b9bcd0229c9230190a29854a80d8e9003527975527f16",
+    "digest": "b4580f8db2dbf5e5c135523b8bfaa080befa75b4f95d61c349ae941e0088c4ee",
     "producer_kind": "PLAN_A_HOLOMIND",
     "schema_version": "1.0",
-    "snapshot_id": "holomind-snapshot-022c9c600aaf3d15e2b57e16cb13deb5"
+    "snapshot_id": "holomind-snapshot-ea6de9090c61beb65befc4608ceca630"
   },
-  "manifest_sha256": "594bd00b6b06fede35d9245db887d13b48b5f6c56c3ef668b298ef8fabac588c",
+  "manifest_sha256": "6184604d218b29df9bb54a07efb1177cb4662cf3e64529b91021735bdff64d80",
   "produced_at": "2021-05-23T16:38:14Z",
   "producer_kind": "PLAN_A_HOLOMIND",
   "project_id": "metaphysics_of_light",
-  "run_ref": "3152e95e5fc512cddaca3bc6001a97d6f11d121abdacb07a45e7a572a71ac15e",
+  "run_ref": "0f206e8981040f736dd55c537e3cbb4c723c51edcad97c675f32c98254514623",
   "specification_ref": {
     "id": "holomind.spec.metaphysics_of_light",
-    "sha256": "6a11ec8809a4574b8c6d30548ac0ded19e25a1808f04eb83db842302bb249727",
+    "sha256": "0cbfc1eaf794b7cfb4a844b8b778336240bd3f8cc85e87a88229b2427fcca37c",
     "version": "1.0.0"
   }
 }
