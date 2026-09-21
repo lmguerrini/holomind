@@ -1,4 +1,4 @@
-# ADR-005: Lens runtime — PythagoreanHarmonyLens and LullianCombinatoryLens
+# ADR-005: Lens runtime — PythagoreanHarmonyLens, LullianCombinatoryLens, YiJingTransformationLens and BrunianMemoryLens
 
 ## Context
 
@@ -99,13 +99,18 @@ an assertion id appearing in the ordinary `provenance` of more than one projecti
 Correspondence grounding a merge belongs in the merged reading's own `correspondence_provenance` field,
 never duplicated into two lenses' ordinary provenance.
 
-The two registered lenses draw on the mathesis registries as declared: `PythagoreanHarmonyLens` on
+The four registered lenses draw on the mathesis registries as declared: `PythagoreanHarmonyLens` on
 `pythagorean.ratios` (both the primitive and the operator set), laid out through the HarmonicRatio and
 MusicalTable topologies; `LullianCombinatoryLens` on Figure A (`lull.figure_a`) and Figure T
 (`lull.figure_t`), laid out through the RotatingWheel and RelationalWheel topologies, carrying the
 guardrail that a wheel is not a Lullian relation unless Figure T grounds it: the two wheel topologies are
 emitted, and the basis says so, only when at least one drawn assertion's own operator names a registered
-Figure-T operator; otherwise the projection carries no layout at all, and its `basis` says why.
+Figure-T operator; otherwise the projection carries no layout at all, and its `basis` says why;
+`YiJingTransformationLens` on the admitted lines (`yijing.lines`) and trigrams (`yijing.trigrams`) and on
+the `yijing.transformations` operator set, laid out through the StateTransitionMatrix topology; and
+`BrunianMemoryLens` on the wheel letters (`bruno.wheels`) and the `bruno.memory` operator set, laid out
+through the RotatingWheel and SymbolicMemory topologies. The amendment below records what the Yi Jing and
+Brunian lenses themselves execute.
 
 ## What a projection is, and is not
 
@@ -207,10 +212,12 @@ several name only a lens's own topology plus that Work. The former ownership rul
 participant of an assertion to belong to a lens's own primitive or operator sets, so an assertion
 carrying a Work anchor beside its own tradition's letters was owned by nothing at all: activation fired,
 but a lens drew and projected nothing real. `lens_owns_assertion` now asks a narrower question: an
-assertion is owned by a lens when it carries at least one registry-shaped participant (`hm.primitive.*`,
-`hm.operator.*` or `hm.topology.*`) and every registry-shaped participant it carries — never a
-non-registry one such as the Work, a tradition or a concept id — is a member of that lens's own
-primitive sets, operator sets or declared topologies. A registry-shaped participant of another
+assertion is owned by a lens when it carries at least one registry-shaped participant — a
+`hm.primitive.*`, `hm.operator.*` or `hm.topology.*` id, or a primitive-set or operator-set slug any
+registered lens declares, which is the same shape activation already admits as a touch — and every
+registry-shaped participant it carries — never a non-registry one such as the Work, a tradition or a
+concept id — is a member of that lens's own primitive sets, operator sets or declared topologies, the
+lens's own set slugs counting as members of its own sets. A registry-shaped participant of another
 tradition still disqualifies exactly as before, so a Correspondence spanning two traditions is still
 never silently absorbed into either lens's own reading; an assertion naming only non-registry
 participants is still owned by nothing. `matched_references` is widened the same way, so a touched
