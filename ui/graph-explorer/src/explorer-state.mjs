@@ -10,7 +10,13 @@ import { nodeSourceReferences, relationSourceReferences } from "./provenance.mjs
 export const NOT_IN_DATASET_NOTICE = "not in this dataset";
 
 function describeSourceReferences(sources) {
-  return sources.map((source) => ({ id: source.id, work: source.work, edition: source.edition, locator: { ...source.locator } }));
+  return sources.map((source) => ({
+    id: source.id,
+    work: source.work,
+    edition: source.edition,
+    manifestationId: source.manifestation_id,
+    locator: { ...source.locator },
+  }));
 }
 
 /** Builds one controller over `document`. `select`, `expand`, `replay` and `compare` are exactly the
@@ -25,11 +31,13 @@ export function createExplorerController(document) {
 
   const state = {
     selectedId: null,
+    selectedRelationId: null,
     activeLensId: null,
     comparisonLensIds: [],
     expandedLayerBySeed: new Map(),
     datasetLimitNotice: null,
     lastReplay: null,
+    lastExpansion: null,
   };
 
   function select(id) {
@@ -39,6 +47,7 @@ export function createExplorerController(document) {
     }
     state.datasetLimitNotice = null;
     state.selectedId = id;
+    state.selectedRelationId = null;
     return { found: true, id, sources: describeSourceReferences(nodeSourceReferences(document, id)) };
   }
 
@@ -50,6 +59,7 @@ export function createExplorerController(document) {
     }
     state.datasetLimitNotice = null;
     state.selectedId = id;
+    state.selectedRelationId = id;
     return { found: true, id, sources: describeSourceReferences(relationSourceReferences(document, id)) };
   }
 
@@ -66,13 +76,20 @@ export function createExplorerController(document) {
     }
     const layer = layers[currentLayer];
     state.expandedLayerBySeed.set(seedId, currentLayer + 1);
+    state.lastExpansion = { seedId, layer: layer.layer, nodeIds: [...layer.nodeIds] };
     return { found: true, id: seedId, layer: layer.layer, nodeIds: [...layer.nodeIds], truncated: layer.truncated, exhausted: false };
   }
 
   function replay(pathId, { reducedMotion = false } = {}) {
     const path = pathById.get(pathId);
     if (!path) throw new Error(`replay refuses an unknown path id: ${JSON.stringify(pathId)}`);
-    state.lastReplay = { pathId, reducedMotion, finalStepIndex: path.orderedNodeIds.length - 1 };
+    state.lastReplay = {
+      pathId,
+      reducedMotion,
+      finalStepIndex: path.orderedNodeIds.length - 1,
+      nodeIds: [...path.orderedNodeIds],
+      relationIds: [...path.relations],
+    };
     return {
       pathId,
       provenance: path.provenance,

@@ -1,37 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { buildBundle } from "graph-explorer/scripts/bundle.mjs";
 import { repoPath } from "graph-explorer/scripts/repo-paths.mjs";
+import {
+  buildIntoScratch,
+  digestTree,
+  listFilesRecursively,
+  makeScratch,
+  snapshotPathFromTheBuiltPage,
+  trackedViewerDir,
+} from "./support/built-page.mjs";
 
-async function listFilesRecursively(root) {
-  const entries = await readdir(root, { withFileTypes: true });
-  const files = [];
-  for (const entry of entries) {
-    const fullPath = path.join(root, entry.name);
-    if (entry.isDirectory()) files.push(...(await listFilesRecursively(fullPath)));
-    else files.push(fullPath);
-  }
-  return files;
-}
-
-// Every test below builds into its own temporary directory -- never the package's own `dist/`, never
-// the tracked record beside the golden snapshot -- and cleans it up afterwards; only the explicit
-// `npm run bundle` command (`main()` called with no overrides) ever writes the tracked location.
-async function buildIntoScratch() {
-  const scratchRoot = await mkdtemp(path.join(tmpdir(), "graph-explorer-bundle-test-"));
-  const distRoot = path.join(scratchRoot, "dist");
-  const viewerDir = path.join(scratchRoot, "viewer");
-  const manifest = await buildBundle({ distRoot, viewerDir });
-  return { manifest, distRoot, viewerDir, scratchRoot };
-}
-
-function trackedViewerDir() {
-  return repoPath("golden", "snapshot", "viewer");
-}
+// The default document, as a path from the server root, spelled from its segments -- the same spelling the
+// build writes into the page, which the assertion below then pins byte for byte where the page carries it.
+const DEFAULT = ["", "golden", "snapshot", "expected_document.json"].join("/");
 
 test("rebuilding the bundle twice into fresh scratch directories produces identical manifest digests", async () => {
   const first = await buildIntoScratch();
@@ -39,6 +24,121 @@ test("rebuilding the bundle twice into fresh scratch directories produces identi
   assert.equal(JSON.stringify(first.manifest), JSON.stringify(second.manifest));
   await rm(first.scratchRoot, { recursive: true, force: true });
   await rm(second.scratchRoot, { recursive: true, force: true });
+});
+
+test("a build that is not asked to record leaves the tracked viewer directory untouched", async () => {
+  const before = await digestTree(trackedViewerDir());
+  const scratchRoot = await makeScratch();
+  const manifest = await buildBundle({ distRoot: path.join(scratchRoot, "dist") });
+  assert.ok(Object.keys(manifest.bundled_files).length > 0, "the build itself still happened");
+  assert.deepEqual(await digestTree(trackedViewerDir()), before, "a plain build wrote under golden/");
+  await rm(scratchRoot, { recursive: true, force: true });
+});
+
+test("a build that is not asked to record writes nothing at all into the viewer directory it was given", async () => {
+  // A sentinel file the tracked record has never contained, sitting in the very directory a record write
+  // would land in. Comparing the tracked directory before and after cannot tell a build that records from
+  // one that does not -- a re-enabled record step would rewrite byte-identical files -- but a sentinel
+  // file's neighbours can: any file this build leaves beside it, or any change to it, is a record write.
+  const scratchRoot = await makeScratch();
+  const viewerDir = path.join(scratchRoot, "viewer");
+  await mkdir(viewerDir, { recursive: true });
+  const sentinelName = "sentinel.txt";
+  const sentinelBytes = Buffer.from("the viewer directory's own content, untouched by a plain build\n", "utf8");
+  await writeFile(path.join(viewerDir, sentinelName), sentinelBytes);
+
+  const manifest = await buildBundle({ distRoot: path.join(scratchRoot, "dist"), viewerDir });
+  assert.ok(Object.keys(manifest.bundled_files).length > 0, "the build itself still happened");
+  assert.deepEqual(await readdir(viewerDir), [sentinelName], "a plain build wrote into the viewer directory it was given");
+  assert.deepEqual(await readFile(path.join(viewerDir, sentinelName)), sentinelBytes, "a plain build changed the sentinel file");
+  await rm(scratchRoot, { recursive: true, force: true });
+});
+
+test("two record runs into their own temporary viewer directories are byte-identical, file for file", async () => {
+  const first = await makeScratch();
+  const second = await makeScratch();
+  const firstViewerDir = path.join(first, "viewer");
+  const secondViewerDir = path.join(second, "viewer");
+  await buildBundle({ distRoot: path.join(first, "dist"), viewerDir: firstViewerDir, record: true });
+  await buildBundle({ distRoot: path.join(second, "dist"), viewerDir: secondViewerDir, record: true });
+
+  const firstTree = await digestTree(firstViewerDir);
+  const secondTree = await digestTree(secondViewerDir);
+  assert.deepEqual(Object.keys(firstTree).sort(), ["BUNDLE_MANIFEST.json", "still-2d.svg", "still-3d.svg", "text-equivalent.txt"]);
+  assert.deepEqual(firstTree, secondTree, "two record runs disagree byte for byte");
+  await rm(first, { recursive: true, force: true });
+  await rm(second, { recursive: true, force: true });
+});
+
+test("the generated index.html links the stylesheet, carries the error handler and states the query-parameter rule", async () => {
+  const { distRoot, scratchRoot } = await buildIntoScratch();
+  const indexHtml = await readFile(path.join(distRoot, "index.html"), "utf8");
+
+  // The stylesheet the page ships beside itself, never an external one.
+  assert.ok(indexHtml.includes('<link rel="stylesheet" href="./src/explorer.css" />'), "the page links no stylesheet");
+
+  // One handler wrapping load and mount, whose rejection path writes the message verbatim and the path
+  // it tried, and which rethrows nothing -- so no unhandled rejection reaches the console.
+  assert.ok(indexHtml.includes("graph-explorer-error"), "the page names no error element");
+  assert.ok(indexHtml.includes("failure.textContent = error.message"), "the error element does not carry the message verbatim");
+  assert.ok(indexHtml.includes("catch (error)"), "load and mount are not wrapped in one handler");
+  assert.ok(!/catch \(error\) \{\s*throw/.test(indexHtml), "the handler rethrows");
+  assert.ok(indexHtml.includes("snapshot path tried: "), "the error element does not state the path it tried");
+
+  // The query parameter and the whole of its rule, each line pinned where it is enforced and where it
+  // falls back to the default: the same-origin read, the one decode, the forbidden characters and the
+  // leading "/", the empty and dot segments, the allow-list the value must then match, the root-relative
+  // fetch of the tested value, and the default path, itself a path from the server root. The rule's
+  // behaviour over its own table is measured in test/snapshot-path.test.mjs.
+  assert.ok(indexHtml.includes('const SNAPSHOT_QUERY_PARAMETER = "snapshot"'), "the page reads no snapshot query parameter");
+  assert.ok(indexHtml.includes("new URLSearchParams(search)"), "the page reads no same-origin query string");
+  assert.ok(indexHtml.includes("snapshotPathFrom(window.location.search)"), "the page never reads its own location");
+  assert.ok(indexHtml.includes("const FORBIDDEN_IN_SNAPSHOT_PATH = /[%\\\\:?#\\u0000-\\u001f\\u007f\\s]/;"), "the page carries no forbidden-character rejection");
+  assert.ok(indexHtml.includes("const ALLOWED_SNAPSHOT_PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.json$/;"), "the page carries no allow-list");
+  assert.ok(indexHtml.includes("if (FORBIDDEN_IN_SNAPSHOT_PATH.test(value)) return false;"), "a forbidden character is not refused");
+  assert.ok(indexHtml.includes('if (value.startsWith("/")) return false;'), "the page carries no leading-/ (and so no //) rejection");
+  assert.ok(indexHtml.includes('if (value.split("/").some((segment) => segment === "" || segment.startsWith("."))) return false;'), "the page carries no empty-segment or dot-segment rejection");
+  assert.ok(indexHtml.includes("return ALLOWED_SNAPSHOT_PATH.test(value);"), "the page does not require the allow-list");
+  assert.ok(indexHtml.includes("if (!isAllowedSnapshotPath(requested)) return DEFAULT_SNAPSHOT_PATH;"), "a value the rule refuses is not ignored in favour of the default");
+  assert.ok(indexHtml.includes('return "/" + requested;'), "an accepted value is not fetched root-relative");
+  assert.ok(indexHtml.includes(`const DEFAULT_SNAPSHOT_PATH = "${DEFAULT}"`), "the default path moved");
+  assert.ok(indexHtml.includes('import { mount, StaticGraphDataSource } from "./src/index.mjs"'), "the page imports something else");
+
+  await rm(scratchRoot, { recursive: true, force: true });
+});
+
+// The page's own `snapshotPathFrom` -- read out of the page a build actually ships and run here by
+// `test/support/built-page.mjs`, so the lines pinned above are also the lines that run.
+
+test("the page's own snapshotPathFrom refuses every traversal form and accepts a clean relative path", async () => {
+  const { snapshotPathFrom, scratchRoot } = await snapshotPathFromTheBuiltPage();
+
+  // A clean relative path, with and without the parameter, is fetched root-relative.
+  assert.equal(snapshotPathFrom(""), DEFAULT);
+  assert.equal(snapshotPathFrom("?snapshot=golden/snapshot/expected_document.json"), DEFAULT);
+
+  // Every rejected form, each pinned on the line that refuses it: a scheme; a leading "/" and so "//";
+  // a plain ".." segment and a ".." segment mid-path; a backslash, alone or around a ".." the query
+  // string decodes %5C into; an encoded dot, slash or backslash in any case, including the twice-encoded
+  // traversal that survives the query string's own one decoding still encoded.
+  const refused = [
+    "?snapshot=https://example.invalid/x.json",
+    "?snapshot=//example.invalid/x.json",
+    `?snapshot=${DEFAULT}`,
+    `?snapshot=${["..", "secrets.json"].join("/")}`,
+    "?snapshot=golden/../../secrets.json",
+    "?snapshot=x%5Cy.json",
+    "?snapshot=x%5C..%5Cy.json",
+    "?snapshot=a%252Fb.json",
+    "?snapshot=%252e%252e%252fsecrets.json",
+    "?snapshot=golden%252e%252esnapshot/x.json",
+    "?snapshot=golden%252Fssnapshot/x.json",
+  ];
+  for (const search of refused) {
+    assert.equal(snapshotPathFrom(search), DEFAULT, `the page accepted ${JSON.stringify(search)}`);
+  }
+
+  await rm(scratchRoot, { recursive: true, force: true });
 });
 
 test("the manifest names every file bundled into dist, and no other", async () => {

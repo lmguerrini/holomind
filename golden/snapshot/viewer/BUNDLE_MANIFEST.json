@@ -92,29 +92,32 @@
   },
   "bundle_version": "0.1.0",
   "bundled_files": {
-    "index.html": "3b8803bbba888c2a7c0ce3e89bd09a1f8963a81193777b7ac2fb57e0b98c75f7",
+    "index.html": "9dc4b43f6ca4e7717aadd909e2d068ed5b272872b025a4fd7c930c8566440e4f",
     "src/acceptance.mjs": "9a729d66953aeb8a873d2b2970044d50a528203d8ae350cd237dea7258b76e97",
-    "src/data-source.mjs": "c27849177d2a3cbfe1d7521945a9367d1ce3399b8d4c3dfca6356924656e7c16",
+    "src/closed-key-sets.mjs": "de7554fb7b86601fd30a130e8cbf7f54d4b74ee2c0fe4a86c64576eafd63015c",
+    "src/data-source.mjs": "06bc7a20ed2ebe448eead3d061218afcc1cd8aac8d414bc20d374c1c4e3c1389",
     "src/engine.mjs": "410b629550ab7d4edf95667cd7cd6654942ffa2d81eadb82a6466ada55c36f8a",
-    "src/explorer-state.mjs": "5273ff80ac88b3482301d60a50e256844add5fbb05dca069322b25d613e3c5b0",
+    "src/explorer-state.mjs": "e217ad43222220555c9c506c8c3e1b5bc954db189a1efe6a038eb79cf16c6b29",
+    "src/explorer.css": "579fa4652d5c3268198defd2d9185272e8842cb73450e678d0d568b6552c3c55",
     "src/hit-testing.mjs": "2f693a7ae70c1a9f8dfd1ab44369d26c636edca58e8e592248e8f380ba31a044",
-    "src/index.mjs": "0e449d3ab45d5e37cd455a9981d626d0c880cad55f60bcf5e9a7a1f271bfd05d",
-    "src/mount.mjs": "8cd15aabf4501dbe071a3ddb49e5c13d48fd6286ecee5383eb5e0a5d054ccb3f",
-    "src/provenance.mjs": "c9619a038de9374f9846095664b3403acde454384b4b4680e1bd17802f031537",
-    "src/raster.mjs": "2f61b42c3ae7efbe56d43a41926fc87a5c6b024464f5b98e89a7e1eebce15082",
-    "src/renderer2d.mjs": "0bf8e8977819e5b9eb0d26187aebb0d28691e4ef2576c2879706852d4ef80f67",
-    "src/renderer3d.mjs": "68076bdf2c249c559c86c3e50c5986dfbb88cc2501d93794c2239c553cf2e514",
+    "src/index.mjs": "f43c79325b3e7891706c1cd71a0f160558030b6e3f5f5db7054f923fda06c0c7",
+    "src/marks.mjs": "5c2f093309e7fcf94087737650e40702304d6d18f3c9ecefafbc357319f78506",
+    "src/mount.mjs": "5e5bb3734808d254ac374d3759d3a16a62379c0674137ce15abdbc0d720efc56",
+    "src/provenance.mjs": "02d256519f95d9de0b21f222b468136c04a8ef5d88e97b7e15113a1c28529a2d",
+    "src/raster.mjs": "e81078e4e3bb8eed05c92eb7c8e73721f21bd4f51226f1b4623d5f576cfad552",
+    "src/renderer2d.mjs": "1af108924b8d87bab044dc182e85c10cb187f814680c28cb52d3bb197099b127",
+    "src/renderer3d.mjs": "1219fd61fd67996f8c485900ce73a35cd54b58ef25d99f4eb7eddd838c8427df",
     "src/scene-projection.mjs": "4decee4ecc6552c1d0ce0fff116fa5a3cd08d34d90923103e63dbe98aea7f556",
     "src/vocabularies.mjs": "5729e16917b5708e3dcd163dbbae52ce041104a29c1321cf5a2cdb6f97d84948",
-    "still-2d.png": "8cc139e58461c01fa97a1400b48957ad8b5e1deac9894c48e05629e9de717fd5",
-    "still-3d.png": "4cfc19d429ad3b6865c2903ba3e5555b4e33e4662f4be273f338baef9fcdb212"
+    "still-2d.png": "bf59f290f1153e29d082a9b41eefae483f3556ffe0a042bda350e5a73b57b38f",
+    "still-3d.png": "b679051e929d34e291369c59d19c3688b77f7e12d157f45fc278fe801a61da1f"
   },
   "generated_files": {
     "still-2d.svg": {
-      "sha256": "7100b334636875bc17482764bc3614de28e27dcf2ccb7ee7f0677c41dd39d73b"
+      "sha256": "2ad811c33cb232aa63963de91874bc97361fc19a06be728a77c5fcfcdb6ed49a"
     },
     "still-3d.svg": {
-      "sha256": "e75d59942b3179481017faa4487d1107b096b80f02637ad68eb7da6344231094"
+      "sha256": "c3725ad6a545ee4c387b5d12127cf229e052719999cb570060d8d51060ec5e71"
     },
     "text-equivalent.txt": {
       "sha256": "fd751c714bbaa87a48df7c57abe1a082a4c12774c1fd5bc8e757385c65ac3874"

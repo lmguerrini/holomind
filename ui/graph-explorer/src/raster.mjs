@@ -1,21 +1,39 @@
 /** A pure-JS software reference rasteriser over the scene model: no canvas, no GPU, no browser API --
- *  just the same projection math the renderers use (`scene-projection.mjs`), folded into an RGBA pixel
- *  buffer by hand. It exists so the acceptance suite can run entirely under Node, with no network and no
- *  browser, and still exercise a real render: the lit-pixel floor (A-10), drawn-equals-picked (A-07) and
- *  endpoint coincidence (A-08) are all checked against this buffer, and the bundle's own untracked,
+ *  just the same projection math the renderers use (`scene-projection.mjs`), the same mark table
+ *  (`marks.mjs`) and the same hit-testing rule (`hit-testing.mjs`), folded into an RGBA pixel buffer by
+ *  hand. It exists so the acceptance suite can run entirely under Node, with no network and no browser,
+ *  and still exercise a real render: the lit-pixel floor (A-10), drawn-equals-picked (A-07) and endpoint
+ *  coincidence (A-08) are all checked against this buffer, and the bundle's own untracked,
  *  human-viewable PNG stills are this buffer's own bytes (the tracked stills beside the golden snapshot
  *  are an SVG rendering of the identical scene instead, so every tracked byte stays text). Reduced motion
  *  changes nothing here, because nothing here ever animates: a single static frame is the only frame this
- *  rasteriser has ever known how to produce. */
+ *  rasteriser has ever known how to produce.
+ *
+ *  Emphasis is rendered here for real -- an emphasised node draws its own kind's tint and a ring, an
+ *  emphasised relation the emphasised stroke -- so a check can compare the pixels of an unemphasised
+ *  frame against those of an emphasised one, which is how the Node suite sees interaction feedback at
+ *  all. Labels are recorded as text runs rather than painted: this rasteriser has no font engine, and a
+ *  painted approximation would put pixels on screen no renderer of this project would agree with. */
 
-import { nodeRadiusPx, projectSceneToScreen } from "./scene-projection.mjs";
+import {
+  BACKGROUND_HUE,
+  EMPTY_EMPHASIS,
+  LABEL_HUE,
+  hueToRgba,
+  labelAnchorFor,
+  labelTextFor,
+  markForNode,
+  nodeIsEmphasised,
+  relationIsEmphasised,
+  strokeForRelation,
+} from "./marks.mjs";
+import { projectSceneToScreen } from "./scene-projection.mjs";
 import { pickNode } from "./hit-testing.mjs";
 
 export const LIT_PIXEL_FLOOR = 400;
 
-export const BACKGROUND = Object.freeze([8, 8, 12, 255]);
-const NODE_FILL = Object.freeze([235, 235, 245, 255]);
-const EDGE_STROKE = Object.freeze([110, 120, 140, 255]);
+export const BACKGROUND = Object.freeze(hueToRgba(BACKGROUND_HUE));
+const LABEL_RGBA = Object.freeze(hueToRgba(LABEL_HUE));
 
 /** The pixel colour at one screen coordinate of a render `result` (rounded to the nearest pixel),
  *  or `null` when the coordinate falls outside the rendered viewport -- the same buffer the acceptance
@@ -30,7 +48,11 @@ export function pixelColourAt(result, x, y) {
 }
 
 function sameColour(a, b) {
-  return a !== null && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  return a !== null && b !== null && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
+function colourKey(colour) {
+  return `${colour[0]},${colour[1]},${colour[2]}`;
 }
 
 function setPixel(pixels, width, height, x, y, colour) {
@@ -56,6 +78,29 @@ function fillCircle(pixels, width, height, center, radius, colour) {
       const dx = x + 0.5 - cx;
       const dy = y + 0.5 - cy;
       if (dx * dx + dy * dy <= radiusSquared) setPixel(pixels, width, height, x, y, colour);
+    }
+  }
+}
+
+/** A ring around a mark's own disc: the pixels whose distance from the centre falls in the annulus
+ *  `[inner, inner + width]`. It is drawn outside the disc, so it never covers a mark's own fill and never
+ *  changes what the hit test resolves a point to. */
+function strokeRing(pixels, width, height, center, innerRadius, ringWidth, colour) {
+  const [cx, cy] = center;
+  const outer = innerRadius + ringWidth;
+  const minX = Math.max(0, Math.floor(cx - outer));
+  const maxX = Math.min(width - 1, Math.ceil(cx + outer));
+  const minY = Math.max(0, Math.floor(cy - outer));
+  const maxY = Math.min(height - 1, Math.ceil(cy + outer));
+  const innerSquared = innerRadius * innerRadius;
+  const outerSquared = outer * outer;
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared < innerSquared || distanceSquared > outerSquared) continue;
+      setPixel(pixels, width, height, x, y, colour);
     }
   }
 }
@@ -90,18 +135,30 @@ export function bresenhamPoints(from, to) {
   return points;
 }
 
-/** A deterministic Bresenham line between two screen points, drawn one pixel wide -- enough for the
- *  reference rasteriser's own lit-pixel and endpoint checks; visual line style is a renderer's own
- *  concern, not this reference's. */
-function drawLine(pixels, width, height, from, to, colour) {
-  for (const [x, y] of bresenhamPoints(from, to)) setPixel(pixels, width, height, x, y, colour);
+/** A deterministic Bresenham line between two screen points. A plain stroke is one pixel wide, exactly
+ *  as this rasteriser has always drawn one; an emphasised stroke draws the same path once per width unit,
+ *  each copy offset one pixel further along the line's own normal, so a wider stroke stays deterministic
+ *  and still comes out of the same Bresenham sequence. */
+function drawLine(pixels, width, height, from, to, colour, strokeWidth = 1) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const length = Math.hypot(dx, dy);
+  const normalX = length === 0 ? 1 : -dy / length;
+  const normalY = length === 0 ? 0 : dx / length;
+  for (let offset = 0; offset < Math.max(1, Math.round(strokeWidth)); offset += 1) {
+    const shift = offset - (Math.max(1, Math.round(strokeWidth)) - 1) / 2;
+    const shiftedFrom = [from[0] + normalX * shift, from[1] + normalY * shift];
+    const shiftedTo = [to[0] + normalX * shift, to[1] + normalY * shift];
+    for (const [x, y] of bresenhamPoints(shiftedFrom, shiftedTo)) setPixel(pixels, width, height, x, y, colour);
+  }
 }
 
 /** The colour this edge's own path actually carries in a render `result`, read from the middle half of
- *  its own Bresenham path (skipping past whatever a node's own circle painted over either end of it) so
- *  a node's legitimate overlap of a short edge's endpoint is never mistaken for the edge's own drawn
- *  colour; `null` when the edge was never drawn in this view at all. Falls back to the path's exact
- *  midpoint on the rare edge entirely covered by its own endpoints' node circles. */
+ *  its own Bresenham path (skipping past whatever a node's own mark painted over either end of it, and
+ *  past every mark colour this very render drew) so a node's legitimate overlap of a short edge's
+ *  endpoint is never mistaken for the edge's own drawn colour; `null` when the edge was never drawn in
+ *  this view at all. Falls back to the path's exact midpoint on the rare edge entirely covered by its own
+ *  endpoints' node marks. */
 export function drawnEdgeSample(result, edgeId) {
   const endpoints = result.endpointsOf(edgeId);
   if (!endpoints) return null;
@@ -111,7 +168,10 @@ export function drawnEdgeSample(result, edgeId) {
   for (let i = start; i <= end; i += 1) {
     const [x, y] = points[i];
     const colour = pixelColourAt(result, x, y);
-    if (colour !== null && !sameColour(colour, BACKGROUND) && !sameColour(colour, NODE_FILL)) return colour;
+    if (colour === null) continue;
+    if (sameColour(colour, BACKGROUND)) continue;
+    if (result.markColourKeys?.has(colourKey(colour))) continue;
+    return colour;
   }
   const [mx, my] = points[Math.floor(points.length / 2)];
   return pixelColourAt(result, mx, my);
@@ -125,19 +185,16 @@ export function isEdgeDrawn(result, edgeId) {
   return sample !== null && !sameColour(sample, BACKGROUND);
 }
 
-function radiusForNode(node, activeLensId) {
-  const emphasis = activeLensId === undefined ? undefined : node.emphasisByLens[activeLensId];
-  return nodeRadiusPx(emphasis);
-}
-
 /** Renders `scene` under `view` into a fresh RGBA buffer, returning the buffer alongside every screen
  *  position actually drawn and the two query functions (`pick`, `endpointsOf`) the acceptance suite
  *  calls against that same, single render. `options.activeLensId` selects which lens's emphasis scales
- *  node radii; `options.reducedMotion` is accepted and ignored, because this rasteriser never animates
+ *  node radii, `options.emphasis` selects which marks are singled out (and so draw their own kind's tint
+ *  and a ring); `options.reducedMotion` is accepted and ignored, because this rasteriser never animates
  *  in the first place. */
 export function render(scene, view = {}, options = {}) {
   const { screenPositions, viewport } = projectSceneToScreen(scene, view);
   const { width, height } = viewport;
+  const emphasis = options.emphasis ?? EMPTY_EMPHASIS;
   const pixels = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i += 1) {
     pixels[i * 4] = BACKGROUND[0];
@@ -151,17 +208,43 @@ export function render(scene, view = {}, options = {}) {
     const from = screenPositions.get(edge.source);
     const to = screenPositions.get(edge.target);
     if (!from || !to) continue; // an endpoint fell outside this view (e.g. behind a perspective camera): never drawn.
-    drawLine(pixels, width, height, from, to, EDGE_STROKE);
+    const stroke = strokeForRelation(edge, { emphasised: relationIsEmphasised(emphasis, edge.id) });
+    drawLine(pixels, width, height, from, to, hueToRgba(stroke.hue), stroke.width);
     drawnEdgeEndpoints.set(edge.id, [from, to]);
   }
 
   const nodeRadiusById = new Map();
+  const markColourKeys = new Set();
+  const drawnMarks = [];
   for (const node of scene.nodes) {
     const position = screenPositions.get(node.id);
     if (!position) continue;
-    const radius = radiusForNode(node, options.activeLensId);
-    nodeRadiusById.set(node.id, radius);
-    fillCircle(pixels, width, height, position, radius, NODE_FILL);
+    const mark = markForNode(node, {
+      activeLensId: options.activeLensId,
+      selected: emphasis.selectedId === node.id,
+      emphasised: nodeIsEmphasised(emphasis, node.id),
+    });
+    nodeRadiusById.set(node.id, mark.radius);
+    drawnMarks.push({ node, position, mark });
+  }
+  for (const { mark, position } of drawnMarks) {
+    if (!mark.ring) continue;
+    const ring = hueToRgba(mark.ring.hue);
+    markColourKeys.add(colourKey(ring));
+    strokeRing(pixels, width, height, position, mark.radius, mark.ring.width, ring);
+  }
+  for (const { mark, position } of drawnMarks) {
+    const fill = hueToRgba(mark.hue);
+    markColourKeys.add(colourKey(fill));
+    fillCircle(pixels, width, height, position, mark.radius, fill);
+  }
+
+  const textRuns = [];
+  for (const { node, position, mark } of drawnMarks) {
+    const text = labelTextFor(node);
+    if (text.length === 0) continue; // a node the scene carries with no label gets no label; none is derived.
+    const [x, y] = labelAnchorFor(mark, position);
+    textRuns.push({ nodeId: node.id, text, x, y, hue: LABEL_HUE });
   }
 
   let litPixelCount = 0;
@@ -196,6 +279,9 @@ export function render(scene, view = {}, options = {}) {
     screenPositions,
     nodeRadiusById,
     litPixelCount,
+    emphasis,
+    markColourKeys,
+    textRuns,
     pick,
     endpointsOf,
   };

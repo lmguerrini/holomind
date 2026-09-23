@@ -13,12 +13,15 @@ function assertionById(document, assertionId) {
   return document.semantic.assertions.find((assertion) => assertion.id === assertionId) ?? null;
 }
 
-/** A citation reaches the drawer only when it carries a real byte-range locator; a citation entry
- *  without one is left out rather than shown with nothing to point at. */
+/** A citation reaches the drawer only when it carries a locator the drawer can actually point at: a
+ *  complete byte range, or a `human_anchor` object, which is the pinned schema's own other locator shape
+ *  and the one a source without a digital byte offset is cited by. A citation entry carrying neither is
+ *  left out rather than shown with nothing to point at. */
 function hasLocator(source) {
   const locator = source && source.locator;
+  if (!locator) return false;
+  if (locator.kind === "human_anchor") return typeof locator.human_anchor === "object" && locator.human_anchor !== null;
   return (
-    Boolean(locator) &&
     locator.kind === "byte_range" &&
     typeof locator.content_digest === "string" &&
     Number.isInteger(locator.start_byte) &&

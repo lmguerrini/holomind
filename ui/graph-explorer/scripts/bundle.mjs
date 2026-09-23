@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 /** Builds `dist/` deterministically (the ES modules copied as-is, a generated `index.html` that mounts
- *  the golden snapshot, and two PNG stills for a human to actually look at; no minifier, no dependency,
- *  `dist/` itself untracked) and writes the tracked bundle record beside the golden snapshot:
- *  `BUNDLE_MANIFEST.json` (versions, digests, the sixteen acceptance outcomes with their own counts kept
- *  apart from the snapshot's own omitted-evidence count), two SVG stills -- text, not pixels, so every
- *  byte of a tracked still is as scannable as any other tracked file -- and the text equivalent. No
- *  network, no randomness: run twice, every tracked byte here comes out identical. */
+ *  the snapshot this page was pointed at, and two PNG stills for a human to actually look at; no
+ *  minifier, no dependency, `dist/` itself untracked) and -- only when asked to record -- writes the
+ *  tracked bundle record beside the golden snapshot: `BUNDLE_MANIFEST.json` (versions, digests, the
+ *  sixteen acceptance outcomes with their own counts kept apart from the snapshot's own omitted-evidence
+ *  count), two SVG stills -- text, not pixels, so every byte of a tracked still is as scannable as any
+ *  other tracked file -- and the text equivalent. No network, no randomness: run twice, every tracked
+ *  byte here comes out identical.
+ *
+ *  `npm run bundle` builds `dist/` and nothing else: it never writes under `golden/`. The tracked record
+ *  moves only under `npm run record`, which is this same build with `{ record: true }` -- the one explicit
+ *  switch that turns a fresh build into the record the viewer ships. */
+
+const USAGE = "usage: node scripts/bundle.mjs [--record]";
 
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -53,6 +60,137 @@ async function listFilesRecursively(root) {
   return files;
 }
 
+/** The one page a build ships. It links the explorer's own stylesheet, names the snapshot it loads (the
+ *  default path from the server root, or the `?snapshot=` value when that value passes the snapshot-path
+ *  rule below, resolved against that same root), and wraps the whole start-up -- load then mount -- in one
+ *  handler whose rejection path empties the mount container and then appends `.graph-explorer-error`
+ *  carrying the failure's own message verbatim, and never rethrows. The rules that decide a query parameter are written
+ *  here, in the page, because they are the page's own: the load itself stays in `data-source.mjs`. */
+function renderIndexHtml(entryScriptPath, snapshotRootRelativePath) {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>graph-explorer</title>
+    <link rel="stylesheet" href="./src/explorer.css" />
+  </head>
+  <body>
+    <div id="graph-explorer-root"></div>
+    <script type="module">
+      import { mount, StaticGraphDataSource } from "./${entryScriptPath}";
+
+      const DEFAULT_SNAPSHOT_PATH = "${snapshotRootRelativePath}";
+      const SNAPSHOT_QUERY_PARAMETER = "snapshot";
+
+      /** The snapshot-path rule, stated once -- in \`ui/graph-explorer/README.md\` under "The snapshot-path
+       *  rule", in \`scripts/serve_explorer.py\`, and enumerated for both halves of it in the table
+       *  \`test/snapshot-path-vectors.json\` that this page's own suite and the launcher's Python test both
+       *  drive. Verbatim:
+       *  A ?snapshot= value is percent-decoded exactly once and then tested as it stands: it is accepted only when the decoded value carries no "%", no C0 control or DEL, no whitespace, no backslash, no colon, no "?" and no "#", does not begin with "/", has no empty segment and no segment beginning with ".", and what is left matches one allow-list -- segments of [A-Za-z0-9_-][A-Za-z0-9._-]* joined by "/" and ending in ".json"; the page fetches "/" + that tested value and nothing else, and a value that would need repair is refused, never repaired.
+       *  The query string's own parse (\`URLSearchParams\`) is that one decode; a value that still carries
+       *  a "%" afterwards was encoded twice, and the server the page fetches from would decode it again,
+       *  so it is refused rather than repaired. The tested value is the value fetched: it is ASCII, it has
+       *  no character the URL parser removes or re-reads, and it is resolved against the server root as
+       *  "/" and that value and nothing else -- which is why no accepted value can leave this origin or
+       *  reach a file outside the root. Anything else falls back to the default path at the same root,
+       *  the file an unparameterised page has always loaded. */
+      const FORBIDDEN_IN_SNAPSHOT_PATH = /[%\\\\:?#\\u0000-\\u001f\\u007f\\s]/;
+      const ALLOWED_SNAPSHOT_PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.json$/;
+
+      /** Whether \`value\` -- already decoded exactly once -- is a path this page may fetch from its own
+       *  origin: no residual "%", no C0 control or DEL, no whitespace, no backslash, no colon, no "?" and
+       *  no "#", no leading "/", no empty segment and no segment beginning with ".", and what is left
+       *  matching the allow-list. Refusal, never silent stripping: a value that needed repair is refused. */
+      function isAllowedSnapshotPath(value) {
+        if (value === "") return false;
+        if (FORBIDDEN_IN_SNAPSHOT_PATH.test(value)) return false;
+        if (value.startsWith("/")) return false;
+        if (value.split("/").some((segment) => segment === "" || segment.startsWith("."))) return false;
+        return ALLOWED_SNAPSHOT_PATH.test(value);
+      }
+
+      /** The snapshot this page loads, as a path from the server root this page is served from: the tested
+       *  value, fetched root-relative, or the default path when the parameter names nothing or names a
+       *  value the rule refuses. */
+      function snapshotPathFrom(search) {
+        const requested = new URLSearchParams(search).get(SNAPSHOT_QUERY_PARAMETER);
+        if (!requested) return DEFAULT_SNAPSHOT_PATH;
+        if (!isAllowedSnapshotPath(requested)) return DEFAULT_SNAPSHOT_PATH;
+        return "/" + requested;
+      }
+
+      /** Whether this page was asked for a \`?snapshot=\` value and the rule refused it -- the one case
+       *  where the page loads the default document for a reason a reader has to be told, rather than
+       *  because the parameter was absent. The value itself is never returned, never stored and never
+       *  written into the page: the notice below carries one fixed sentence this page owns, so a refused
+       *  value (which may be any bytes at all) is never echoed back into the DOM, not even escaped. */
+      function snapshotValueWasRefused(search) {
+        const requested = new URLSearchParams(search).get(SNAPSHOT_QUERY_PARAMETER);
+        return Boolean(requested) && !isAllowedSnapshotPath(requested);
+      }
+
+      /** The one sentence a refused \`?snapshot=\` value is reported with: it names the refusal (the
+       *  snapshot-path rule) and what the page did instead (loaded the default), and says nothing about
+       *  the value. */
+      const REFUSED_SNAPSHOT_SENTENCE =
+        "the ?snapshot= value this page was asked for was refused by the snapshot-path rule, so the default snapshot was loaded instead";
+
+      /** One handler for the whole start-up: load the document, mount the explorer over it, and -- if
+       *  either step rejects -- append \`.graph-explorer-error\` to the mount container with the failure's
+       *  own message, verbatim, and the path this page tried. Nothing is rethrown, so a failed load is a
+       *  sentence on the page, never an unhandled rejection in the console. */
+      async function start() {
+        const container = document.getElementById("graph-explorer-root");
+        const snapshotPath = snapshotPathFrom(window.location.search);
+        // The same query string, asked the one other question this page has about it: not which path to
+        // load, but whether the value it was handed was refused on the way to that path.
+        const valueWasRefused = snapshotValueWasRefused(window.location.search);
+
+        /** Puts the one refusal sentence on the page, wherever the start-up got to: inside the mounted
+         *  explorer when one was built (spanning both its columns below the views, so it is visible
+         *  without being scrolled to), and beside the failure sentence otherwise. The refused value is
+         *  not passed in and cannot reach this text -- only the fixed sentence is written. */
+        function showRefusedSnapshotNotice() {
+          if (!valueWasRefused) return;
+          const notice = document.createElement("div");
+          notice.className = "graph-explorer-refused-snapshot";
+          notice.textContent = REFUSED_SNAPSHOT_SENTENCE;
+          const mounted = container.firstElementChild;
+          if (mounted && mounted.classList.contains("graph-explorer")) mounted.prepend(notice);
+          else container.appendChild(notice);
+        }
+
+        try {
+          const dataSource = new StaticGraphDataSource({ url: snapshotPath });
+          mount(container, { document: await dataSource.load() });
+          showRefusedSnapshotNotice();
+        } catch (error) {
+          // A refusal is final: whatever the failed start-up left behind comes out first, so the sentence
+          // stands alone at the top of the page instead of under a half-built explorer. \`mount\` guarantees
+          // this itself -- it takes its own root back out on any failure -- and the page states it again
+          // because the page is the surface a reader actually sees.
+          container.textContent = "";
+          const failure = document.createElement("div");
+          failure.className = "graph-explorer-error";
+          failure.textContent = error.message;
+          const tried = document.createElement("p");
+          tried.className = "graph-explorer-error-path";
+          tried.textContent = "snapshot path tried: " + snapshotPath;
+          failure.appendChild(tried);
+          container.appendChild(failure);
+          // A refused value is stated here too: a failed start-up has said what went wrong with the
+          // document it did load, and still owes the reader the reason it was not the document asked for.
+          showRefusedSnapshotNotice();
+        }
+      }
+
+      start();
+    </script>
+  </body>
+</html>
+`;
+}
+
 async function buildDist(pngStillsByName, distRoot) {
   await rm(distRoot, { recursive: true, force: true });
   await mkdir(distRoot, { recursive: true });
@@ -69,25 +207,11 @@ async function buildDist(pngStillsByName, distRoot) {
   }
 
   const entryScriptPath = ["src", "index.mjs"].join("/");
-  const snapshotRelativePath = ["..", "..", "..", "golden", "snapshot", "expected_document.json"].join("/");
-  const indexHtml = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>graph-explorer</title>
-  </head>
-  <body>
-    <div id="graph-explorer-root"></div>
-    <script type="module">
-      import { mount, StaticGraphDataSource } from "./${entryScriptPath}";
-      const dataSource = new StaticGraphDataSource({ url: "${snapshotRelativePath}" });
-      const container = document.getElementById("graph-explorer-root");
-      dataSource.load().then((document_) => mount(container, { document: document_ }));
-    </script>
-  </body>
-</html>
-`;
-  await writeFile(path.join(distRoot, "index.html"), indexHtml);
+  // The default snapshot, addressed the way an accepted `?snapshot=` value is: from the server root, never
+  // from the page's own directory (the page is served from the repository root, and no `..` climb could say
+  // where it lives). The leading empty segment is that one leading slash.
+  const snapshotRootRelativePath = ["", "golden", "snapshot", "expected_document.json"].join("/");
+  await writeFile(path.join(distRoot, "index.html"), renderIndexHtml(entryScriptPath, snapshotRootRelativePath));
 
   // The PNG stills are for a human looking at dist/ to actually view -- untracked, pixels, never scanned
   // as text; the tracked stills beside the golden snapshot are the SVG renderings instead.
@@ -105,14 +229,16 @@ async function buildDist(pngStillsByName, distRoot) {
   return bundledFiles;
 }
 
-/** Builds the bundle. With no options, this is `npm run bundle`'s own effect: `dist/` under the
- *  package root, the tracked record written beside the golden snapshot. `options.distRoot` and
- *  `options.viewerDir`, when given, redirect both writes elsewhere entirely -- the only way this
- *  function ever touches anything other than the tracked locations, so a caller building into a
- *  temporary directory (as `npm test` now does) can never dirty the tracked record merely by running. */
+/** Builds the bundle. With no options this is `npm run bundle`'s own effect, and it is deliberately the
+ *  narrow one: `dist/` under the package root, and never a byte under `golden/`. The tracked record is
+ *  written only under `options.record`, which is `npm run record`'s own effect -- the same build, the same
+ *  exported function, with one explicit switch. `options.distRoot` and `options.viewerDir` redirect the
+ *  two writes elsewhere entirely, so a caller building into a temporary directory (as `npm test` does) can
+ *  never dirty the tracked record merely by running. */
 async function main(options = {}) {
   const distRoot = options.distRoot ?? packagePath("dist");
   const viewerDir = options.viewerDir ?? repoPath("golden", "snapshot", "viewer");
+  const record = options.record === true;
   const packageJson = JSON.parse(await readFile(packagePath("package.json"), "utf8"));
   const goldenDocumentPath = repoPath("golden", "snapshot", "expected_document.json");
 
@@ -145,11 +271,6 @@ async function main(options = {}) {
 
   const bundledFiles = await buildDist({ "still-2d.png": still2DPng, "still-3d.png": still3DPng }, distRoot);
 
-  await mkdir(viewerDir, { recursive: true });
-  await writeFile(path.join(viewerDir, "still-2d.svg"), still2DSvg);
-  await writeFile(path.join(viewerDir, "still-3d.svg"), still3DSvg);
-  await writeFile(path.join(viewerDir, "text-equivalent.txt"), textEquivalent);
-
   const manifest = {
     bundle_version: packageJson.version,
     snapshot_id: document_.snapshot_id,
@@ -166,16 +287,34 @@ async function main(options = {}) {
       omitted_private_evidence_count: document_.provenance.omitted_private_evidence_count,
     },
   };
-  await writeFile(path.join(viewerDir, "BUNDLE_MANIFEST.json"), prettyStable(manifest));
+  if (record) {
+    await mkdir(viewerDir, { recursive: true });
+    await writeFile(path.join(viewerDir, "still-2d.svg"), still2DSvg);
+    await writeFile(path.join(viewerDir, "still-3d.svg"), still3DSvg);
+    await writeFile(path.join(viewerDir, "text-equivalent.txt"), textEquivalent);
+    await writeFile(path.join(viewerDir, "BUNDLE_MANIFEST.json"), prettyStable(manifest));
+  }
 
   return manifest;
 }
 
 const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMainModule) {
-  main().then((manifest) => {
-    process.stdout.write(`bundle built: snapshot ${manifest.snapshot_id}, ${JSON.stringify(manifest.acceptance.counts_by_outcome)}\n`);
-  });
+  const argv = process.argv.slice(2);
+  if (argv.some((argument) => argument !== "--record")) {
+    process.stderr.write(`${USAGE}\n`);
+    process.exitCode = 2;
+  } else {
+    const record = argv.includes("--record");
+    main({ record }).then((manifest) => {
+      const summary = `snapshot ${manifest.snapshot_id}, ${JSON.stringify(manifest.acceptance.counts_by_outcome)}`;
+      process.stdout.write(
+        record
+          ? `bundle recorded: ${summary}; the tracked record beside the golden snapshot is regenerated\n`
+          : `bundle built: ${summary}; dist/ only, nothing under golden/ was written\n`,
+      );
+    });
+  }
 }
 
 export { main as buildBundle };

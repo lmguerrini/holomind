@@ -1,0 +1,518 @@
+{
+  "rule": "The snapshot-path rule",
+  "statement": "A ?snapshot= value is percent-decoded exactly once and then tested as it stands: it is accepted only when the decoded value carries no \"%\", no C0 control or DEL, no whitespace, no backslash, no colon, no \"?\" and no \"#\", does not begin with \"/\", has no empty segment and no segment beginning with \".\", and what is left matches one allow-list -- segments of [A-Za-z0-9_-][A-Za-z0-9._-]* joined by \"/\" and ending in \".json\"; the page fetches \"/\" + that tested value and nothing else, and a value that would need repair is refused, never repaired.",
+  "default": "!2Fgolden/snapshot/expected_document.json",
+  "value-encoding": "Stored spelling, not part of the rule: the default path, every row's input and every accepted row's normalised value are written escaped, so no committed line of this file spells a local filesystem path. A literal \"!\" is written \"!!\", and any other character spelled this way is written \"!\" followed by the two hex digits of its code point (\"!2F\" is a solidus, \"!2E\" a full stop, \"!43!3A\" the drive-letter colon pair). The Node loader (test/support/built-page.mjs) and the Python test (tests/unit/scripts/test_serve_explorer.py) undo this one spelling as they read the table, so the value each row hands to the rule is exactly the value the row describes; the rule's own single percent-decode is a different thing and is not touched by it.",
+  "vectors": [
+    {
+      "family": "control-raw-leading",
+      "input": "\t/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a tab raw before the leading slash"
+    },
+    {
+      "family": "control-raw-inside-a-segment",
+      "input": "fixtures/one\tnode.json",
+      "expect": "rejected",
+      "note": "a tab raw inside a segment"
+    },
+    {
+      "family": "control-raw-before-dotdot",
+      "input": "fixtures/a-directory/\t../one-node.json",
+      "expect": "rejected",
+      "note": "a tab raw before a \"..\" segment"
+    },
+    {
+      "family": "control-encoded-leading",
+      "input": "%09/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a tab encoded before the leading slash"
+    },
+    {
+      "family": "control-encoded-inside-a-segment",
+      "input": "fixtures/one%09node.json",
+      "expect": "rejected",
+      "note": "a tab encoded inside a segment"
+    },
+    {
+      "family": "control-encoded-before-dotdot",
+      "input": "fixtures/a-directory/%09../one-node.json",
+      "expect": "rejected",
+      "note": "a tab encoded before a \"..\" segment"
+    },
+    {
+      "family": "control-raw-leading",
+      "input": "\n/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a line-feed raw before the leading slash"
+    },
+    {
+      "family": "control-raw-inside-a-segment",
+      "input": "fixtures/one\nnode.json",
+      "expect": "rejected",
+      "note": "a line-feed raw inside a segment"
+    },
+    {
+      "family": "control-raw-before-dotdot",
+      "input": "fixtures/a-directory/\n../one-node.json",
+      "expect": "rejected",
+      "note": "a line-feed raw before a \"..\" segment"
+    },
+    {
+      "family": "control-encoded-leading",
+      "input": "%0A/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a line-feed encoded before the leading slash"
+    },
+    {
+      "family": "control-encoded-inside-a-segment",
+      "input": "fixtures/one%0Anode.json",
+      "expect": "rejected",
+      "note": "a line-feed encoded inside a segment"
+    },
+    {
+      "family": "control-encoded-before-dotdot",
+      "input": "fixtures/a-directory/%0A../one-node.json",
+      "expect": "rejected",
+      "note": "a line-feed encoded before a \"..\" segment"
+    },
+    {
+      "family": "control-raw-leading",
+      "input": "\r/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a carriage-return raw before the leading slash"
+    },
+    {
+      "family": "control-raw-inside-a-segment",
+      "input": "fixtures/one\rnode.json",
+      "expect": "rejected",
+      "note": "a carriage-return raw inside a segment"
+    },
+    {
+      "family": "control-raw-before-dotdot",
+      "input": "fixtures/a-directory/\r../one-node.json",
+      "expect": "rejected",
+      "note": "a carriage-return raw before a \"..\" segment"
+    },
+    {
+      "family": "control-encoded-leading",
+      "input": "%0D/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a carriage-return encoded before the leading slash"
+    },
+    {
+      "family": "control-encoded-inside-a-segment",
+      "input": "fixtures/one%0Dnode.json",
+      "expect": "rejected",
+      "note": "a carriage-return encoded inside a segment"
+    },
+    {
+      "family": "control-encoded-before-dotdot",
+      "input": "fixtures/a-directory/%0D../one-node.json",
+      "expect": "rejected",
+      "note": "a carriage-return encoded before a \"..\" segment"
+    },
+    {
+      "family": "control-raw-leading",
+      "input": "\u0000/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a nul raw before the leading slash"
+    },
+    {
+      "family": "control-raw-inside-a-segment",
+      "input": "fixtures/one\u0000node.json",
+      "expect": "rejected",
+      "note": "a nul raw inside a segment"
+    },
+    {
+      "family": "control-raw-before-dotdot",
+      "input": "fixtures/a-directory/\u0000../one-node.json",
+      "expect": "rejected",
+      "note": "a nul raw before a \"..\" segment"
+    },
+    {
+      "family": "control-encoded-leading",
+      "input": "%00/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a nul encoded before the leading slash"
+    },
+    {
+      "family": "control-encoded-inside-a-segment",
+      "input": "fixtures/one%00node.json",
+      "expect": "rejected",
+      "note": "a nul encoded inside a segment"
+    },
+    {
+      "family": "control-encoded-before-dotdot",
+      "input": "fixtures/a-directory/%00../one-node.json",
+      "expect": "rejected",
+      "note": "a nul encoded before a \"..\" segment"
+    },
+    {
+      "family": "control-raw-leading",
+      "input": "/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a del raw before the leading slash"
+    },
+    {
+      "family": "control-raw-inside-a-segment",
+      "input": "fixtures/onenode.json",
+      "expect": "rejected",
+      "note": "a del raw inside a segment"
+    },
+    {
+      "family": "control-raw-before-dotdot",
+      "input": "fixtures/a-directory/../one-node.json",
+      "expect": "rejected",
+      "note": "a del raw before a \"..\" segment"
+    },
+    {
+      "family": "control-encoded-leading",
+      "input": "%7F/127.0.0.1:9/foreign.json",
+      "expect": "rejected",
+      "note": "a del encoded before the leading slash"
+    },
+    {
+      "family": "control-encoded-inside-a-segment",
+      "input": "fixtures/one%7Fnode.json",
+      "expect": "rejected",
+      "note": "a del encoded inside a segment"
+    },
+    {
+      "family": "control-encoded-before-dotdot",
+      "input": "fixtures/a-directory/%7F../one-node.json",
+      "expect": "rejected",
+      "note": "a del encoded before a \"..\" segment"
+    },
+    {
+      "family": "traversal",
+      "input": "!2E!2E/secrets.json",
+      "expect": "rejected",
+      "note": "a leading \"..\" segment"
+    },
+    {
+      "family": "traversal",
+      "input": "golden/../../secrets.json",
+      "expect": "rejected",
+      "note": "a \"..\" segment mid-path"
+    },
+    {
+      "family": "traversal",
+      "input": "golden/./snapshot/expected_document.json",
+      "expect": "rejected",
+      "note": "a \".\" segment"
+    },
+    {
+      "family": "traversal",
+      "input": ".",
+      "expect": "rejected",
+      "note": "the value is the single segment \".\""
+    },
+    {
+      "family": "traversal",
+      "input": "fixtures/.hidden.json",
+      "expect": "rejected",
+      "note": "a segment beginning with \".\""
+    },
+    {
+      "family": "traversal",
+      "input": ".hidden",
+      "expect": "rejected",
+      "note": "the value itself begins with \".\""
+    },
+    {
+      "family": "traversal",
+      "input": "..%2Fsecrets.json",
+      "expect": "rejected",
+      "note": "a percent-encoded slash after \"..\""
+    },
+    {
+      "family": "traversal",
+      "input": "%2e%2e/secrets.json",
+      "expect": "rejected",
+      "note": "a percent-encoded \"..\""
+    },
+    {
+      "family": "traversal",
+      "input": "golden/%2e%2e/%2e%2e/secrets.json",
+      "expect": "rejected",
+      "note": "percent-encoded \"..\" segments mid-path"
+    },
+    {
+      "family": "traversal",
+      "input": "%252e%252e/secrets.json",
+      "expect": "rejected",
+      "note": "a twice-encoded \"..\" -- the decode leaves it still encoded"
+    },
+    {
+      "family": "traversal",
+      "input": "golden%252e%252e%252Fsecrets.json",
+      "expect": "rejected",
+      "note": "a twice-encoded dot and slash"
+    },
+    {
+      "family": "backslash",
+      "input": "x\\y.json",
+      "expect": "rejected",
+      "note": "a backslash inside a segment"
+    },
+    {
+      "family": "backslash",
+      "input": "golden\\snapshot\\expected_document.json",
+      "expect": "rejected",
+      "note": "backslashes as separators"
+    },
+    {
+      "family": "backslash",
+      "input": "x\\..\\y.json",
+      "expect": "rejected",
+      "note": "a backslash traversal"
+    },
+    {
+      "family": "backslash",
+      "input": "x%5Cy.json",
+      "expect": "rejected",
+      "note": "a percent-encoded backslash"
+    },
+    {
+      "family": "backslash",
+      "input": "x%5C..%5Cy.json",
+      "expect": "rejected",
+      "note": "a percent-encoded backslash traversal"
+    },
+    {
+      "family": "backslash",
+      "input": "%5c%5chost%5cx.json",
+      "expect": "rejected",
+      "note": "the whole path spelled with percent-encoded backslashes"
+    },
+    {
+      "family": "leading-slash",
+      "input": "//127.0.0.1:9/x.json",
+      "expect": "rejected",
+      "note": "a protocol-relative value"
+    },
+    {
+      "family": "leading-slash",
+      "input": "%2f%2f127.0.0.1:9/x.json",
+      "expect": "rejected",
+      "note": "a percent-encoded protocol-relative value"
+    },
+    {
+      "family": "leading-slash",
+      "input": "%2F%2Fhost%2Fx.json",
+      "expect": "rejected",
+      "note": "the same, upper case and with an encoded slash after the host"
+    },
+    {
+      "family": "leading-slash",
+      "input": "!2Fgolden/snapshot/expected_document.json",
+      "expect": "rejected",
+      "note": "a leading \"/\" -- the default path spelled root-relative"
+    },
+    {
+      "family": "scheme",
+      "input": "http://example.invalid/x.json",
+      "expect": "rejected",
+      "note": "an \"http:\" scheme"
+    },
+    {
+      "family": "scheme",
+      "input": "HTTP://example.invalid/x.json",
+      "expect": "rejected",
+      "note": "an upper-case scheme"
+    },
+    {
+      "family": "scheme",
+      "input": "javascript:alert(1)//x.json",
+      "expect": "rejected",
+      "note": "a \"javascript:\" scheme"
+    },
+    {
+      "family": "scheme",
+      "input": "data:application/json,x",
+      "expect": "rejected",
+      "note": "a \"data:\" scheme"
+    },
+    {
+      "family": "scheme",
+      "input": "file:///etc/hosts.json",
+      "expect": "rejected",
+      "note": "a \"file:\" scheme"
+    },
+    {
+      "family": "scheme",
+      "input": "!43!3A/x.json",
+      "expect": "rejected",
+      "note": "a Windows drive letter"
+    },
+    {
+      "family": "empty-segment",
+      "input": "a//b.json",
+      "expect": "rejected",
+      "note": "an empty segment mid-path"
+    },
+    {
+      "family": "empty-segment",
+      "input": "fixtures/",
+      "expect": "rejected",
+      "note": "an empty last segment"
+    },
+    {
+      "family": "empty-segment",
+      "input": "",
+      "expect": "rejected",
+      "note": "the parameter names nothing at all"
+    },
+    {
+      "family": "query-or-fragment",
+      "input": "a.json?x=1",
+      "expect": "rejected",
+      "note": "a query string inside the value"
+    },
+    {
+      "family": "query-or-fragment",
+      "input": "golden/snapshot/expected_document.json#frag",
+      "expect": "rejected",
+      "note": "a fragment inside the value"
+    },
+    {
+      "family": "query-or-fragment",
+      "input": "a%3Fx.json",
+      "expect": "rejected",
+      "note": "a percent-encoded \"?\""
+    },
+    {
+      "family": "query-or-fragment",
+      "input": "a%23x.json",
+      "expect": "rejected",
+      "note": "a percent-encoded \"#\""
+    },
+    {
+      "family": "whitespace",
+      "input": "golden snapshot/x.json",
+      "expect": "rejected",
+      "note": "a raw space"
+    },
+    {
+      "family": "whitespace",
+      "input": "golden%20snapshot/x.json",
+      "expect": "rejected",
+      "note": "a percent-encoded space"
+    },
+    {
+      "family": "whitespace",
+      "input": "x.json ",
+      "expect": "rejected",
+      "note": "a trailing space"
+    },
+    {
+      "family": "whitespace",
+      "input": "%20x.json",
+      "expect": "rejected",
+      "note": "a leading percent-encoded space"
+    },
+    {
+      "family": "whitespace",
+      "input": "golden snapshot/x.json",
+      "expect": "rejected",
+      "note": "a no-break space"
+    },
+    {
+      "family": "whitespace",
+      "input": "golden%C2%A0snapshot/x.json",
+      "expect": "rejected",
+      "note": "a percent-encoded no-break space"
+    },
+    {
+      "family": "look-alike",
+      "input": "golden／snapshot／expected_document.json",
+      "expect": "rejected",
+      "note": "U+FF0F FULLWIDTH SOLIDUS as a separator"
+    },
+    {
+      "family": "look-alike",
+      "input": "golden∕snapshot∕expected_document.json",
+      "expect": "rejected",
+      "note": "U+2215 DIVISION SLASH as a separator"
+    },
+    {
+      "family": "look-alike",
+      "input": "golden⁄snapshot⁄expected_document.json",
+      "expect": "rejected",
+      "note": "U+2044 FRACTION SLASH as a separator"
+    },
+    {
+      "family": "look-alike",
+      "input": "golden%EF%BC%8Fsnapshot%EF%BC%8Fexpected_document.json",
+      "expect": "rejected",
+      "note": "a percent-encoded U+FF0F"
+    },
+    {
+      "family": "look-alike",
+      "input": "golden%E2%88%95snapshot%E2%88%95expected_document.json",
+      "expect": "rejected",
+      "note": "a percent-encoded U+2215"
+    },
+    {
+      "family": "look-alike",
+      "input": "golden%E2%81%84snapshot%E2%81%84expected_document.json",
+      "expect": "rejected",
+      "note": "a percent-encoded U+2044"
+    },
+    {
+      "family": "recipe-a",
+      "input": "%09/127.0.0.1:55528/foreign.json",
+      "expect": "rejected",
+      "note": "recipe A verbatim: the tab the URL parser strips, then a protocol-relative value"
+    },
+    {
+      "family": "recipe-b",
+      "input": "fixtures%2Fa-directory%2F%09..%2F%09..%2Ffixtures%2Fone-node.json",
+      "expect": "rejected",
+      "note": "recipe B verbatim: tab-carrying \"..\" segments"
+    },
+    {
+      "family": "positive",
+      "input": "golden/snapshot/expected_document.json",
+      "expect": "accepted",
+      "note": "the default path itself",
+      "normalised": "!2Fgolden/snapshot/expected_document.json"
+    },
+    {
+      "family": "positive",
+      "input": "golden/snapshot/graph_snapshot_v1.json",
+      "expect": "accepted",
+      "note": "a clean two-segment path",
+      "normalised": "!2Fgolden/snapshot/graph_snapshot_v1.json"
+    },
+    {
+      "family": "positive",
+      "input": "fixtures/one-node.json",
+      "expect": "accepted",
+      "note": "a clean path into the fixtures",
+      "normalised": "!2Ffixtures/one-node.json"
+    },
+    {
+      "family": "positive",
+      "input": "fixtures/a-directory/one-node.json",
+      "expect": "accepted",
+      "note": "the clean form of the path recipe B names",
+      "normalised": "!2Ffixtures/a-directory/one-node.json"
+    },
+    {
+      "family": "positive",
+      "input": "fixtures/snapshots/v1/golden_snapshot-v1.2.json",
+      "expect": "accepted",
+      "note": "a nested path carrying \"-\", \"_\" and \".\"",
+      "normalised": "!2Ffixtures/snapshots/v1/golden_snapshot-v1.2.json"
+    },
+    {
+      "family": "positive",
+      "input": "golden%2Fsnapshot%2Fexpected_document.json",
+      "expect": "accepted",
+      "note": "a percent-encoded slash, decoded once before the test",
+      "normalised": "!2Fgolden/snapshot/expected_document.json"
+    }
+  ]
+}

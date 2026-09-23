@@ -26,33 +26,33 @@
     <line x1="182.92" y1="164.65" x2="277.94" y2="92.41" />
   </g>
   <g fill="#ebebf5">
-    <circle cx="126.89" cy="259.52" r="6.00" />
-    <circle cx="182.92" cy="164.65" r="6.00" />
-    <circle cx="99.70" cy="230.17" r="6.00" />
-    <circle cx="327.40" cy="378.38" r="6.00" />
-    <circle cx="55.47" cy="169.06" r="6.00" />
-    <circle cx="194.87" cy="261.34" r="6.00" />
-    <circle cx="591.70" cy="48.00" r="6.00" />
-    <circle cx="245.37" cy="323.03" r="6.00" />
-    <circle cx="101.64" cy="432.00" r="6.00" />
-    <circle cx="70.11" cy="403.89" r="6.00" />
-    <circle cx="440.65" cy="262.02" r="6.00" />
-    <circle cx="75.04" cy="165.42" r="6.00" />
-    <circle cx="48.00" cy="203.79" r="6.00" />
-    <circle cx="175.45" cy="227.96" r="6.00" />
-    <circle cx="252.54" cy="50.21" r="6.00" />
-    <circle cx="344.88" cy="90.98" r="6.00" />
-    <circle cx="592.00" cy="430.18" r="6.00" />
-    <circle cx="91.33" cy="168.01" r="6.00" />
-    <circle cx="225.95" cy="320.05" r="6.00" />
-    <circle cx="82.66" cy="85.41" r="6.00" />
-    <circle cx="56.07" cy="271.80" r="6.00" />
-    <circle cx="277.94" cy="92.41" r="6.00" />
-    <circle cx="579.00" cy="216.93" r="6.00" />
-    <circle cx="488.61" cy="157.17" r="6.00" />
-    <circle cx="512.96" cy="279.19" r="6.00" />
+    <circle cx="126.89" cy="259.52" r="6.00" fill="#e7ecfa" />
+    <circle cx="182.92" cy="164.65" r="6.00" fill="#e7ecfa" />
+    <circle cx="99.70" cy="230.17" r="6.00" fill="#dfeef4" />
+    <circle cx="327.40" cy="378.38" r="6.00" fill="#dfeef4" />
+    <circle cx="55.47" cy="169.06" r="6.00" fill="#dfeef4" />
+    <circle cx="194.87" cy="261.34" r="6.00" fill="#e4e8f6" />
+    <circle cx="591.70" cy="48.00" r="6.00" fill="#e4e8f6" />
+    <circle cx="245.37" cy="323.03" r="6.00" fill="#e4e8f6" />
+    <circle cx="101.64" cy="432.00" r="6.00" fill="#e4e8f6" />
+    <circle cx="70.11" cy="403.89" r="6.00" fill="#e4e8f6" />
+    <circle cx="440.65" cy="262.02" r="6.00" fill="#e4e8f6" />
+    <circle cx="75.04" cy="165.42" r="6.00" fill="#e4e8f6" />
+    <circle cx="48.00" cy="203.79" r="6.00" fill="#e4e8f6" />
+    <circle cx="175.45" cy="227.96" r="6.00" fill="#e4e8f6" />
+    <circle cx="252.54" cy="50.21" r="6.00" fill="#e4e8f6" />
+    <circle cx="344.88" cy="90.98" r="6.00" fill="#e4e8f6" />
+    <circle cx="592.00" cy="430.18" r="6.00" fill="#e4e8f6" />
+    <circle cx="91.33" cy="168.01" r="6.00" fill="#e4e8f6" />
+    <circle cx="225.95" cy="320.05" r="6.00" fill="#e4e8f6" />
+    <circle cx="82.66" cy="85.41" r="6.00" fill="#e4e8f6" />
+    <circle cx="56.07" cy="271.80" r="6.00" fill="#e4e8f6" />
+    <circle cx="277.94" cy="92.41" r="6.00" fill="#e4e8f6" />
+    <circle cx="579.00" cy="216.93" r="6.00" fill="#efe9de" />
+    <circle cx="488.61" cy="157.17" r="6.00" fill="#efe9de" />
+    <circle cx="512.96" cy="279.19" r="6.00" fill="#f7e7e2" />
   </g>
-  <g fill="#a8b0c0" font-family="monospace" font-size="9">
+  <g fill="#a8b0c0" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="9">
     <text x="134.89" y="262.52">hm.operator.yijing.transformations.change-line</text>
     <text x="190.92" y="167.65">hm.operator.yijing.transformations.generate-by-doubling</text>
     <text x="107.70" y="233.17">hm.primitive.yijing.trigrams.kun</text>

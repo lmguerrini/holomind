@@ -1,0 +1,251 @@
+/* The explorer's own stylesheet, shipped beside the JS: the two views side by side above the panels that
+ *  read the scene, stacked once the host is narrower than the one fixed breakpoint below. It names only
+ *  system fonts -- no external font, no image, no network of any kind -- and every colour here is a
+ *  surface colour around the drawings, never a mark colour: the marks' own hues live in `marks.mjs`, so
+ *  the frame and the field can never drift apart. The top grid row carries the one definite height the
+ *  views are laid out in, and `mount` sizes each view's canvases from the box that view's own frame
+ *  reports inside that row -- a frame nothing ever inline-sizes, so the box the host's own stylesheet
+ *  lays out is the box every draw measures -- never the container's full width, which spans both
+ *  columns. */
+
+:root {
+  --graph-explorer-surface: #101016;
+  --graph-explorer-surface-raised: #16161d;
+  --graph-explorer-edge: #2a2a34;
+  --graph-explorer-text: #c8ccd8;
+  --graph-explorer-text-quiet: #8b90a0;
+}
+
+.graph-explorer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  /* The top row's definite height is what makes each view's own box measurable: a canvas laid out in an
+   *  auto-height row would report its intrinsic 150px, and a row sized from the canvas could never size
+   *  the canvas. 420px keeps the views inside an 800px-tall viewport beside the two 620px columns a 1264px
+   *  container lays out. The panels below it are what the first interaction grows, so the root is bounded
+   *  by the page rather than by its own content: `height` (never `max-height`, which a grid resolves tracks
+   *  against only by overflowing, leaving the rows below the fold) is the page less the user-agent's own 8px
+   *  body margin top and bottom -- the same 784px page the viewport model has always used -- and
+   *  `border-box` keeps that figure the root's whole box, padding included, so the last panel row ends at
+   *  784 rather than under the fold.
+   *
+   *  The panels sit in the grid's *implicit* rows, and those are sized `minmax(0, 1fr)` rather than left
+   *  `auto`. This is the whole of the bound, and it is worth being exact about why, because an earlier
+   *  version of this comment claimed something that is not true of grid layout: a definite container height
+   *  does not shrink an `auto` row. An `auto` row takes its content's own height and overflows the
+   *  container once that content grows -- the definite height only fixes the *container's* box, it never
+   *  becomes the row's ceiling. A `1fr` track does resolve against a definite container height, so
+   *  `minmax(0, 1fr)` gives every panel row an equal share of exactly what the views left behind, and
+   *  `minmax`'s `0` floor removes the automatic minimum size that would otherwise let a panel's own content
+   *  push its track past that share. Below the breakpoint the two views stack and need both their rows, so
+   *  the stylesheet releases the bound there -- and with the height no longer definite the `1fr` tracks
+   *  resolve to their content, which is what a stacked page wants. */
+  box-sizing: border-box;
+  height: calc(100vh - 16px);
+  grid-template-rows: 420px;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  background: var(--graph-explorer-surface);
+  color: var(--graph-explorer-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* The two views share the top row and fill the one column each occupies, so the box each view's frame
+ *  reports is its own column, never the container; every panel below them reads across both columns. The
+ *  frames are the elements `mount` measures, so nothing may inline-size one -- an inline size would win
+ *  over this rule and latch the view to the first size it measured. */
+.graph-explorer-view-2d-frame,
+.graph-explorer-view-3d-frame {
+  grid-column: span 1;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+/* The one sentence an empty document draws spans both columns below the views, so it never takes a view's
+ *  own cell and never pushes a canvas out of the definite top row. */
+.graph-explorer-empty-state {
+  grid-column: 1 / -1;
+}
+
+.graph-explorer-provenance-drawer,
+.graph-explorer-dataset-limit-notice,
+.graph-explorer-lens-controls,
+.graph-explorer-path-controls,
+.graph-explorer-expansion-controls {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.graph-explorer canvas {
+  display: block;
+}
+
+/* Each view's frame holds its canvases and is positioned by the definite top row itself, so the box the
+ * frame reports is the box its canvases are drawn into, and no canvas feeds its own intrinsic size back
+ * into the row. The 2D frame holds one canvas; the 3D frame holds the WebGL canvas and, over it, the
+ * transparent label layer `mount` positions with the very projection the WebGL pass used -- a layer that
+ * never takes a pointer event, because selection belongs to the 2D view's own canvas. */
+.graph-explorer-view-2d-frame,
+.graph-explorer-view-3d-frame {
+  position: relative;
+}
+
+.graph-explorer-view-2d-frame canvas,
+.graph-explorer-view-3d-frame canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.graph-explorer-label-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The one sentence a view that drew nothing puts in that view's place. Both frames' canvases are
+ *  absolutely positioned, so every one of these notices is positioned too -- a static child would be
+ *  painted under them and read as an empty panel, which is the state it exists to explain. It takes only
+ *  the room its own sentence needs and never a pointer event: a view with nothing drawn has nothing to
+ *  select. The three classes are one rule because they are one appearance in one place: the 3D panel with
+ *  no camera preset, the 3D panel an empty camera leaves nothing in, and the 2D panel whose recorded
+ *  positions place no node. */
+.graph-explorer-view-2d-notice,
+.graph-explorer-view-3d-notice,
+.graph-explorer-view-3d-empty-notice {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 4px;
+  background: var(--graph-explorer-surface-raised);
+  color: var(--graph-explorer-text-quiet);
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+/* The one sentence the page shows when the `?snapshot=` value it was asked for was refused and the
+ *  default document was drawn instead. It spans both columns below the views, so a reader sees it without
+ *  it taking either view's own cell or pushing the panels past the fold. Unlike the view notices it is a
+ *  grid item of the mounted scaffold, so it is neither absolutely positioned nor pointer-transparent; its
+ *  text is a fixed sentence the page itself owns, never the refused value echoed back. */
+.graph-explorer-refused-snapshot {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 4px;
+  background: var(--graph-explorer-surface-raised);
+  color: var(--graph-explorer-text-quiet);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* The one refusal the page shows: whatever sentence a failed start-up carried, verbatim. It is the only
+ *  child of the mount container in that state -- `mount` takes its own scaffold back out on any failure --
+ *  so it sits at the top of the page, inside the viewport, with nothing above it to scroll past. Both the
+ *  sentence and the path line below it wrap anywhere rather than widening the page: the path is a
+ *  query-parameter value a caller chose, and an unbroken one several thousand characters long must not
+ *  give the page a horizontal scrollbar. */
+.graph-explorer-error {
+  box-sizing: border-box;
+  margin: 8px;
+  padding: 10px 12px;
+  border: 1px solid #b4232a;
+  border-radius: 4px;
+  background: #fff5f5;
+  color: #7a1418;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.graph-explorer-error-path {
+  margin: 6px 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.graph-explorer-provenance-drawer,
+.graph-explorer-lens-controls,
+.graph-explorer-path-controls,
+.graph-explorer-expansion-controls {
+  padding: 6px 8px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 4px;
+  background: var(--graph-explorer-surface-raised);
+}
+
+/* Every panel is a scroll container of its own, and the `minmax(0, 1fr)` track it sits in is what bounds
+ *  it: the track takes its share of the height the views left, and `overflow-y: auto` keeps every word of
+ *  what the panel carries reachable inside that share. `min-height: 0` is the panel's own contribution to
+ *  the same bound -- an item's automatic minimum size is `min-content` by default, which would let a panel
+ *  push its track past the share the track was given. Nothing is dropped or shortened: the drawer's own
+ *  definition list, the replay's JSON, the expansion's JSON and the dataset-limit sentence all stay exactly
+ *  as `mount` wrote them, and a reader scrolls the panel, never the page. */
+.graph-explorer-provenance-drawer,
+.graph-explorer-dataset-limit-notice,
+.graph-explorer-lens-controls,
+.graph-explorer-path-controls,
+.graph-explorer-expansion-controls {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.graph-explorer-dataset-limit-notice {
+  padding: 6px 8px;
+  color: var(--graph-explorer-text-quiet);
+}
+
+.graph-explorer-dataset-limit-notice:empty {
+  display: none;
+}
+
+.graph-explorer-provenance {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.graph-explorer-provenance-term {
+  color: var(--graph-explorer-text-quiet);
+}
+
+.graph-explorer-provenance-value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.graph-explorer-provenance-quoted {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* One fixed breakpoint, so the layout is a rule rather than a guess: below it the two views stack, the
+ * 2D view first, and every panel keeps its full width. The explicit top-row placement is released and
+ * both stacked view rows are given the same definite height, so each view's frame still reports a box of
+ * its own rather than fighting over row 1 of a one-column grid. */
+@media (max-width: 720px) {
+  .graph-explorer {
+    grid-template-columns: 1fr;
+    grid-template-rows: 420px 420px;
+    /* Two stacked views need both their rows, so the page bound above is released here: the promise it
+     *  holds is the one made for the 1280x800 host, and a narrow host keeps the whole explorer on one
+     *  scrollable page instead of squeezing the views into it. */
+    height: auto;
+  }
+
+  .graph-explorer-view-2d-frame,
+  .graph-explorer-view-3d-frame {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}

@@ -12,6 +12,7 @@
   "scripts": {
     "test": "node --test",
     "bundle": "node scripts/bundle.mjs",
+    "record": "node scripts/bundle.mjs --record",
     "acceptance": "node scripts/print-acceptance.mjs"
   }
 }
