@@ -373,23 +373,18 @@ def _rights_shape_ok(rights_class: object, licence_id: object, rights_statement:
     return not (licence_id in ("cc_by", "cc_by_sa") and not rights_statement)
 
 
-def _resolve_export_head(
-    database: Database, manifestation_id: str, authorisations: Mapping[str, ExportAuthorisation]
-) -> dict[str, object] | None:
-    """The public-exportable facts a citation naming ``manifestation_id`` may actually export under,
-    read fresh from the store every time, never from a citation's own possibly-stale mirror of what a
-    manifestation allowed when the citation was recorded. Two independent routes, either sufficient:
-
-    1. The live head of ``manifestation_id``'s own supersession chain (the registry is append-only, so
-       export permission can change only through a later, superseding admission naming the same bytes),
-       when its own ``sha256`` still matches the cited bytes and its own flag allows export.
-    2. A project-authorised entry of the tracked public-export registry naming this exact manifestation
-       id and the same ``sha256`` the store actually holds under it -- for a manifestation the ordinary
-       admission chain itself never marks exportable.
-
-    Either route still requires the pinned schema's own public-build allowlists (see
-    ``_rights_shape_ok``); ``None`` when neither route succeeds, and the citation naming
-    ``manifestation_id`` must be refused outright."""
+def _live_manifestation_head(database: Database, manifestation_id: str) -> dict[str, object] | None:
+    """The live head of ``manifestation_id``'s own supersession chain together with the head's own
+    facts -- a read-only walk, and never an export decision: whatever the head's export flag or
+    rights reading is, this walk reports it, so a caller asking only "what does the live head say
+    this manifestation's rights are" (the specification producer's protected-span guard) and a
+    caller asking "what may the public build export under" (``_resolve_export_head`` below) read the
+    one walk, never two. A citation may name either live table -- the CDM ``digital_manifestation``
+    row or the registry's ``manifestation_record`` -- and both are append-only and carry their own
+    ``supersedes`` chain, walked identically once the table is known. ``cited_sha256`` carries the
+    bytes of the row the id itself names, so the export decision can compare the head's bytes
+    against the cited ones; ``None`` when neither table holds the id at all -- a dangling
+    manifestation id resolves no head, and no reading of its rights exists."""
     with database.transaction() as cursor:
         table = _find_manifestation_table(cursor, manifestation_id)
         original = _manifestation_facts(cursor, table, manifestation_id) if table is not None else None
@@ -399,17 +394,48 @@ def _resolve_export_head(
             head_id = _live_manifestation_head_id(cursor, table, manifestation_id)
             head = original if head_id == manifestation_id else _manifestation_facts(cursor, table, head_id)
 
-    if original is None:
+    if original is None or head is None:
+        return None
+    return {
+        "manifestation_id": head_id,
+        "cited_sha256": original["sha256"],
+        "sha256": head["sha256"],
+        "public_export_allowed": head["public_export_allowed"],
+        "rights_class": head["rights_class"],
+        "licence_id": head["licence_id"],
+        "rights_statement": head["rights_statement"],
+    }
+
+
+def _resolve_export_head(
+    database: Database, manifestation_id: str, authorisations: Mapping[str, ExportAuthorisation]
+) -> dict[str, object] | None:
+    """The public-exportable facts a citation naming ``manifestation_id`` may actually export under,
+    read fresh from the store every time, never from a citation's own possibly-stale mirror of what a
+    manifestation allowed when the citation was recorded. The supersession walk itself is
+    ``_live_manifestation_head``'s, shared with every other reader of a live head; this function is
+    the export decision over the walk's answer, by two independent routes, either sufficient:
+
+    1. The live head the walk resolved, when its own ``sha256`` still matches the cited bytes and its
+       own flag allows export.
+    2. A project-authorised entry of the tracked public-export registry naming this exact manifestation
+       id and the same ``sha256`` the store actually holds under it -- for a manifestation the ordinary
+       admission chain itself never marks exportable.
+
+    Either route still requires the pinned schema's own public-build allowlists (see
+    ``_rights_shape_ok``); ``None`` when neither route succeeds, and the citation naming
+    ``manifestation_id`` must be refused outright."""
+    head = _live_manifestation_head(database, manifestation_id)
+    if head is None:
         return None
 
     if (
-        head is not None
-        and head["sha256"] == original["sha256"]
+        head["sha256"] == head["cited_sha256"]
         and head["public_export_allowed"]
         and _rights_shape_ok(head["rights_class"], head["licence_id"], head["rights_statement"])
     ):
         return {
-            "manifestation_id": head_id,
+            "manifestation_id": head["manifestation_id"],
             "rights_class": head["rights_class"],
             "licence_id": head["licence_id"],
             "rights_statement": head["rights_statement"],
@@ -418,7 +444,7 @@ def _resolve_export_head(
     entry = authorisations.get(manifestation_id)
     if (
         entry is not None
-        and entry.sha256 == original["sha256"]
+        and entry.sha256 == head["cited_sha256"]
         and _rights_shape_ok(entry.rights_class, entry.licence_id, entry.rights_statement)
     ):
         return {
