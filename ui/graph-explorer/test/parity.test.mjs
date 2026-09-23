@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { isWellFormedSvg, renderSVG } from "graph-explorer/scripts/svg.mjs";
 import { createExplorerController } from "graph-explorer/src/explorer-state.mjs";
+import { createRenderer2D } from "graph-explorer/src/renderer2d.mjs";
 import { render as referenceRaster, drawnEdgeSample, pixelColourAt } from "graph-explorer/src/raster.mjs";
 import {
   EMPTY_EMPHASIS,
@@ -17,6 +18,7 @@ import {
   labelTextFor,
   markForNode,
 } from "graph-explorer/src/marks.mjs";
+import { createFakeContainer } from "./support/fake-dom.mjs";
 
 import { loadGoldenDocument } from "./support/golden.mjs";
 
@@ -288,4 +290,152 @@ test("an untouched frame draws each node's own kind tint, over the dark field, i
       `the raster painted no mark in ${node.id}'s own kind tint`,
     );
   }
+});
+
+// P-6: the audit's second screen-level parity row. A-07 and the tests above pin the *reference*
+// rasteriser against the SVG stills; nothing pinned the renderer a user of the bundle actually gets --
+// `createRenderer2D`, the Canvas2D one -- against that same reference. It shares the projection math and
+// the mark table by import, which is exactly why a drift there would be silent: these tests read both
+// renderings of one scene under one view and require the same viewport, the same marks at the same
+// screen positions and radii, the same label runs, the same drawn edge endpoints and the same answers to
+// the same points. The renderer only ever runs where a `CanvasRenderingContext2D` exists, so the fake
+// DOM's canvas stands in for one here, as it does for `mount` elsewhere in this suite.
+
+/** The Canvas2D renderer's own frame of `scene` under `view`, drawn into the fake DOM's canvas and
+ *  queried through the same renderer object that drew it (its `pick` and `endpointsOf` read the frame
+ *  `draw` just produced, so a query here is a query about what was actually drawn). */
+function canvas2DFrame(scene, view = {}, options = {}) {
+  const { document } = createFakeContainer();
+  const renderer = createRenderer2D(document.createElement("canvas"));
+  const frame = renderer.draw(scene, view, options);
+  return {
+    frame,
+    pick: (x, y) => renderer.pick(x, y),
+    endpointsOf: (edgeId) => renderer.endpointsOf(edgeId),
+  };
+}
+
+/** The sentences in which a Canvas2D frame and a reference raster disagree about one scene under one
+ *  view: viewport, screen positions, radii, label runs and drawn edge endpoints. Empty means the two
+ *  renderings agree on everything either of them records about the frame. */
+function frameDisagreements(scene, label, raster, drawn) {
+  const failures = [];
+  const { frame } = drawn;
+  if (frame.viewport.width !== raster.viewport.width || frame.viewport.height !== raster.viewport.height) {
+    failures.push(
+      `${label}: drew a ${frame.viewport.width}x${frame.viewport.height} viewport where the raster drew ${raster.viewport.width}x${raster.viewport.height}`,
+    );
+  }
+  if (frame.screenPositions.size !== raster.screenPositions.size) {
+    failures.push(
+      `${label}: drew ${frame.screenPositions.size} marks where the raster drew ${raster.screenPositions.size}`,
+    );
+  }
+  for (const [id, position] of raster.screenPositions) {
+    const other = frame.screenPositions.get(id);
+    if (!other || other[0] !== position[0] || other[1] !== position[1]) {
+      failures.push(
+        `${label}: ${id} sits at ${other ? `(${other[0]}, ${other[1]})` : "nowhere"} where the raster put it at (${position[0]}, ${position[1]})`,
+      );
+    }
+  }
+  for (const [id, radius] of raster.nodeRadiusById) {
+    const other = frame.radiusById.get(id);
+    if (other !== radius) {
+      failures.push(`${label}: ${id} is drawn at radius ${other} where the raster drew ${radius}`);
+    }
+  }
+  const rasterRuns = new Map(raster.textRuns.map((run) => [run.nodeId, run]));
+  const drawnRuns = new Map(frame.textRuns.map((run) => [run.nodeId, run]));
+  for (const [nodeId, run] of rasterRuns) {
+    const other = drawnRuns.get(nodeId);
+    if (!other || other.text !== run.text || other.x !== run.x || other.y !== run.y) {
+      failures.push(
+        `${label}: ${nodeId}'s label is drawn ${other ? `at (${other.x}, ${other.y})` : "nowhere"} where the raster drew it at (${run.x}, ${run.y})`,
+      );
+    }
+  }
+  for (const edge of scene.edges) {
+    const rasterEndpoints = raster.endpointsOf(edge.id);
+    const drawnEndpoints = drawn.endpointsOf(edge.id);
+    if (JSON.stringify(drawnEndpoints) !== JSON.stringify(rasterEndpoints)) {
+      failures.push(
+        `${label}: ${edge.id} is drawn from ${drawnEndpoints ? `(${drawnEndpoints[0]}) to (${drawnEndpoints[1]})` : "nowhere"} where the raster drew it from (${rasterEndpoints?.[0]}) to (${rasterEndpoints?.[1]})`,
+      );
+    }
+  }
+  return failures;
+}
+
+test("the Canvas2D renderer and the reference rasteriser draw the same frame of the same scene", async () => {
+  const controller = createExplorerController(await loadGoldenDocument());
+  const scene = controller.scene;
+  const lensId = scene.lensStates.find((lens) => Object.keys(lens.emphasis ?? {}).length > 0)?.lensId;
+  assert.ok(lensId, "the golden scene carries no emphasised lens to compare frames under");
+  controller.compare([lensId]);
+  controller.select("hm.primitive.yijing.trigrams.qian");
+  const emphasis = emphasisFromState(controller.state);
+
+  const views = [
+    ["the default viewport", { mode: "2d" }, {}],
+    ["a viewport of its own", { mode: "2d", viewport: { width: 320, height: 220, padding: 12 } }, {}],
+    ["a lens and a selection", { mode: "2d" }, { activeLensId: lensId, emphasis }],
+  ];
+
+  const failures = [];
+  for (const [label, view, options] of views) {
+    const raster = referenceRaster(scene, view, options);
+    assert.equal(raster.screenPositions.size, scene.nodes.length, `${label}: the 2D projection left a node of the scene undrawn, so the comparison would prove less than it claims`);
+    failures.push(...frameDisagreements(scene, label, raster, canvas2DFrame(scene, view, options)));
+  }
+  assert.equal(failures.length, 0, `the Canvas2D renderer and the reference raster drew different frames: ${failures.slice(0, 3).join(" | ")}`);
+});
+
+test("the Canvas2D renderer resolves the same picks as the reference rasteriser over the same frame", async () => {
+  const scene = createExplorerController(await loadGoldenDocument()).scene;
+  const lensId = scene.lensStates.find((lens) => Object.keys(lens.emphasis ?? {}).length > 0)?.lensId;
+  assert.ok(lensId, "the golden scene carries no emphasised lens to scale radii by");
+  const view = { mode: "2d", viewport: { width: 320, height: 220, padding: 12 } };
+
+  const raster = referenceRaster(scene, view, { activeLensId: lensId });
+  const drawn = canvas2DFrame(scene, view, { activeLensId: lensId });
+
+  // Every point is read off the raster's own drawn geometry -- its centres, its radii, its recorded
+  // edge endpoints -- never recomputed, so a disagreement names something one of the two actually drew.
+  const samples = [];
+  for (const [id, position] of raster.screenPositions) {
+    const [x, y] = position;
+    const radius = raster.nodeRadiusById.get(id);
+    samples.push([x, y, `the centre of ${id}`]);
+    for (let step = 0; step < 8; step += 1) {
+      const angle = (step * Math.PI) / 4;
+      samples.push([x + Math.cos(angle) * (radius - 0.5), y + Math.sin(angle) * (radius - 0.5), `just inside ${id}'s own edge`]);
+      samples.push([x + Math.cos(angle) * (radius + 0.5), y + Math.sin(angle) * (radius + 0.5), `just outside ${id}'s own edge`]);
+    }
+  }
+  for (const edge of scene.edges) {
+    const endpoints = raster.endpointsOf(edge.id);
+    if (!endpoints) continue;
+    samples.push([
+      (endpoints[0][0] + endpoints[1][0]) / 2,
+      (endpoints[0][1] + endpoints[1][1]) / 2,
+      `the midpoint of ${edge.id}`,
+    ]);
+  }
+
+  const disagreements = [];
+  let insideAMark = 0;
+  let outsideEveryMark = 0;
+  for (const [x, y, where] of samples) {
+    const theirs = drawn.pick(x, y);
+    const ours = raster.pick(x, y);
+    if (theirs === null) outsideEveryMark += 1;
+    else insideAMark += 1;
+    if (theirs !== ours) {
+      disagreements.push(`${where} (${x}, ${y}): the Canvas2D renderer picks ${theirs} where the raster picks ${ours}`);
+    }
+  }
+  assert.ok(insideAMark > 0, "no sampled point landed inside any drawn mark, so the pick comparison proved nothing");
+  assert.ok(outsideEveryMark > 0, "no sampled point landed outside every drawn mark, so the pick comparison proved nothing");
+  assert.equal(disagreements.length, 0, `the two renderings resolve the same points differently: ${disagreements.slice(0, 3).join(" | ")}`);
 });

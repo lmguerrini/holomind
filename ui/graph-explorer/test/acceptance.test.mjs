@@ -6,6 +6,7 @@ import { ACCEPTANCE_OUTCOMES } from "graph-explorer/src/vocabularies.mjs";
 import { deriveScene } from "graph-explorer/src/engine.mjs";
 import { render } from "graph-explorer/src/raster.mjs";
 import { loadGoldenDocument } from "./support/golden.mjs";
+import { traceSceneReads, readSurface } from "./support/traced-scene.mjs";
 
 test("all sixteen checks run on the golden snapshot and every outcome is a member of the closed vocabulary", async () => {
   const document = await loadGoldenDocument();
@@ -110,4 +111,64 @@ test("the camera-invariance check compares each family's drawn colour across the
   const outcome = cameraInvarianceOfRelationIdentity(document);
   assert.equal(outcome.outcome, "PASS");
   assert.match(outcome.detail, /drawn colour is the same across all of them/);
+});
+
+// ---------------------------------------------------------------------------
+// P-1 -- what a renderer reads, recorded. A-09 asserts a shape; a read is not a
+// shape. The trace below (test/support/traced-scene.mjs) is the other half of
+// that check, and it lives here in the test tree: nothing in `src/` is wrapped,
+// traced or changed by it.
+// ---------------------------------------------------------------------------
+
+test("a renderer reading a traced scene reads only the fields a renderer is allowed to read, and writes nothing", async () => {
+  const document = await loadGoldenDocument();
+  const scene = deriveScene(document);
+  const trace = traceSceneReads(scene, { label: "reference rasteriser" });
+
+  render(trace.scene, { mode: "2d" });
+  render(trace.scene, { mode: "3d", projection: "perspective" });
+  render(trace.scene, { mode: "3d", projection: "orthographic" });
+  const lensId = scene.lensStates[0]?.lensId;
+  render(trace.scene, { mode: "2d" }, { activeLensId: lensId });
+
+  const outside = trace.violations.map((violation) => violation.detail);
+  assert.equal(
+    outside.length,
+    0,
+    `a renderer of this project read outside its own field allowance ${outside.length} time(s), e.g. ${outside.slice(0, 3).join(" | ")}`,
+  );
+  assert.deepEqual(trace.writes, [], "a renderer wrote to the scene it was handed");
+  // The wrapper hands back the same values: the frame a renderer draws through it is the frame the
+  // scene itself draws, so the trace adds nothing to what is seen.
+  assert.deepEqual(render(trace.scene, { mode: "2d" }).screenPositions, render(scene, { mode: "2d" }).screenPositions);
+  // What the renderers of this project actually ask a scene for stays on the record.
+  assert.ok(readSurface(trace).length > 0, "the renderers read nothing at all: the trace proved nothing");
+});
+
+test("the read trace catches a renderer that reads a field nobody listed, writes to the scene, or reads an epistemic field", async () => {
+  const document = await loadGoldenDocument();
+  const scene = deriveScene(document);
+
+  // A renderer that asks for a field the scene does not carry: it gets `undefined` and carries on, and
+  // nothing in A-09 would ever know. The trace does.
+  const snooping = traceSceneReads(scene, { label: "snooping renderer" });
+  assert.equal(snooping.scene.nodes[0].claim_type, undefined);
+  assert.equal(snooping.violations.length, 1, "reading an unlisted field went unrecorded");
+  assert.match(snooping.violations[0].detail, /scene\.nodes\[0\]\.claim_type/);
+  assert.match(snooping.violations[0].detail, /not one of the fields a snooping renderer may read/);
+
+  // A renderer that edits the scene it was handed.
+  const editing = traceSceneReads(scene, { label: "editing renderer" });
+  editing.scene.nodes[0].position = [0, 0, 0];
+  assert.equal(editing.writes.length, 1, "a write to the scene went unrecorded");
+  assert.match(editing.writes[0].detail, /never edits one/);
+
+  // The case the trace exists for: a scene that does carry an epistemic field, and a renderer that
+  // reads it. A-09's own shape walk catches the field; the trace catches the read.
+  const leaked = structuredClone(scene);
+  leaked.nodes[0].claimType = "CAUSAL";
+  const traced = traceSceneReads(leaked, { label: "renderer" });
+  assert.equal(traced.scene.nodes[0].claimType, "CAUSAL");
+  assert.equal(traced.violations.length, 1);
+  assert.match(traced.violations[0].detail, /scene\.nodes\[0\]\.claimType/);
 });

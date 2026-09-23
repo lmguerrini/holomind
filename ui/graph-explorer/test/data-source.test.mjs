@@ -182,6 +182,50 @@ test("a non-enumerable own key at the document's root is refused by name", async
   await assertRefused(document, /the document carries "__private_note", a key it does not enumerate as its own/);
 });
 
+/** Port P-2, as carried onto this tree. The two pins it arrived with were `test.skip("DEFECT: …")`: on the
+ *  tree they were written against, a document carrying keys outside its own key set -- and one carrying a
+ *  hidden, non-enumerable key -- *loaded*, and the defect was that nothing refused either. The hardening
+ *  has since closed the key sets at every object the pinned schema closes (`src/closed-key-sets.mjs`,
+ *  applied by `validateClosedKeySets` before the engine is reached), so both pins are run here as
+ *  ordinary tests, named for the property that now holds, and nothing is skipped. The tests above already
+ *  pin the refusals route by route against copies of the golden document; what these two add to them is
+ *  the fixture as the port wrote it -- every unlisted key carried at once -- and the one route the
+ *  hardening's own tests do not reach, a hidden key inside a node. */
+
+test("the extra-key fixture is refused for each of the three keys it carries, by the route each sits at", async () => {
+  // The fixture is the golden document plus exactly the keys it names, so peeling them off one at a time
+  // walks the same document down to the golden one: what is refused at each step is refused for the key
+  // still left, and never because of one that has already gone.
+  const fixture = await loadNegativeExtraKeyDocument();
+  await assertRefused(fixture, /the document carries "generator_scratch", a key outside its own closed key set/);
+
+  delete fixture.generator_scratch;
+  await assertRefused(fixture, /semantic\.nodes\[0\] carries "claim_type", a key outside its own closed key set/);
+
+  // The walk is depth-first in the schema's own declaration order, so `semantic` is walked before
+  // `provenance` and names the node's key first; once it is gone, the provenance key is what is left.
+  delete fixture.semantic.nodes[0].claim_type;
+  await assertRefused(fixture, /provenance carries "private_source_url", a key outside its own closed key set/);
+
+  delete fixture.provenance.private_source_url;
+  const loaded = await new StaticGraphDataSource({ document: fixture }).load();
+  assert.deepEqual(loaded, await loadGoldenDocument(), "the fixture, peeled of the keys it names, is no longer the golden document");
+});
+
+test("a hidden, non-enumerable key inside a node is refused by name, though every enumerable route is clean", async () => {
+  // JSON cannot carry a hidden key, so this one is built the way a producer's in-memory object would
+  // carry it: an own property the enumeration of the document's keys never lists.
+  const document = await goldenCopy();
+  Object.defineProperty(document.semantic.nodes[0], "__private_note", {
+    value: { authority: "unrecorded" },
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  assert.deepEqual(Object.keys(document.semantic.nodes[0]).includes("__private_note"), false, "the fixture's key is enumerable");
+  await assertRefused(document, /semantic\.nodes\[0\] carries "__private_note", a key it does not enumerate as its own/);
+});
+
 /** Fields a renderer reads. Every one of these was, before this check, a document that loaded cleanly and
  *  then failed inside `mount`: a raw V8 sentence out of a spread, or a panel that painted nothing at all
  *  and said nothing about it. */
