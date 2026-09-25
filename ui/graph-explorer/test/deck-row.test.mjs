@@ -378,3 +378,74 @@ test("the row is clamped to the room the root leaves, and the views' floor is wh
     explorer.unmount();
   }
 });
+
+/** A node of the golden document's own scene whose neighbourhood the document does not record: expanding it
+ *  opens no layer and invents no neighbour, and the deck states that instead. */
+const NO_NEIGHBOURHOOD_ID = "hm.operator.yijing.transformations.change-line";
+
+/** How tall the notice that states it stands in the deck's own column, from a browser reading of this
+ *  scaffold (46.78px): the deck's panels are all box-sized the same way, so a one-line notice is the same
+ *  band as the omitted-evidence sentence. Recorded so the deck's content really does grow past the row. */
+const NOTICE_BAND_PX = 46.78;
+
+test("a notice the deck raises after the first measurement moves neither frame nor the deck's row", async () => {
+  const { container, fakeDocument } = hosted();
+  const explorer = mount(container, { document: await loadGoldenDocument(), reducedMotion: true });
+  try {
+    const root = container.children[0];
+    const deck = findByClass(container, "graph-explorer-panels");
+    const notice = findByClass(container, "graph-explorer-dataset-limit-notice");
+    const canvas2D = findByClass(container, "graph-explorer-view-2d");
+    const canvas3D = findByClass(container, "graph-explorer-view-3d");
+    assert.ok(root && deck && notice, "the mounted page is missing the root, the deck or the notice panel this check reads");
+    assert.ok(canvas2D && canvas3D, "the mounted page has no view canvases, so the frame check below would be about nothing");
+
+    /** What each frame's view has been sized to, as the elements themselves report it. */
+    const frames = () => [
+      [canvas2D.style.width, canvas2D.style.height],
+      [canvas3D.style.width, canvas3D.style.height],
+    ];
+
+    // The first measurement, in the box the row is measured in.
+    root.clientWidth = ROOT_WIDTH_PX;
+    stateDeck(fakeDocument, deck, root, { contentPx: ARRIVAL_DECK_CONTENT_PX, boxPx: ARRIVAL_DECK_CONTENT_PX, pagePx: ROOT_HEIGHT_PX });
+    const row = writtenPx(root, DECK_ROW_VARIABLE);
+    const sizes = frames();
+    assert.equal(row, ARRIVAL_DECK_CONTENT_PX, "the deck's row is not the height its own panels carry");
+    assert.ok(
+      sizes.every(([width, height]) => /px$/.test(width) && /px$/.test(height)),
+      `the mount sized no view in CSS pixels at all (${JSON.stringify(sizes)}), so this check is about nothing`,
+    );
+    assert.equal(notice.textContent.trim(), "", "the notice panel carries text before anything was expanded");
+
+    // The expansion the document cannot answer. A node of its own scene whose recorded neighbourhood is
+    // empty is not a refusal and not an invented layer: the expansion finds the node and opens nothing, and
+    // the deck says so in the notice panel -- which is a panel of the deck like any other and grows it, well
+    // after the row was measured.
+    const expansion = explorer.expand(NO_NEIGHBOURHOOD_ID);
+    assert.ok(
+      expansion.found && expansion.exhausted && expansion.layer === null && expansion.nodeIds.length === 0,
+      `the fixture's node no longer expands to nothing (${JSON.stringify(expansion)})`,
+    );
+    assert.ok(notice.textContent.trim().length > 0, "the notice panel is still empty after an expansion the document could not answer, so the deck grew by nothing");
+    const noticeContentPx = ARRIVAL_DECK_CONTENT_PX + DECK_GAP_PX + NOTICE_BAND_PX;
+    stateDeck(fakeDocument, deck, root, { contentPx: noticeContentPx, boxPx: ARRIVAL_DECK_CONTENT_PX, pagePx: ROOT_HEIGHT_PX });
+
+    // The row was measured once, in this box, and this is still this box: the notice is part of what the
+    // deck carries and not part of what sizes it, so the deck's own box and the two frames above it stand
+    // exactly where they stood before the expansion.
+    assert.equal(
+      writtenPx(root, DECK_ROW_VARIABLE),
+      row,
+      "a notice raised after the first measurement moved the deck's row, so expanding an unrecorded node re-fits both frames",
+    );
+    assert.equal(writtenPx(root, VIEW_ROW_VARIABLE), ROOT_HEIGHT_PX - ROOT_CHROME_PX - row, "the views' row moved with the notice, so the row the 3D frame is given is not the one the deck's row left");
+    assert.deepEqual(frames(), sizes, "a notice raised after the first measurement resized a view, so the frames above the deck moved with the deck's text");
+    assert.ok(
+      noticeContentPx > writtenPx(root, DECK_ROW_VARIABLE),
+      "the deck does not hold more than its row with the notice up, so this check would prove nothing about what the row leaves out",
+    );
+  } finally {
+    explorer.unmount();
+  }
+});

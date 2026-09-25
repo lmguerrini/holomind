@@ -9,7 +9,7 @@
  *  right; at 1400x1400 it was 786.25x524.16 of a 786.25x969.3 cell (54.1%), leaving a 786x445px band below
  *  it. Those regions are the root's own raised surface showing through -- 7.07% of the root at the first
  *  geometry and 18.26% at the second, past the 5% the composition allows -- and they are the flat bed the
- *  deck's row had just released, which is the defect this round closes.
+ *  deck's row had just released, which is the defect this arrangement closes.
  *
  *  The rule in force asks for no shape at all: `width: 100%` and `height: 100%` of the grid area, stretched
  *  on both axes, with `aspect-ratio: auto`. The frame's box and its cell are then the same box within a
@@ -20,7 +20,7 @@
  *
  *  This file checks the rule twice: textually, against the stylesheet the page ships (`src/explorer.css`, and
  *  the bundled copy under `dist/` the served page actually loads), so that an `aspect-ratio` of `1.5 / 1` --
- *  literal or through the scene's own figure -- fails here; and by arithmetic, on the audited cell boxes at
+ *  literal or through the scene's own figure -- fails here; and by arithmetic, on the recorded cell boxes at
  *  both shipped geometries, so that the box the rule hands the fit is the cell and the withdrawn rule's box
  *  is shown to be short of it by more than the composition allows. */
 
@@ -60,7 +60,7 @@ function declarationIn(block, property) {
   return value;
 }
 
-/** The audited cell boxes: the wide column's first row at the two shipped geometries, read from the page
+/** The recorded cell boxes: the wide column's first row at the two shipped geometries, read from the page
  *  in the browser (root 1264x784 and 1384x1384, columns 523.13/716.88 and 573.75/786.25, rows 341/419 and
  *  969/391). The frame's box is compared against these, so a rule that hands the fit a different box is
  *  read here as the band it leaves. */
@@ -119,10 +119,6 @@ test("the shipped stylesheet gives the 3D frame its whole cell and no shape of i
       "auto",
       `${sheet.name}: the 3D frame asks for a shape of its own (${declarations.aspectRatio}), so it is a box standing inside its cell rather than the cell itself`,
     );
-    assert.ok(
-      !/^[\d.]/.test(String(declarations.aspectRatio)) && declarations.aspectRatio !== "var(--graph-explorer-scene-aspect)",
-      `${sheet.name}: the 3D frame's aspect-ratio resolves to a ratio (${declarations.aspectRatio}), which cannot fill a cell of another shape`,
-    );
     assert.equal(declarations.width, "100%", `${sheet.name}: the 3D frame's width is not its column's`);
     assert.equal(declarations.height, "100%", `${sheet.name}: the 3D frame's height is not its row's, so the room the deck's row released stands unpainted`);
     assert.equal(declarations.minHeight, "0", `${sheet.name}: the 3D frame cannot shrink below its own canvas, so a canvas can size the row the deck lives beside`);
@@ -149,11 +145,15 @@ test("the frame's box is the cell at both shipped geometries, and the shape it u
   const css = withoutComments(await readFile(packagePath("src", "explorer.css"), "utf8"));
   const declarations = declarationsOf(frameRuleOf(css));
 
+  // A consistency check on the arithmetic below rather than a check of the stylesheet: `frameBoxUnder` hands
+  // a frame that asks for no shape the cell itself, so the two boxes are the same by construction. What the
+  // declarations say is pinned textually in the test above, against the shipped stylesheet and the bundled
+  // copy of it.
   for (const { geometry, cell, root } of CELLS) {
     const box = frameBoxUnder(declarations, cell);
     assert.ok(
       Math.abs(box.w - cell.w) <= 1 && Math.abs(box.h - cell.h) <= 1,
-      `at ${geometry} the frame is ${box.w}x${box.h} in a ${cell.w}x${cell.h} cell, so the pane does not fill the room the grid gave it`,
+      `the model no longer hands a frame that asks for no shape the whole cell at ${geometry} (${box.w}x${box.h} in a ${cell.w}x${cell.h} cell)`,
     );
 
     // The counterfactual the rule is stated against: the box the withdrawn width derivation hands the fit,

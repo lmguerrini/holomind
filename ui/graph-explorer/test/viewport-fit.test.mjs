@@ -54,6 +54,16 @@ const ARRIVAL_DECK_CONTENT_PX = new Map([
   [1400, 391],
 ]);
 
+/** The page's own box and the room the two rows are divided out of, at each shipped geometry, from the same
+ *  browser reading: 784px of page and 760px of room at 1280x800, 1384px and 1360px at 1400x1400. The room is
+ *  the page less the grid's own gap and padding, and both figures are recorded here as the plain pixel
+ *  numbers a browser lays out -- so the model below is checked against the page, not against its own
+ *  arithmetic. */
+const PAGE_AND_ROOM_PX = new Map([
+  [800, { page: 784, room: 760 }],
+  [1400, { page: 1384, room: 1360 }],
+]);
+
 /** The stylesheet without its prose: this file's subject is what the declarations say, and a comment
  *  quoting a declaration (as this stylesheet's own do) is not one. */
 function withoutComments(css) {
@@ -393,7 +403,18 @@ test("at a 1280x800 host each view fits the column it occupies, the page bound h
   // is exactly what the deck's row left. The deck's box is therefore the content it carries -- which is the
   // arrival promise, and the one thing a share of the page could not give it.
   const { page, room, deckRow, frame2DHeight: frame2DRow } = resolvedRows(geometry, viewport);
-  assert.ok(Math.abs(room + geometry.gap + 2 * geometry.padding - page) < 1e-9, "the room the rows are divided out of is not the page less its own chrome");
+  // The page and the room against the pixel figures a browser lays out at this geometry, not against each
+  // other: the model derives the room from the page, so comparing the two would only restate that line.
+  const pageAndRoom = PAGE_AND_ROOM_PX.get(viewport.height);
+  assert.ok(pageAndRoom, `no browser reading of the page's own box at ${viewport.height}px`);
+  assert.ok(
+    Math.abs(page - pageAndRoom.page) < 1e-9,
+    `the page's own box is ${page}px, not the ${pageAndRoom.page}px a browser lays out at ${viewport.height}px`,
+  );
+  assert.ok(
+    Math.abs(room - pageAndRoom.room) < 1e-9,
+    `the room the rows are divided out of is ${room}px, not the ${pageAndRoom.room}px a browser lays out at ${viewport.height}px`,
+  );
   assert.ok(
     Math.abs(viewRowHeight + deckRow - room) < 1e-9,
     `the two rows sum to ${(viewRowHeight + deckRow).toFixed(1)}px inside a ${room.toFixed(1)}px room, so one of them is not what the other left`,
@@ -519,7 +540,10 @@ test("after the host itself is resized the drawn canvases follow the new host bo
   assert.ok(Math.floor(viewRowHeight) !== Math.floor(before.viewRowHeight), "the resize model changed no row height: the check below would prove nothing about the height the row introduced");
   assert.ok(Math.floor(frame2DHeight) !== Math.floor(before.frame2DHeight), "the resize model changed no 2D frame height: the check below would prove nothing about the height the row introduced");
   assert.ok(Math.floor(frame3DWidth) !== Math.floor(before.frame3DWidth), "the resize model changed no 3D frame box: the check below would prove nothing about the shape it asks for");
-  assert.equal(page, hostViewport.height - 2 * BODY_MARGIN_PX, "the page is no longer the viewport less the body margins");
+  // The page at the resized host, as a literal: 984px is the 1000px viewport less the two 8px body margins
+  // the fixture states, recorded here so this is checked against the page rather than against the model's own
+  // subtraction of the constants that produced it.
+  assert.equal(page, 984, "the page is no longer the viewport less the user-agent's own body margins");
   assert.equal(canvas2D.style.width, `${Math.floor(narrowColumn)}px`, "the 2D canvas kept the size it latched at mount");
   assert.equal(canvas2D.width, Math.floor(narrowColumn), "the 2D canvas's backing store did not follow the new host box");
   assert.equal(canvas2D.style.height, `${Math.floor(frame2DHeight)}px`, "the 2D canvas did not follow the two rows its frame spans");
@@ -539,6 +563,11 @@ test("after the host itself is resized the drawn canvases follow the new host bo
   // And the arrival promise survives the resize as well: the deck's row at the new page height is still at
   // least the legend's own extent, so a reader who resizes the page never scrolls the legend out of the
   // deck's first screen.
+  // The row the resized host gives the deck, as the literal the fake host's own content figure is: this
+  // host lays out no text, so the deck still carries the 419px it carried at 1280x800, and the clamp does
+  // not bind in a 1000px page. Pinned as a number so the floor below is a comparison against a figure the
+  // model produced rather than against the constant it was handed.
+  assert.equal(rowsOf().deckRow, 419, "the resized host gave the deck a row other than the content its own host reports");
   assert.ok(
     rowsOf().deckRow >= LEGEND_BAND_PX,
     `after the resize the deck's row is ${rowsOf().deckRow.toFixed(1)}px against the legend's own ${LEGEND_BAND_PX}px`,

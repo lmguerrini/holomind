@@ -12,8 +12,13 @@
  *    disc, and reachable by a leader that crosses no disc -- wins. Nothing else is tried and nothing else
  *    is invented.
  *  - *What if nothing is free?* The label is elided one character at a time, from its own recorded text
- *    down to `LABEL_MIN_CHARS`, and the whole ladder is tried again at each length. A label that still
- *    cannot be placed at its shortest is placed at the position that collides least and carries both the
+ *    down to `LABEL_MIN_CHARS`, and the whole ladder is tried again at each length. A cluster's name whose
+ *    ladder is full at every length is not seated on a plate already down: it is offered the same ladder
+ *    stepping outward from its enclosure, ring by ring, until it reaches clear canvas. A cluster is
+ *    enclosed in the marks of its own members, so the rows it has to be named in are the rows those
+ *    members' labels and discs have already taken -- and the outward rings are the room the frame still has
+ *    for it. A label that still cannot be placed at its shortest, in the enclosure's own rows or out past
+ *    them, is placed at the position that collides least and carries both the
  *    count of what it collides with (`overlaps`) and the identity of each thing (`overlapPartners` -- the
  *    document's own node or cluster id), so the failure is reported rather than hidden, and a caller can
  *    *name* the pair it could not separate rather than only count it.
@@ -82,6 +87,15 @@ export const LABEL_RING_STEP_PX = 14;
  *  "no label overlaps another" true of what a reader sees rather than of what the arithmetic says. */
 export const LABEL_SEPARATION_PX = 1;
 export const LABEL_DISC_CLEARANCE_PX = 0.5;
+
+/** How many rings out a cluster's own name is offered before it is elided again, where the enclosure's own
+ *  three rows above and three below are the first three rings. An enclosure's own rows are a small
+ *  neighbourhood: a name whose cluster sits in a crowded corner can have every one of them taken by the
+ *  marks of the very nodes the enclosure was drawn around, and a ladder that stops there seats the name on
+ *  a plate already down while the rest of the frame stands empty. Twelve rings of one label gap is far
+ *  enough to reach clear canvas from any corner of a phone-sized frame, and still near enough that the name
+ *  reads as belonging to the enclosure it sits beside. */
+export const CLUSTER_LABEL_RING_STEPS = 12;
 
 function finitePoint(position) {
   return Array.isArray(position) && Number.isFinite(position[0]) && Number.isFinite(position[1]);
@@ -415,7 +429,10 @@ function enclosureFor(cluster, options) {
  *
  *  The rows below the first are what keep a name on a cluster the frame has no room above -- an enclosure
  *  whose top edge is near the top of the canvas. Without them such a cluster is enclosed and nameless, which
- *  is a label silently dropped rather than a label elided, and nothing about the frame would say so. */
+ *  is a label silently dropped rather than a label elided, and nothing about the frame would say so.
+ *
+ *  This is the enclosure's own neighbourhood and not the whole ladder: a name every one of these positions
+ *  is taken for goes on to `outerClusterLabelCandidates`, which keeps stepping outward from the same box. */
 function clusterLabelCandidates(box, plateWidth, fontPx, pixelRatio) {
   const gap = fontPx + CLUSTER_LABEL_GAP_PX * pixelRatio;
   const plateHeight = fontPx + 2 * LABEL_PLATE_PADDING_Y_PX * pixelRatio;
@@ -430,9 +447,37 @@ function clusterLabelCandidates(box, plateWidth, fontPx, pixelRatio) {
   return candidates;
 }
 
+/** The rows a cluster's name is offered once every one of the enclosure's own candidates is taken: the same
+ *  ladder, stepping outward one ring at a time, the rows above and below the enclosure as before.
+ *
+ *  The columns are the enclosure's own horizontal fractions *without* the clamp `clusterLabelCandidates`
+ *  applies to them. That clamp holds the name inside the enclosure's own span -- `last` is never left of
+ *  `box.x` -- which is right for a plate that fits the span and collapses for one that does not: a plate
+ *  wider than its enclosure has `box.width - plateWidth` negative, so all five of its columns come out on
+ *  the enclosure's left edge and its whole ladder is seven rows at one x. Stepping outward without the
+ *  clamp lets such a name hang over the enclosure's left edge as well as its right, which is the direction
+ *  a name wider than the thing it names has to go. */
+function outerClusterLabelCandidates(box, plateWidth, fontPx, pixelRatio) {
+  const gap = fontPx + CLUSTER_LABEL_GAP_PX * pixelRatio;
+  const plateHeight = fontPx + 2 * LABEL_PLATE_PADDING_Y_PX * pixelRatio;
+  const span = box.width - plateWidth;
+  const lefts = [box.x, box.x + span / 2, box.x + span, box.x + span / 4, box.x + (3 * span) / 4];
+  const candidates = [];
+  for (let ring = 3; ring <= CLUSTER_LABEL_RING_STEPS; ring += 1) {
+    const tops = [box.y - ring * gap - plateHeight, box.y + box.height + ring * gap];
+    for (const top of tops) for (const left of lefts) candidates.push([left, top]);
+  }
+  return candidates;
+}
+
 /** How many positions a cluster's own full name has left that are clear of every disc and of every plate
- *  already down. The measure of how hard that name is to seat: zero means the ladder will have to elide it
- *  or collide it wherever it goes, and a large number means it can wait. */
+ *  already down. The measure of how hard that name is to seat: zero means its own neighbourhood is full --
+ *  the name will have to be shortened, or step outward past the enclosure, before it can be seated -- and a
+ *  large number means it can wait.
+ *
+ *  This counts the enclosure's own candidates only, and deliberately: it is what orders the turns, and
+ *  counting the outward rings here would change that order for every frame, including the frames that are
+ *  already separated. The outward rings are room, not precedence. */
 function freeCandidatesFor(enclosure, { frame, fontPx, pixelRatio, discs, placed }) {
   const size = plateSizeFor(enclosure.label, fontPx, pixelRatio, frame.measure);
   let free = 0;
@@ -551,7 +596,6 @@ export function planClusters(scene, options = {}) {
     }
     const baseline = textPlacementIn(placement.box, fontPx);
     placed.push({ kind: CLUSTER_NAME_KIND, id: enclosure.clusterId, box: placement.box });
-    for (const partner of placement.partners) overlaps.push({ from: { kind: CLUSTER_NAME_KIND, id: enclosure.clusterId }, to: partner });
     runs.push({
       clusterId: enclosure.clusterId,
       text: placement.text,
@@ -570,9 +614,45 @@ export function planClusters(scene, options = {}) {
       outlineWidthPx: enclosure.widthPx,
     });
   }
+
+  // A name seated where it collides least is the fallback, not the preference, and it is worth one more
+  // search before it stands: the positions a cluster's name is offered are its own members' -- a cluster is
+  // enclosed in the marks of its members, and those marks' labels and discs are exactly what fills the
+  // neighbourhood -- so a name that meets a full ladder usually has clear canvas somewhere further out. Each
+  // plate the fallback had to seat on something is offered the same ladder stepping outward from its
+  // enclosure, ring by ring, against the plan as it now stands, and takes the first position out there that
+  // is free of every plate and every mark.
+  //
+  // Nothing that was already clear moves for this: only a plate that landed on another is re-seated, and
+  // only into room the whole plan agrees is empty -- so a frame that separates all its names already seats
+  // every one of them exactly as it did, and the outward rings are never reached. A name with nothing free
+  // out there either keeps its fallback placement and its count, and is reported as before.
+  for (const run of runs) {
+    if (run.overlaps === 0) continue;
+    const enclosure = enclosures.find((entry) => entry.clusterId === run.clusterId);
+    const others = placed.filter((entry) => !(entry.kind === CLUSTER_NAME_KIND && entry.id === run.clusterId));
+    for (const [left, top] of outerClusterLabelCandidates(enclosure.box, run.plate.width, fontPx, pixelRatio)) {
+      const box = { x: left, y: top, width: run.plate.width, height: run.plate.height };
+      if (!boxIsInsideFrame(box, frame)) continue;
+      if (collisionsWith(box, null, null, discs, others, pixelRatio).length > 0) continue;
+      // The plate is moved in place, so the entry this run put down and the run itself keep sharing one box.
+      run.plate.x = box.x;
+      run.plate.y = box.y;
+      const baseline = textPlacementIn(run.plate, fontPx);
+      run.x = baseline.x;
+      run.y = baseline.y;
+      run.overlaps = 0;
+      run.overlapPartners = [];
+      break;
+    }
+  }
+
   // `dropped` is the same account the node labels keep, and `overlaps` the same account of the pairs this
-  // frame could not separate: a cluster's name the frame could not hold, and the names it had to seat on
-  // something else.
+  // frame could not separate: read off the runs, so a pair the pass above separated is no longer reported
+  // and a pair it could not separate still is -- the account cannot disagree with the plates it describes.
+  for (const run of runs) {
+    for (const partner of run.overlapPartners) overlaps.push({ from: { kind: CLUSTER_NAME_KIND, id: run.clusterId }, to: partner });
+  }
   return { clusterRuns: runs, enclosures, dropped, overlaps };
 }
 

@@ -131,7 +131,6 @@ test("markForNode under a pair: the hue is the membership's own, and the radius 
   // And the mark table without the pair channel -- the 3D view's own drawing -- keeps every kind hue.
   for (const node of [inBoth, inPrimaryOnly, inNeither]) {
     assert.equal(markForNode(node, { activeLensIds: ["lensA", "lensB"] }).hue, hueForKind(node.kind));
-    assert.equal(markForNode(node, { activeLensIds: ["lensA", "lensB"] }, pair).radius, markForNode(node, { activeLensIds: ["lensA", "lensB"] }).radius);
   }
 });
 

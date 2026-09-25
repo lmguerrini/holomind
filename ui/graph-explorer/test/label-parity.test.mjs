@@ -36,9 +36,12 @@ import { loadGoldenDocument } from "./support/golden.mjs";
 /** The two frames this file draws into, of deliberately different aspect so the two ladders make
  *  different elision decisions: the 2D pane the narrower column the page gives it, the 3D pane the wider
  *  one, as the shipped stylesheet lays them out at a 1280x800 host. */
+/** The padding is the literal the parity claim below was measured with, not the module's own constant: the
+ *  check at the end of this file compares this figure against `VIEWPORT_PADDING_CSS_PX`, and a view built
+ *  from the constant would make that comparison a restatement of this line. */
 const VIEW_2D = Object.freeze({
   mode: "2d",
-  viewport: { width: 523, height: 437, padding: VIEWPORT_PADDING_CSS_PX },
+  viewport: { width: 523, height: 437, padding: 32 },
 });
 const VIEW_3D = Object.freeze({ mode: "3d", projection: "perspective", viewport: { width: 717, height: 437 } });
 
@@ -158,8 +161,11 @@ test("the mount's own 2D padding is the padding the parity claim was measured wi
   // the page's claim while VIEW_2D carries the mount's own number. This pins the two together: if the
   // mount's padding moves, this file's view must move with it or the parity it checks is a different
   // parity from the page's.
-  assert.ok(Number.isInteger(VIEWPORT_PADDING_CSS_PX) && VIEWPORT_PADDING_CSS_PX > 0);
-  assert.equal(VIEW_2D.viewport.padding, VIEWPORT_PADDING_CSS_PX);
+  assert.equal(
+    VIEW_2D.viewport.padding,
+    VIEWPORT_PADDING_CSS_PX,
+    "the mount's viewport padding has moved away from the figure this file's views are drawn with, so the parity checked above is not the page's",
+  );
   // And the frozen 2D projection honours it: the same scene, projected with and without the padding,
   // places at least one node at a different point -- the padding is live, not decorative.
   const scene = createExplorerController(await loadGoldenDocument()).scene;

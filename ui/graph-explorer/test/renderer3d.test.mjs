@@ -202,7 +202,7 @@ test("the renderer draws the document's own preset through the viewport fit, mov
     "the draw recomputed a node's recorded position",
   );
 
-  // And the framed scene is what the frame is measured on, so the audit's complaint -- a small cloud in the
+  // And the framed scene is what the frame is measured on, so the recorded complaint -- a small cloud in the
   // middle of the panel -- is answered by the very positions the draw reported.
   const usage = frameUsageOf(screenPositions, viewport);
   assert.ok(

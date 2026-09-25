@@ -66,13 +66,19 @@ const ARRIVAL_DECK_CONTENT_PX = new Map([
   [800, 419],
   [1400, 391],
 ]);
-/** How much shorter than its content the deck's row was left by the share-of-the-page rule this one
- *  replaces, at each shipped geometry -- the residue the round before this one measured (313.59px and
- *  380px of row against the content above). Kept here as the floor the new row has to clear: a row that
- *  came out at or below the old one would leave the same panels below the fold. */
-const SHARE_ROW_PX = new Map([
-  [800, 313.59],
-  [1400, 380],
+/** The boxes the stylesheet's grid cuts out of that page at each shipped geometry, from the same browser
+ *  reading of this exact scaffold: the page's own box (784px and 1384px), the room the two rows are divided
+ *  out of (760px and 1360px), the two columns the views' tracks resolve to (523.125 / 716.875 and 573.75 /
+ *  786.25), the views' row the deck's own row left (341px and 969px), the 2D frame's two-row height (768px
+ *  and 1368px) and the drawer's cap (the deck's row less the stylesheet's own 76px allowance: 343px and
+ *  315px).
+ *
+ *  One hand-recorded number per shipped geometry, and every one of them is compared against the model below
+ *  rather than against a term the model derived it from: a check whose expected side is the same expression
+ *  as its actual side proves only that the module is self-consistent. */
+const HOST_BOX_PX = new Map([
+  [800, { page: 784, room: 760, column2D: 523.125, column3D: 716.875, viewRow: 341, frame2DHeight: 768, drawerMax: 343 }],
+  [1400, { page: 1384, room: 1360, column2D: 573.75, column3D: 786.25, viewRow: 969, frame2DHeight: 1368, drawerMax: 315 }],
 ]);
 /** The legend's own band, from the same reading: the one panel a reader must not have to scroll for, and
  *  therefore the floor the deck's own row has to clear. */
@@ -470,7 +476,7 @@ test("the root's height is the page and the panel column's row is the deck's own
   // are the ones the grid cut, so the frame's box and its cell are the same box at every geometry and no
   // room is left in the pane for the bare-region measurement to read. The fit is uniform, so a cell that is
   // not the drawing's own proportion letterboxes the drawing *inside* the pane; sizing the frame to the
-  // drawing's shape instead is the arrangement this round withdrew -- it cannot fill the cell it is laid in,
+  // drawing's shape instead is the arrangement withdrawn here -- it cannot fill the cell it is laid in,
   // and the room it left was the flat band (7.07% of the root at 1280x800, 18.26% at 1400x1400). `min-height:
   // 0` and `max-height: 100%` keep the frame from being sized by its own canvas in either direction -- a
   // canvas that fed its intrinsic size back into the row would move the deck's own row -- and the stretch on
@@ -568,36 +574,43 @@ test("the root's height is the page and the panel column's row is the deck's own
       viewport,
     );
     const arrivalContent = ARRIVAL_DECK_CONTENT_PX.get(height);
-    assert.equal(page, height - 16, `${name}: the root's box is not the viewport less the body margins`);
-    assert.ok(height - BODY_MARGIN_PX - page <= 16, `${name}: more than 16px of the viewport stands empty below the root`);
+    const host = HOST_BOX_PX.get(height);
+    assert.ok(host, `${name}: no browser reading of this geometry's boxes`);
+    /** Close enough for the fractional columns, whose model shares a 1240px content box by weight. */
+    const same = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-9, `${name}: ${what} (${actual} against the ${expected} a browser lays out)`);
+
+    // The page and the room, against the figures a browser lays out at this geometry rather than against
+    // the model's own subtraction of the constants that produce them.
+    same(page, host.page, "the root's box is not the page a browser lays out here");
+    same(rows, host.room, "the room the two rows are divided out of is not the page less its own chrome");
+    same(column2D, host.column2D, "the 2D view's column is not the narrow column a browser resolves");
+    same(column3D, host.column3D, "the 3D view's column is not the wide column a browser resolves");
     assert.ok(viewRow > 0, `${name}: the deck's own row leaves the views' row nothing`);
     assert.ok(frame2DHeight > viewRow, `${name}: the 2D frame is not the taller of the two, so the height the 3D frame cannot use was not spent on it`);
     assert.ok(column2D < column3D, `${name}: the 3D column is not the wider of the two, so its uniform fit is measured against the wrong dimension`);
 
-    // The row the deck gets is the deck's own content -- the whole of it, which is the outcome the round is
-    // stated in: at 1280x800 the four control panels and the legend are 419px and the row is 419px, so
-    // every one of them is inside the deck's box on arrival and nothing is below a fold. It is also
-    // strictly above the share-of-the-page row this replaces (313.59px and 380px), which is the residue
-    // that arrangement left below the fold; and it is above the legend's own 50.8px, the one panel a reader
-    // must not have to scroll for. The box is never *larger* than the content either, because the clamp in
-    // `mount` is taken against the deck's measured content: the row cannot reserve room its panels do not
-    // fill, which was the second defect of the budget this round's rule follows.
-    assert.equal(deckRow, arrivalContent, `${name}: the row the model divides the page by is not the deck's own arrival content`);
-    assert.ok(
-      deckRow > SHARE_ROW_PX.get(height),
-      `${name}: the deck's row is ${deckRow}px, at or under the ${SHARE_ROW_PX.get(height)}px share-of-the-page row this rule replaces, so the panels that stood below the fold still do`,
-    );
+    // The row the deck gets, and the frame boxes that row leaves, in the terms the outcome is stated in: at
+    // 1280x800 the four control panels and the legend are 419px and the row is 419px, so every one of them
+    // is inside the deck's box on arrival and nothing is below a fold; the row is never *larger* than the
+    // content either, because the clamp in `mount` is taken against the deck's measured content, so it
+    // cannot reserve room its panels do not fill.
+    //
+    // The model takes the row as the measured content it is -- `ARRIVAL_DECK_CONTENT_PX`, the browser's own
+    // reading -- and the checks below are the boxes that row produces against the browser's own boxes: the
+    // views' row it leaves, the 2D frame's two-row height and the drawer's cap, which is the row less the
+    // allowance the stylesheet takes off it. Comparing the row back against the constant the model was
+    // handed, or against the other recorded constants, would restate the fixture rather than test the rule.
+    same(deckRow, ARRIVAL_DECK_CONTENT_PX.get(height), "the model no longer divides the page by the deck's own measured arrival content");
+    same(viewRow, host.viewRow, "the views' row is not what a browser has left of the page above the deck");
+    same(frame2DHeight, host.frame2DHeight, "the 2D frame's two-row height is not what a browser lays out");
     assert.ok(deckRow >= LEGEND_BAND_PX, `${name}: the deck's row is ${deckRow.toFixed(1)}px against the ${LEGEND_BAND_PX}px legend, so the legend is below the fold on arrival`);
-    assert.ok(deckRow <= arrivalContent, `${name}: the deck's row is ${deckRow.toFixed(1)}px against ${arrivalContent}px of arrival panels, so ${(deckRow - arrivalContent).toFixed(1)}px of the page is reserved for panels that do not fill it`);
 
     // The frames' boxes, from the row above: the 3D frame *is* the cell the grid cuts -- its two dimensions
     // are the wide column's and the views' row's -- so the pane is painted to the edges of the room the
-    // deck's row released and none of that room stands as a band of the root. Sizing the frame to the
-    // drawing's own proportion instead is the arrangement this round withdrew: 511.5px of a 716.88px cell
-    // at 1280x800 and 524.16px of a 969.3px one at 1400x1400, 7.07% and 18.26% of the root left bare. The
-    // 2D frame is the taller of the two boxes, spanning both rows.
-    assert.equal(frame3DWidth, column3D, `${name}: the 3D frame's width is not the wide column's, so the frame stands inside its cell rather than being it`);
-    assert.equal(frame3DHeight, viewRow, `${name}: the 3D frame's height is not the views' row's, so the room the deck's row released stands unpainted below the pane`);
+    // deck's row released and none of that room stands as a band of the root. The 2D frame is the taller of
+    // the two boxes, spanning both rows.
+    same(frame3DWidth, host.column3D, "the 3D frame's width is not the wide column's, so the frame stands inside its cell rather than being it");
+    same(frame3DHeight, host.viewRow, "the 3D frame's height is not the views' row's, so the room the deck's row released stands unpainted below the pane");
     assert.ok(frame3DHeight < frame2DHeight, `${name}: the 3D frame is not shorter than the 2D frame that spans both rows`);
 
     // The bare-page reading, the shape the outcome is stated in: the root's own area, less what the two
@@ -618,6 +631,7 @@ test("the root's height is the page and the panel column's row is the deck's own
     // out, so the legend and the drawer stand whole inside the deck at rest -- and large enough to read a
     // term and its value in, with the rest of the list reached by scrolling the drawer itself.
     const drawerMax = deckRow - composition.drawerMax.offsetPx;
+    same(drawerMax, host.drawerMax, "the drawer's cap is not the deck's row less the allowance a browser lays out");
     assert.ok(
       drawerMax >= MIN_READABLE_DRAWER_PX,
       `${name}: the drawer's cap is ${drawerMax.toFixed(1)}px, under the ${MIN_READABLE_DRAWER_PX}px a reader needs to read a term in`,
@@ -681,7 +695,29 @@ test("the root's height is the page and the panel column's row is the deck's own
   const media = css.slice(css.indexOf("@media (max-width: 720px)"));
   assert.match(media, /\.graph-explorer\s*\{[^}]*height:\s*auto;/, "the narrow layout no longer releases the page bound it stacks both views inside");
   assert.match(media, /\.graph-explorer\s*\{[^}]*max-height:\s*none;/, "the narrow layout still bounds the page it has to scroll");
+
+  // The single declared column, and every child laid in it. This is the rule a host with nothing drawn
+  // turns on, so it is pinned here rather than left to a browser: a child left at `grid-column: 2` in a
+  // one-column grid does not sit in a second column, it *makes* one -- a grid with an item in column 2 has
+  // two tracks, and the implicit one takes the room its item needs while the declared `1fr` beside it
+  // resolves to zero. The frames span `1 / -1` of the two tracks the grid then has, so they are laid out
+  // across a zero-width first track: both canvases keep the browser's own default box, nothing is drawn in
+  // either, and the page reads as an explorer that failed to load. The deck is the item that made that
+  // second track, so its placement is pinned here beside the row it takes -- the third row of a page that
+  // sizes its own rows is an `auto` row, not the definite one the bounded desktop layout gives it.
+  assert.match(media, /\.graph-explorer\s*\{[^}]*grid-template-columns:\s*1fr;/, "the narrow layout no longer declares the single column its children are laid in");
+  assert.match(
+    media,
+    /\.graph-explorer-panels\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;/,
+    "the deck is not placed in the narrow layout's single declared column, so it makes an implicit second one beside it, the declared 1fr collapses to zero width and both frames are laid out across nothing",
+  );
+  assert.match(media, /\.graph-explorer-panels\s*\{[^}]*grid-row:\s*auto;/, "the deck keeps a definite row in a page that sizes its own rows, so the two views above it are not the page's first two rows");
   assert.match(media, /\.graph-explorer-panels\s*\{[^}]*overflow:\s*visible;/, "the narrow layout still scrolls the deck inside a page that is already scrolling");
+  assert.match(
+    media,
+    /\.graph-explorer-view-2d-frame,\s*\n\s*\.graph-explorer-view-3d-frame\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*height:\s*100%;/,
+    "the two frames are not both laid in the single declared column at the full height of their own row, so a stacked view has no box of its own to be drawn into",
+  );
   assert.match(media, /\.graph-explorer-provenance-drawer[\s\S]{0,120}?max-height:\s*none;/, "the narrow layout still caps the drawer inside a page that is already scrolling");
   assert.match(
     media,
@@ -695,7 +731,9 @@ test("each view is drawn into the box its own frame reports, and the two frames 
   const composition = compositionOf(css);
   const viewport = { width: 1280, height: 800 };
   const { rows, column2D, frame2DHeight, frame3DWidth, frame3DHeight, deckRow, viewRow, page } = geometryAt(composition, viewport);
-  assert.equal(page, viewport.height - 16);
+  // The page at this host as the literal a browser lays out -- 800px less the two 8px body margins -- so
+  // this is compared against the page rather than against the model's own subtraction of the constants.
+  assert.equal(page, HOST_BOX_PX.get(viewport.height).page, "the root's box is not the page a browser lays out at 1280x800");
 
   // The two boxes a browser lays the views out in at this host: the 2D frame its own column across both
   // rows, the 3D frame the wide column's first row -- the cell itself, wider than the 2D column and much

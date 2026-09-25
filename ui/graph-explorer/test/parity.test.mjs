@@ -500,7 +500,7 @@ test("an untouched frame draws each node's own kind tint, over the dark field, i
   }
 });
 
-// P-6: the audit's second screen-level parity row. A-07 and the tests above pin the *reference*
+// P-6: the second screen-level parity row of the acceptance evidence. A-07 and the tests above pin the *reference*
 // rasteriser against the SVG stills; nothing pinned the renderer a user of the bundle actually gets --
 // `createRenderer2D`, the Canvas2D one -- against that same reference. It shares the projection math and
 // the mark table by import, which is exactly why a drift there would be silent: these tests read both

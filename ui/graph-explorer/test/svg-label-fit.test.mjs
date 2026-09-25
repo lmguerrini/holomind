@@ -9,7 +9,7 @@
  *  extent is a fact about the markup rather than a hope about the font.
  *
  *  Node has no font engine, so the check models the ink with the one number a font stack would give a wide
- *  capital (`WIDE_GLYPH_ADVANCE_EM`, the audit's own 0.95 em) and reads the still's own account of how far
+ *  capital (`WIDE_GLYPH_ADVANCE_EM`, the 0.95 em this suite records) and reads the still's own account of how far
  *  the run advances: where the markup declares one, that is the ink's extent; where it does not, the font's
  *  own advance is. That single assumption is what makes the check able to fail -- and the wide-glyph
  *  fixture below is shown to be one the unchecked markup would have failed. */
@@ -22,7 +22,8 @@ import { createExplorerController } from "graph-explorer/src/explorer-state.mjs"
 
 import { loadGoldenDocument } from "./support/golden.mjs";
 
-/** The label the adversarial fixture carries: ten wide capitals, the audit's own failing case. */
+/** The label the adversarial fixture carries: ten wide capitals, the failing case the ratio table is
+ *  checked against. */
 const WIDE_LABEL = "W".repeat(10);
 
 /** The advance a common system stack gives a wide capital, as a fraction of the font size -- `W` and `M`
@@ -132,7 +133,7 @@ test("a run of wide glyphs is pinned to its plate -- and the same run without th
   const measuredPx = measureLabelTextWidthPx(WIDE_LABEL, LABEL_FONT_SIZE_PX);
   assert.ok(
     measuredPx < paintedPx,
-    `the fixture is not the audit's case any more: the ratio table measures ${measuredPx}px for a run a wide-glyph font paints ${paintedPx}px wide`,
+    `the fixture is no longer the failing case: the ratio table measures ${measuredPx}px for a run a wide-glyph font paints ${paintedPx}px wide`,
   );
   // The check above is capable of failing, shown on this very run: a plate is the run's own measured width
   // plus one padding a side, so a run painted at its font's advance would end past the plate's right edge.

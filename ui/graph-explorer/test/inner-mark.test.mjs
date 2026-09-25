@@ -41,6 +41,29 @@ import { loadGoldenDocument } from "./support/golden.mjs";
 
 const VIEW_2D = Object.freeze({ mode: "2d", viewport: { width: 640, height: 480 } });
 
+/** The glyph each kind of the closed vocabulary draws, read off the shipped page and recorded here kind by
+ *  kind: the vocabulary's own sixteen entries and the unknown glyph a kind outside it draws. It is the
+ *  independent side of the mapping check below -- the module's own table is what that check reads through
+ *  `markForNode`, so comparing a lookup back against the table it looked up in would prove nothing. */
+const INNER_GLYPH_BY_KIND = Object.freeze({
+  concept: "dot",
+  symbol: "square",
+  primitive: "diamond",
+  operator: "triangle-up",
+  topology: "triangle-down",
+  lens: "triangle-right",
+  ratio: "triangle-left",
+  state: "bar-h",
+  domain: "bar-v",
+  work: "cross",
+  author: "ex",
+  tradition: "double-bar-h",
+  edition: "double-bar-v",
+  figure: "chevron-up",
+  diagram: "chevron-down",
+  UNKNOWN: "corner",
+});
+
 /** The pixels a kind's inner mark covers, as a sorted key list, at `radius` pixels per disc radius and
  *  with the mark's own centre at the given fractional offset inside its pixel cell -- a mark sits wherever
  *  the projection put it, so a glyph that only separates at one alignment has not separated anything. */
@@ -88,8 +111,16 @@ test("no two kinds share a glyph, so every pair of kinds is separable without hu
   assert.equal(names.length, GRAPH_NODE_KINDS.length);
   // The hue channel and the shape channel are independent readings of the same kind: a table that got the
   // shapes right but the kind mapping wrong would still separate every pair, so the mapping is checked
-  // against the vocabulary itself.
-  for (const kind of GRAPH_NODE_KINDS) assert.equal(markForNode({ id: "n", kind, label: "n", emphasisByLens: {} }).inner.name, MARK_INNER_BY_KIND[kind]);
+  // against the vocabulary itself -- and against a reading of it recorded here, kind by kind, rather than
+  // against the table the module looks the glyph up in. A kind that fell through to the unknown glyph, or
+  // two kinds whose entries were swapped, would leave `new Set` above intact and still fail here.
+  for (const kind of GRAPH_NODE_KINDS) {
+    assert.equal(
+      markForNode({ id: "n", kind, label: "n", emphasisByLens: {} }).inner.name,
+      INNER_GLYPH_BY_KIND[kind],
+      `a ${kind} node does not draw the glyph the shipped vocabulary gives it`,
+    );
+  }
 });
 
 test("a kind outside the vocabulary draws the UNKNOWN glyph, and never a neighbour's", () => {

@@ -6,9 +6,9 @@
  *  48px padding, the perspective path projects into the normalized device cube and stops, and the
  *  orthographic-camera path fits the camera-space extent to the frame with that same fixed padding. All
  *  three leave the framing the caller can afford unread -- the padding is a constant, so a large frame is
- *  drawn small and a perspective projection is not framed at all. The audit measured the cost exactly: the 2D view filled
- *  84.5% x 77.1% of its frame while the 3D view filled 40.0% x 47.8% -- the same document, drawn half the
- *  size because one projection was framed and the other was not.
+ *  drawn small and a perspective projection is not framed at all. The cost is measured: at a 620x420 frame
+ *  the 2D view filled 84.5% x 77.1% of it while the 3D view filled 40.0% x 47.8% -- the same document,
+ *  drawn at half the size because one projection was framed and the other was not.
  *
  *  What this module does is deliberately the smallest thing that fixes that. The 2D path's own fit --
  *  inside the frozen projection module -- fits each axis independently to its padded frame, a per-axis
@@ -136,7 +136,7 @@ export function fitProjectedToViewport(screenPositions, viewport, options = {}) 
  *  framing: a perspective projection is nearly square in a 3:2 frame, so its width fraction is small
  *  however well the scene is framed, and a measurement that read the smaller of the two would call a
  *  perfectly framed scene a badly framed one. The 2D view the capability names as the reference -- 84.5%
- *  x 77.1% at the audited frame -- is itself below 80% in its smaller dimension, which is the same
+ *  x 77.1% at the 620x420 frame above -- is itself below 80% in its smaller dimension, which is the same
  *  arithmetic: what the fit can guarantee is that the dimension it is limited by reaches
  *  `1 - 2 * VIEWPORT_FIT_MARGIN_FRACTION` of its own frame, and that is the number reported here.
  *

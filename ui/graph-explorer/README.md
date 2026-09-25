@@ -70,7 +70,15 @@ its character count. Either way the label is cut with an ellipsis at the last le
 still fits the plate, which is what keeps a label of wide glyphs inside the plate drawn for it. A label the frame leaves no room for at all is dropped rather
 than drawn over another, and `planPresentation` reports exactly what it dropped. A pair the frame genuinely
 cannot separate -- a perspective that leaves two nodes no position apart -- is the one case where a plate
-is drawn on a collision, and it is not silent: the plan records which pair it could not seat
+is drawn on a collision, and it is not silent: before that fallback stands, a cluster's own name -- the one
+plate seated last, into a neighbourhood its own members' marks and labels have already filled -- is offered
+the same ladder stepping *outward* from its enclosure, ring by ring, and takes the first ring position that
+is clear of every plate and every mark (`CLUSTER_LABEL_RING_STEPS`, twelve rings of one label gap: far
+enough to reach clear canvas from any corner of a phone-sized frame, and still near enough that the name
+reads as belonging to the enclosure it sits beside). Nothing already clear moves for that, so a frame that
+separates all its names already seats every one of them exactly as it did and the outward rings are never
+reached, and a name with nothing free out there keeps its fallback placement either way. The plan records
+which pair it could not seat
 (`overlaps`/`overlapPartners`, as the document's own node and cluster ids), `mount` exposes the list
 through its handle as `labelOverlaps()`, and the page states it in one sentence in the deck
 (`.graph-explorer-label-overlap`) whenever the list is not empty. Leaders, plates and
@@ -238,10 +246,24 @@ keyboard reader reaching a control inside the deck scrolls the deck, and focus m
 moves nothing above them. A panel the page has nothing to say in is not laid out at all
 (`.graph-explorer-provenance-drawer:empty`, `.graph-explorer-dataset-limit-notice:empty`,
 `.graph-explorer-omitted-evidence:empty`, `.graph-explorer-legend:empty` -- `display: none`), so a state the
-page has no sentence for cannot stand there as an empty bordered box. The narrow layout releases the page
-bound and both scrolls with it (`height: auto; max-height: none; overflow: visible`, and neither the deck
-nor the drawer scrolls), hides both markers, and stacks the views, which then need both their definite
-`420px` rows.
+page has no sentence for cannot stand there as an empty bordered box.
+
+**Below 720px the explorer is one column, and the page scrolls.** The root releases the page bound
+(`height: auto; max-height: none; overflow: visible`), the grid becomes a single `1fr` column with three
+definite rows (`420px 420px auto`), and every child of the root is re-placed into that column
+(`grid-column: 1 / -1`) -- the two view frames *and* the panel deck. Releasing the placement on the frames
+alone is not enough: a child left at `grid-column: 2` in a one-column grid does not sit in a second column,
+it makes one, an implicit track that takes the room it needs while the declared `1fr` beside it collapses to
+zero. The frames, which span `1 / -1` of the *declared* grid, then measure that zero-width track and every
+canvas in them stays at the browser's own 300x150 default with nothing drawn. With the whole column
+declared, the 2D view is the first stacked row, the 3D view the second and the deck the third, each view
+with a definite height of its own.
+
+Nothing scrolls inside anything on this host: neither the deck nor the drawer scrolls, and both painted
+markers are hidden, because a marker says a box holds more than it shows and this host has no such box. The
+page's own vertical scroll is how a reader reaches the deck, and it is the only width at which the page
+scrolls at all: at 1280x800 and 1400x1400 the root's height is still `calc(100vh - 16px)` with
+`overflow: hidden`, and the document's own scroll range is zero in every state.
 
 ## Fitting the two views
 
@@ -255,10 +277,10 @@ the drawing at its centre rather than shrinking it to fit the long axis, and the
 the two so that letterbox is as shallow as the drawing's proportion allows. The frame itself is the whole of
 the cell the grid cuts for it -- `width: 100%`, `height: 100%`, `aspect-ratio: auto`, stretched on both axes
 -- so the pane reaches the edges of the room the deck's row released and the only room left inside it is the
-drawing's own margin. Sizing the frame to the drawing's own proportion instead -- `--graph-explorer-scene-aspect`,
-the figure an earlier round derived the frame's width from -- is a box that cannot fill its cell: 511.5px of
+drawing's own margin. Sizing the frame to the drawing's own proportion instead -- deriving its width from
+`--graph-explorer-scene-aspect` and the views' row's height -- is a box that cannot fill its cell: 511.5px of
 a 716.88px cell at 1280x800 and 524.16px of a 969.3px one at 1400x1400, with 7.07% and 18.26% of the root
-left as flat surface beside or below the pane, which is the defect this composition closes. The frame's two
+left as flat surface beside or below the pane. The frame's two
 inputs are the column and the row, and neither can be reached by a panel's content or by a selection -- so
 the frame never changes size when panel content does. Inside it the drawing's ink spans 87.2% x 92.4% of the
 frame at 1280x800 (625x315 of 716.88x341) and 92.8% x 59.4% at 1400x1400 (730x576 of 786.25x969.3); the
@@ -375,7 +397,7 @@ it serves has a NUL in its name and the path cannot be resolved.
 - `src/scene-projection.mjs`, `src/hit-testing.mjs` -- the projection and hit-testing math every renderer shares.
 - `src/marks.mjs` -- the one mark table: what a node's disc and a relation's stroke look like, the label rule, and the emphasis predicates.
 - `src/renderer2d.mjs`, `src/renderer3d.mjs` -- the Canvas2D and WebGL2 renderers (browser-only).
-- `src/explorer.css` -- the explorer's own stylesheet: the 2D view in one column across both rows, the 3D view and the panel deck stacked in the other in a row each, the two painted scroll markers, all stacked below one fixed narrow width.
+- `src/explorer.css` -- the explorer's own stylesheet: the 2D view in one column across both rows, the 3D view and the panel deck stacked in the other in a row each, the two painted scroll markers; below the one fixed narrow width the same three parts are a single column -- 2D view, 3D view, deck -- that the page scrolls vertically.
 - `src/raster.mjs` -- the pure-JS reference rasteriser the acceptance suite and the bundle's untracked, human-viewable PNG stills use.
 - `src/mount.mjs` -- the host-agnostic mount function.
 - `src/provenance.mjs` -- resolves a selected node's or relation's own source references.
@@ -394,3 +416,13 @@ it serves has a NUL in its name and the path cannot be resolved.
 - `npm run record` -- the same build with the record switched on (`buildBundle({ record: true })`): `dist/` plus the tracked bundle record beside the golden snapshot -- `BUNDLE_MANIFEST.json`, `still-2d.svg`, `still-3d.svg` and `text-equivalent.txt` under `golden/snapshot/viewer/`. The tracked stills are SVG -- text, not pixels -- rendered from the same scene and the same projection math as the PNGs in `dist/`.
 - `npm run acceptance` -- prints the sixteen outcomes for the golden snapshot.
 - `python3 scripts/serve_explorer.py` -- serves the repository root over loopback and prints the URL of the built page, in its `?snapshot=` form when `--snapshot` names a path the snapshot-path rule accepts (a value it refuses ends the run with one sentence and a non-zero exit). `--port` defaults to 8731 and `0` picks a free port, `--bind` must be loopback, `--check` prints the URL without binding, and an interrupt stops it cleanly.
+
+**The Node major is pinned, and the bundle is byte-sensitive to it.** The repository root carries a
+`.nvmrc` naming the major this package is built with (**24**, the `v24.x` line). `dist/` and the tracked
+record under `golden/snapshot/viewer/` are byte-deterministic *for a given Node major and nothing else*:
+`npm run bundle` and `npm run record` write the bytes they compute, and the digests they record -- in
+`BUNDLE_MANIFEST.json`, over `dist/` and over every file the record lists -- are digests of those bytes. A
+different Node major can change what the build's own text formatting and JSON serialisation produce, so a
+build run under another major can leave `dist/` and the record disagreeing with each other even though no
+source file changed. Build, record and verify under the pinned major: `nvm use` at the repository root
+before running either script.

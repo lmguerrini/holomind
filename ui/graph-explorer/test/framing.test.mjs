@@ -5,11 +5,11 @@
  *  the cloud's aspect -- while the 3D fit is uniform, one scale on both axes (the smaller of the two the
  *  frame can afford) plus a centring translation, because the 3D drawing is a camera's view of the scene
  *  and a per-axis stretch would change the shape that camera sees. The uniform fit's guarantee is on the
- *  dimension that limits it, and that is the dimension the threshold is read in. The audit measured the
- *  complaint exactly -- at one 620x420 frame the 2D marks occupied 84.5% x 77.1% of the frame and the 3D
- *  marks 40.0% x 47.8% -- and these are the two promises that replace it: the 3D view uses at least the
- *  80% of its frame the capability asks for in the dimension that limits the fit, and it does so without
- *  the one thing the invariants forbid.
+ *  dimension that limits it, and that is the dimension the threshold is read in. The cost of framing by the
+ *  projection's own padding is stated exactly: at a 620x420 frame the 2D marks occupied 84.5% x 77.1% of the
+ *  frame and the 3D marks 40.0% x 47.8%. These are the two promises made against it: the 3D view uses at
+ *  least the 80% of its frame the capability asks for in the dimension that limits the fit, and it does so
+ *  without the one thing the invariants forbid.
  *
  *  What it may not do is as much of the subject as what it may: the fit is a change of framing and never of
  *  viewpoint. It is one scale and one translation applied to every point alike -- no rotation, no
@@ -23,7 +23,7 @@
  *
  *  The capability's threshold is stated in the module that applies the fit (`viewport-fit.mjs`), and the
  *  reading is pinned there: the fraction of frame in the dimension the fit is limited by. The smaller of the
- *  two fractions is deliberately not the number, and the 2D view is the reason -- at the audited frame the
+ *  two fractions is deliberately not the number, and the 2D view is the reason -- at the 620x420 frame the
  *  reference view the capability names is itself at 77.1% in its smaller dimension, so a threshold read that
  *  way would fail the very behaviour the 3D view is being asked to match. */
 
@@ -32,30 +32,48 @@ import assert from "node:assert/strict";
 
 import { createExplorerController } from "graph-explorer/src/explorer-state.mjs";
 import { projectSceneToScreen } from "graph-explorer/src/scene-projection.mjs";
-import {
-  VIEWPORT_FIT_MARGIN_FRACTION,
-  fitMarginReference,
-  fitProjectedToViewport,
-  frameUsageOf,
-  projectedBoundsOf,
-} from "graph-explorer/src/viewport-fit.mjs";
+import { fitProjectedToViewport, frameUsageOf, projectedBoundsOf } from "graph-explorer/src/viewport-fit.mjs";
 
 import { loadGoldenDocument } from "./support/golden.mjs";
 
-/** The frames a host lays the 3D view out at: the column and the definite top row of a 1280x800 and a
- *  1400x1400 page, as `explorer.css` sizes them. */
+/** The frames a host lays the 3D view out at -- the column and the definite top row of a 1280x800 and a
+ *  1400x1400 page, as `explorer.css` sizes them -- and, for each, the margin the fit leaves around the
+ *  drawing in that box, **in literal pixels**.
+ *
+ *  The margin is `VIEWPORT_FIT_MARGIN_FRACTION` (0.08) of `fitMarginReference`, and `fitMarginReference` is
+ *  the smaller of the frame's two dimensions and the height the projection's own proportion asks for at the
+ *  frame's width. Both figures below are recorded from the rule as the plain pixel numbers a reader can
+ *  check by hand, and neither is read back off that function: a check that did would prove only that the
+ *  module agrees with itself.
+ *
+ *  At 620x420 the perspective projection's span is 248.21 x 200.78, so the proportion asks for
+ *  620 x 200.78 / 248.21 = 501.4px down -- more than the frame's own 420px -- and the smaller of the two is
+ *  the frame's height: 0.08 x 420 = 33.6px. At 684x420 the same projection asks for 553.4px, again more
+ *  than 420, so the margin is 33.6px again. The orthographic projection's span is flatter -- 524 x 324 at
+ *  620x420, so the proportion asks for 620 x 324 / 524 = 383.36px, which *is* the smaller term: the margin
+ *  is 0.08 x 383.36 = 30.6687px. At 684x420 its span is 588 x 324, the proportion asks for
+ *  684 x 324 / 588 = 376.90px, and the margin is 0.08 x 376.90 = 30.1518px. The recorded figures are those
+ *  products, rounded to seven decimals -- well inside the 1e-6 the check below allows. */
 const FRAMES = [
-  { name: "1280x800 columns", viewport: { width: 620, height: 420 } },
-  { name: "1400x1400 columns", viewport: { width: 684, height: 420 } },
+  {
+    name: "1280x800 columns",
+    viewport: { width: 620, height: 420 },
+    margin: { perspective: 33.6, orthographic: 30.6687023 },
+  },
+  {
+    name: "1400x1400 columns",
+    viewport: { width: 684, height: 420 },
+    margin: { perspective: 33.6, orthographic: 30.1518367 },
+  },
 ];
 
 /** The capability's own threshold, and the projections a 3D view may select. */
 const THRESHOLD = 0.8;
 const PROJECTIONS = ["perspective", "orthographic"];
 
-/** The audit's own measurement of the unframed 3D view at the 620x420 frame, kept as the regression the
- *  fit exists to answer: `marksBoxFractionOfFrame` read 0.400 x 0.478 for the perspective projection. */
-const AUDITED_UNFRAMED = { widthFraction: 0.4, heightFraction: 0.478 };
+/** The unframed 3D view at the 620x420 frame, as it was measured before this fit existed, kept as the
+ *  regression the fit answers: the perspective projection's marks read 0.400 x 0.478 of the frame. */
+const UNFRAMED_AT_620X420 = { widthFraction: 0.4, heightFraction: 0.478 };
 
 function percent(fraction) {
   return `${(fraction * 100).toFixed(1)}%`;
@@ -93,7 +111,7 @@ test("the 3D view fills its frame from the document's own camera preset, past th
           usage.limitingFraction >= THRESHOLD,
           `${where}: the framed 3D view uses ${percent(usage.limitingFraction)} of its frame ${usage.limitingDimension}-wise, under the ${percent(THRESHOLD)} the capability asks for`,
         );
-        // The check has teeth: the unframed projection is what the audit measured, and it does not pass.
+        // The check has teeth: the unframed projection is what was measured, and it does not pass.
         assert.ok(
           raw.limitingFraction < usage.limitingFraction,
           `${where}: framing the projection filled no more of the frame than leaving it alone (${percent(raw.limitingFraction)} -> ${percent(usage.limitingFraction)})`,
@@ -102,50 +120,52 @@ test("the 3D view fills its frame from the document's own camera preset, past th
     }
   }
 
-  // The audited numbers themselves, at the frame they were measured at: the unframed perspective view of
-  // this document occupies 40.0% across and 47.8% down, exactly as the audit reported.
+  // That regression's own numbers, at the frame they were measured at: the unframed perspective view of
+  // this document occupies 40.0% across and 47.8% down.
   const viewport = FRAMES[0].viewport;
   const { screenPositions } = projectSceneToScreen(await goldenScene(), { mode: "3d", projection: "perspective", viewport });
   const raw = frameUsageOf(screenPositions, viewport);
-  inside(raw.widthFraction, AUDITED_UNFRAMED.widthFraction, 0.001, "the unframed 3D view's width fraction");
-  inside(raw.heightFraction, AUDITED_UNFRAMED.heightFraction, 0.001, "the unframed 3D view's height fraction");
+  inside(raw.widthFraction, UNFRAMED_AT_620X420.widthFraction, 0.001, "the unframed 3D view's width fraction");
+  inside(raw.heightFraction, UNFRAMED_AT_620X420.heightFraction, 0.001, "the unframed 3D view's height fraction");
 });
 
-test("the fit puts the drawn scene inside the frame's margin, touching it in the dimension that limits it", async () => {
+test("the fit leaves its margin in literal pixels at two fixed frames, and touches it in the dimension that limits it", async () => {
   const scene = await goldenScene();
-  for (const { name, viewport } of FRAMES) {
+  for (const { name, viewport, margin: margins } of FRAMES) {
     for (const projection of PROJECTIONS) {
       const where = `${name}, ${projection}`;
+      const margin = margins[projection];
       const { screenPositions } = projectSceneToScreen(scene, { mode: "3d", projection, viewport });
       const framed = fitProjectedToViewport(screenPositions, viewport);
       const bounds = projectedBoundsOf(framed);
-      // The margin the fit itself used, read from the fit's own rule rather than from the frame's smaller
-      // dimension: on a frame that letterboxes the two differ, and a check that read the frame's own
-      // smaller dimension would fail a fit that leaves exactly the margin it promises.
-      const unframed = projectedBoundsOf(screenPositions);
-      const margin =
-        VIEWPORT_FIT_MARGIN_FRACTION *
-        fitMarginReference(viewport, unframed.maxX - unframed.minX, unframed.maxY - unframed.minY);
-      // Every drawn mark is inside the frame with the margin left around it: a mark on the boundary is not
-      // flush against the edge, and nothing the camera saw is drawn outside the panel.
-      assert.ok(
-        bounds.minX >= margin - 1e-6 && bounds.minY >= margin - 1e-6,
-        `${where}: a framed mark is drawn inside the frame's own margin (${bounds.minX}, ${bounds.minY} against ${margin})`,
-      );
-      assert.ok(
-        bounds.maxX <= viewport.width - margin + 1e-6 && bounds.maxY <= viewport.height - margin + 1e-6,
-        `${where}: a framed mark is drawn outside the frame's margin (${bounds.maxX}, ${bounds.maxY} against ${viewport.width - margin}, ${viewport.height - margin})`,
-      );
+      // The margin as the drawn marks' own pixel positions report it, in the four directions a frame has:
+      // nothing here is read off `fitMarginReference` or off `frameUsageOf`, so a change to the margin rule
+      // that left those two agreeing with each other still fails the numbers above.
+      const inset = {
+        left: bounds.minX,
+        top: bounds.minY,
+        right: viewport.width - bounds.maxX,
+        bottom: viewport.height - bounds.maxY,
+      };
+      for (const [side, value] of Object.entries(inset)) {
+        assert.ok(
+          value >= margin - 1e-6,
+          `${where}: a framed mark is drawn ${value.toFixed(4)}px from the frame's ${side} edge, inside the ${margin}px margin the fit promises`,
+        );
+      }
       // And the margin is not wasted in the dimension that limits the fit: there the scene reaches it, which
-      // is what makes the framing the tightest one that still leaves the margin.
-      const usage = frameUsageOf(framed, viewport);
-      const used = usage.limitingDimension === "width" ? bounds.maxX - bounds.minX : bounds.maxY - bounds.minY;
-      const frame = usage.limitingDimension === "width" ? viewport.width : viewport.height;
-      inside(used, frame - 2 * margin, 1e-6, `${where}: the framed extent in its limiting dimension (${usage.limitingDimension})`);
-      assert.equal(
-        usage.limitingFraction,
-        usage.limitingDimension === "width" ? usage.widthFraction : usage.heightFraction,
-        `${where}: the reported limiting fraction is not the fraction of the limiting dimension`,
+      // is what makes this framing the tightest one that still leaves the margin. Which dimension that is, is
+      // read off the extents themselves rather than off the fit's own classification of them.
+      const across = bounds.maxX - bounds.minX;
+      const down = bounds.maxY - bounds.minY;
+      const reached = [across - (viewport.width - 2 * margin), down - (viewport.height - 2 * margin)];
+      assert.ok(
+        reached.some((gap) => Math.abs(gap) <= 1e-6),
+        `${where}: the framed scene reaches neither margin (${across.toFixed(4)}px across against ${(viewport.width - 2 * margin).toFixed(4)}px of room, ${down.toFixed(4)}px down against ${(viewport.height - 2 * margin).toFixed(4)}px)`,
+      );
+      assert.ok(
+        reached.every((gap) => gap <= 1e-6),
+        `${where}: the framed scene overruns the room the margin leaves it (${reached.join(", ")})`,
       );
     }
   }

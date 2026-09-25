@@ -4,7 +4,7 @@
  *  own length is elided -- from its own recorded text, never below four characters -- and the document's
  *  own clusters are drawn as enclosures around their members' drawn positions, each named.
  *
- *  These are the audit's own complaints, made checkable: the label that ran off the canvas (no plate, no
+ *  These are the complaints the label pass answers, made checkable: the label that ran off the canvas (no plate, no
  *  elision), the label read against a mark it crossed (1.78:1), and the label that simply was not there.
  *  The pass is exercised at frames the golden document is actually measured in and at frames far too small
  *  for it, because the second case is where a placement rule that only works when there is room shows up.
@@ -33,7 +33,7 @@ import {
 
 import { loadGoldenDocument } from "./support/golden.mjs";
 
-/** The frames the pass is exercised at. The first two are the view boxes the audit measured the golden
+/** The frames the pass is exercised at. The first two are the view boxes measured on the golden
  *  document in -- the columns a 1280x800 and a 1400x1400 host lay the two views out as -- and they have room
  *  for the document: there the ladder's first-free-position rule has to hold outright. The last two do not,
  *  and they are here because that is where the rule's other half shows: elision, leaders, and a placement
@@ -116,8 +116,8 @@ test("at every frame measured, every label the document carries is placed, on a 
   }
 });
 
-test("the ink is read against the plate, and the plate is the surface: the audited 1.78:1 is gone", async () => {
-  // The two colours the label ink is actually read against wherever a plate was drawn: the audit measured
+test("the ink is read against the plate, and the plate is the surface: the recorded 1.78:1 is gone", async () => {
+  // The two colours the label ink is actually read against wherever a plate was drawn: the measurement records
   // the ink against a mark it crossed at 1.78:1, and against the plate the ratio is what the platform's own
   // contrast rule asks a text label to clear.
   const onPlate = contrastRatio(LABEL_HUE, LABEL_PLATE_HUE);
@@ -129,7 +129,10 @@ test("the ink is read against the plate, and the plate is the surface: the audit
   assert.notEqual(LABEL_PLATE_HUE, BACKGROUND_HUE);
   for (const { name, viewport, pixelRatio } of FRAMES) {
     const { presentation } = await presentationAt(viewport, pixelRatio);
-    // There is a plate under every drawn label and under nothing else: one plate per run, no run without one.
+    // There is a plate under every drawn label and under nothing else: no run without one. The frame is
+    // first shown to have placed a run at all, or an empty list would satisfy "every run has a plate"
+    // without there being a label on the page.
+    assert.ok(presentation.labelRuns.length > 0, `${name}: the frame placed no label at all, so the plate check below is about an empty list`);
     assert.equal(presentation.labelRuns.filter((run) => run.plate).length, presentation.labelRuns.length, `${name}: a label was placed without a plate`);
   }
 });
@@ -373,7 +376,7 @@ test("a cluster none of whose members the projection drew is not enclosed, and n
 });
 
 test("a label is measured rather than counted: the same character count is a different width, and the cut follows the width", () => {
-  // The audit's third latent item: the plate was sized from the label's *character count* times one ratio,
+  // The third latent item: the plate was sized from the label's *character count* times one ratio,
   // which is exact for a lower-case Latin label and wrong by a factor of three for a label of CJK glyphs --
   // the ink then ran off the plate drawn for it. What replaced it measures each code point against the class
   // its advance belongs to, and cuts at the last length that fits. Both halves are checked here: that the

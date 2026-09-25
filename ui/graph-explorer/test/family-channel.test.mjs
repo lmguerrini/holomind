@@ -102,9 +102,10 @@ test("the table gives every relation family its own hue, and covers the vocabula
     assert.notEqual(hue, RELATION_STROKE_HUE, `${family} draws in the vocabulary's own "not recorded" stroke`);
   }
   // A family outside the vocabulary is drawn as UNKNOWN's own hue and never as a neighbour's: the fallback
-  // is the vocabulary's answer, not a guess among the table's entries.
+  // is the vocabulary's answer, not a guess among the table's entries. That it is no *other* family's hue
+  // as well follows from the table's hues being pairwise distinct above -- UNKNOWN is one of its entries,
+  // and a second entry sharing its hue would have failed there.
   assert.equal(hueForRelationFamily("no-such-family"), RELATION_HUE_BY_FAMILY.UNKNOWN);
-  assert.ok(!entries.filter(([family]) => family !== "UNKNOWN").some(([, hue]) => hue === hueForRelationFamily("no-such-family")));
   assert.equal(hueForKind("no-such-kind"), MARK_HUE_BY_KIND.UNKNOWN);
 });
 
@@ -138,7 +139,7 @@ test("in this document every relation is drawn in its own family's hue, and the 
 
 test("every family hue clears 3:1 against the field it is drawn on and the surface the legend sits on", async () => {
   const surface = await surfaceHue();
-  // The check is not vacuous: the audited fault was a label read over a light mark rather than over its own
+  // The check is not vacuous: the fault recorded was a label read over a light mark rather than over its own
   // plate, and the closest a kind's hue now comes to the label ink is still well under the threshold. The
   // pair is found in the table rather than named, so the assertion cannot go stale when a hue moves.
   const [closestKind, closestRatio] = Object.entries(MARK_HUE_BY_KIND).reduce(

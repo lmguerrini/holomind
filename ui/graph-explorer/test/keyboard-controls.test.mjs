@@ -14,7 +14,7 @@
  *  document mounted into a host that attaches every `click` a module asks for as a `pointerdown` instead --
  *  `createFakeContainer({ pointerOnly: true })`, the regression itself, mountable on demand -- takes the
  *  same keypresses and changes nothing at all. So the ordinary-host check is shown to be capable of
- *  failing: it fails on precisely the wiring the audit named.
+ *  failing: it fails on precisely the wiring that was missing.
  */
 
 import { test } from "node:test";

@@ -4,7 +4,7 @@
  *  The placement pass seats a label at the position that collides least only once its whole ladder is
  *  exhausted, and it has always counted what that position still touches (`overlaps`). A count is not a
  *  name: a reader looking at a plate sitting on another plate, or on a mark, could be told *which* two
- *  things the frame could not separate, and until this round nothing carried that. The plan now records
+ *  things the frame could not separate, and until now nothing carried that. The plan now records
  *  the identity of every thing a fallback placement collides with (`overlapPartners`, as the document's
  *  own node or cluster id, and as the kind of drawn thing -- a node's label, the mark that label belongs
  *  to, or a cluster's name), `planPresentation` lists the pairs, `mount` exposes the list through its
@@ -14,8 +14,8 @@
  *  frame, where the ladder runs out of free positions and seats exactly one pair on a collision -- and is
  *  the same scene at a roomy frame, where nothing collides, as the canary that the assertion is about
  *  crowding rather than about the arithmetic being wrong everywhere. The second is the repository's own
- *  golden document at a 320x240 host box, where its *own* recorded positions leave three pairs no room,
- *  one of them in the 3D view: that is the case the audit named, and it goes through `mount` end to end. */
+ *  golden document at a 300x200 host box, where its *own* recorded positions leave three pairs no room,
+ *  one of them in the 3D view: that is the recorded case, and it goes through `mount` end to end. */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -34,8 +34,15 @@ const ROOMY = { width: 640, height: 480 };
 
 /** The host boxes the golden document is mounted into. The first is the box its own positions leave three
  *  label pairs no room in -- a small host, the shape a cramped window gives the two frames -- and the
- *  second is the box the rest of the suite mounts it at, where every label is seated clear. */
-const CROWDED_HOST = { width: 320, height: 240 };
+ *  second is the box the rest of the suite mounts it at, where every label is seated clear.
+ *
+ *  The crowded box used to be 320x240. It is not any more: that box's three pairs were a cluster's name
+ *  seated on a plate its own neighbourhood had already filled, and the pass now steps such a name outward
+ *  into clear canvas instead, so a 320x240 host separates every name it is given and this fixture would
+ *  have gone on passing without ever reaching the clause it exists for. A 300x200 host is one the document
+ *  still cannot separate -- its own recorded positions put three pairs on top of one another there, one of
+ *  them in the 3D view -- so the naming clause is still exercised rather than merely asserted. */
+const CROWDED_HOST = { width: 300, height: 200 };
 const ROOMY_HOST = { width: 620, height: 420 };
 
 /** Nine nodes whose own recorded positions are the same point, so every one of their marks is drawn at the
@@ -112,12 +119,12 @@ test("a host box the document's own positions crowd makes mount name the pairs, 
   assert.equal(pairs.length, 3, "the crowded host no longer leaves exactly the three pairs this fixture forces");
   assert.ok(
     pairs.some((pair) => pair.view === "3d"),
-    "no pair is reported for the 3D view, which is the clause the audit found unimplemented",
+    "no pair is reported for the 3D view, which is the clause that was found unimplemented",
   );
   // The 3D pair, pinned: a cluster's name seated on a node's label, both named by the document's own ids.
   assert.deepEqual(
     pairs.find((pair) => pair.view === "3d"),
-    { view: "3d", from: { kind: CLUSTER_NAME_KIND, id: "context:family:yijing.transformations" }, to: { kind: NODE_LABEL_KIND, id: "hm.primitive.yijing.trigrams.zhen" } },
+    { view: "3d", from: { kind: CLUSTER_NAME_KIND, id: "bridge:tradition:tradition.golden.snapshot-alchemical" }, to: { kind: NODE_LABEL_KIND, id: "hm.primitive.yijing.trigrams.kun" } },
     "the 3D pair is no longer the cluster name over the node label the fixture forces",
   );
   for (const pair of pairs) {

@@ -34,17 +34,17 @@
  *  rules below) is drawn at rest whenever the deck's content exceeds its box, and the drawer carries a
  *  marker of its own because it is the one panel the deck's own row cannot hold whole.
  *
- *  The heights this replaced each failed in their own way. One cut the first row to the 3D frame's own
- * `aspect-ratio` and let the deck's row be the room left over, with the deck content-sized inside it -- so
- * at 1400x1400 the row was 868.6px against a 390.7px deck and 477.9px of the column stood bare, while at
- * 1280x800 the deck's 419px of content was clipped to the 311.9px the row gave it and the legend sat
- * 56.1px below the deck's visible bottom. One gave the deck a definite budget -- at 1400x1400, 574.55px
- * held for panels that carried 309.71px, so 264.8px of the page stood empty under the views. One made the
- * deck a share of the page, `clamp(200px, 40% of the page, 380px)`, which at 1280x800 was 313.6px against
- * 419px of panels and put the expansion controls below the deck's visible bottom. The row in force is the
- * measurement itself, so none of those states exists now: the deck is as tall as what it carries, the
- * frames take every pixel the deck did not, and what the row cannot hold on a host too short for both is
- * the deck's own scroll, marked on the page. */
+ *  The other ways to divide that box fail in their own ways, and each failure is the reason for a term of
+ * this rule. Cutting the first row to the 3D frame's own `aspect-ratio` and letting the deck's row be the
+ * room left over, with the deck content-sized inside it, gives at 1400x1400 a row of 868.6px against a
+ * 390.7px deck -- 477.9px of the column standing bare -- while at 1280x800 it clips the deck's 419px of
+ * content to the 311.9px the row gives it and leaves the legend 56.1px below the deck's visible bottom.
+ * Giving the deck a definite budget holds 574.55px at 1400x1400 for panels that carry 309.71px, so 264.8px
+ * of the page stands empty under the views. Making the deck a share of the page, `clamp(200px, 40% of the
+ * page, 380px)`, comes to 313.6px at 1280x800 against 419px of panels and puts the expansion controls
+ * below the deck's visible bottom. The row in force is the measurement itself, so none of those states
+ * exists: the deck is as tall as what it carries, the frames take every pixel the deck did not, and what
+ * the row cannot hold on a host too short for both is the deck's own scroll, marked on the page. */
 
 :root {
   --graph-explorer-surface: #101016;
@@ -79,13 +79,13 @@
   --graph-explorer-deck-row: max-content;
   /* The drawn scene's own proportion, width over height: a fact about the document's projected cloud, read
    *  in the browser rather than assumed, and a *record* here rather than a term of the layout -- no rule
-   *  below derives a length from it any more. An earlier round derived the 3D frame's *width* from the
-   *  views' row's height at this ratio, which made the frame the drawing's own shape; that rule is withdrawn
-   *  because a frame sized to the drawing's shape cannot fill the cell it is laid in -- 511.5px of a 716.88px
-   *  cell at 1280x800, 524.16px of a 969.3px one at 1400x1400 -- and the room it left was the flat bed the
-   *  deck's row had just released: 111x341px and 95x341px side strips at the first geometry (7.07% of the
-   *  root), a 786x445px band below the frame at the second (18.26%), 98.98% of it one hue. The frame now
-   *  takes the cell whole and the fit is applied inside it.
+   *  below derives a length from it. A frame whose *width* is derived from the views' row's height at this
+   *  ratio is sized to the drawing's own shape, and a frame sized to the drawing's shape cannot fill the
+   *  cell it is laid in -- 511.5px of a 716.88px cell at 1280x800, 524.16px of a 969.3px one at
+   *  1400x1400 -- and the room it leaves is a flat bed where the deck's row was: 111x341px and 95x341px side
+   *  strips at the first geometry (7.07% of the root), a 786x445px band below the frame at the second
+   *  (18.26%), 98.98% of it one hue. The frame takes the cell whole instead and the fit is applied inside
+   *  it, so no such bed exists.
    *
    *  What the figure still states is the shape the *drawing* has, which is what the composition's own
    *  readings are quoted against. The projected cloud's own *node span* is 1.2362 wide at both geometries --
@@ -127,9 +127,9 @@
   /* How tall the views' own row came out: the room the two rows were divided out of, less the deck's row.
    *  Written on this element, beside the deck's row, by the same measurement; `100%` is its value before
    *  that measurement lands, which is also what both frames' own `height: 100%` resolves against. No rule
-   *  derives a length from it any more -- the 3D frame took its width from it while it was the drawing's
-   *  shape, and takes its cell whole since -- but the grid decides the row from `1fr` and this figure is the
-   *  page's own statement of what that came to, which the deck's row is the other half of. It is declared
+   *  derives a length from it -- the 3D frame takes its cell whole -- but the grid decides the row from
+   *  `1fr` and this figure is the page's own statement of what that came to, which the deck's row is the
+   *  other half of. It is declared
    *  here rather than on `:root` because a custom property's `var()` is substituted where it is *declared*:
    *  a term cut from a value written on this element has to be declared on this element too, or it is
    *  substituted against whatever `:root` says and inherits the result down. */
@@ -457,7 +457,14 @@
  * sentence is a block of its own (`.graph-explorer-error-sentence`) and the path line under it a second
  * block, so the two never read as one run of text; both wrap anywhere rather than widening the page:
  * the path is a query-parameter value a caller chose, and an unbroken one several thousand characters
- * long must not give the page a horizontal scrollbar. */
+ * long must not give the page a horizontal scrollbar.
+ *
+ *  The face is declared here rather than inherited, because it cannot be inherited: this block is a child
+ *  of the mount container, and on the failure path `mount` has taken its own scaffold -- and with it the
+ *  root the page's font stack is declared on -- back out. Left to the browser the sentence renders in the
+ *  default serif while the path line under it renders in the monospace this stylesheet asks for, so one
+ *  refusal is set in two unrelated faces. Declaring the page's own stack keeps the two blocks one voice;
+ *  every other reading of the block (its size, its line height, its 10.4:1 contrast) is unchanged. */
 .graph-explorer-error {
   box-sizing: border-box;
   margin: 8px;
@@ -466,6 +473,7 @@
   border-radius: 4px;
   background: #fff5f5;
   color: #7a1418;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -770,9 +778,18 @@
 }
 
 /* One fixed breakpoint, so the layout is a rule rather than a guess: below it the two views stack -- the
- * 2D view first -- and every panel keeps its full width. The explicit grid placement and the page bound are
- * released together, and the views are given definite stacked rows of their own, so each frame still
- * reports a box of its own rather than fighting over the first row of a one-column grid. */
+ * 2D view first, then the 3D view, then the panel deck -- and every panel keeps its full width. The
+ * explicit grid placement and the page bound are released together, and the views are given definite stacked
+ * rows of their own, so each frame still reports a box of its own rather than fighting over the first row of
+ * a one-column grid.
+ *
+ *  Releasing the placement means releasing it on *every* child of the root and not only on the frames. A
+ * child left at `grid-column: 2` in a one-column grid does not sit in the second column, because there is
+ * none: it makes one -- an implicit track that takes the room it needs while the explicit `1fr` beside it
+ * collapses to zero. The frames, which span `1 / -1` of the *explicit* grid, then measure the zero-width
+ * track they are in, and every canvas in them stays at the browser's 300x150 default with nothing drawn. So
+ * the deck and the deck's own marker are re-placed here beside the frames, and the grid the narrow host lays
+ * out is the single column it declares. */
 @media (max-width: 720px) {
   .graph-explorer {
     grid-template-columns: 1fr;
@@ -791,8 +808,11 @@
    * and neither asks for a shape of its own: the 3D frame's row is the 420px the breakpoint fixes rather
    * than the row the grid cuts for it, and the cloud's proportion is released with it -- a frame narrowed to
    * its cloud's aspect would leave a band of the stacked row beside it, which is the room this host does not
-   * have to spend. The safety ceiling is released with the page bound it belongs to, and the bed with both:
-   * a frame that fills its own cell leaves it nothing to paint. */
+   * have to spend. `grid-column: 1 / -1` is the single declared column, so the frames are laid in the track
+   * the host actually has rather than in an implicit one made beside it. The safety ceiling is released with
+   * the page bound it belongs to, and the bed with both: a frame that fills its own cell leaves it nothing
+   * to paint. The two frames are the first two rows and the deck the third, in the root's own child order
+   * (2D, 3D, deck), so each view gets a definite height of its own and the deck follows them down the page. */
   .graph-explorer-view-2d-frame,
   .graph-explorer-view-3d-frame {
     grid-column: 1 / -1;
@@ -809,7 +829,11 @@
     display: none;
   }
 
+  /* The deck takes the single declared column and the third row, and it is a content-sized row of the page
+   * rather than a bounded box: on this host the page is the scroll container, so the deck's own scroll and
+   * the row that bounded it are both released. */
   .graph-explorer-panels {
+    grid-column: 1 / -1;
     grid-row: auto;
     overflow: visible;
   }
