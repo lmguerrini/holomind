@@ -22,6 +22,23 @@ function refuse(reason) {
   throw new Error(`StaticGraphDataSource refuses this document: ${reason}`);
 }
 
+/** How the schema_version refusal names what the document carried, so the sentence a reader reads is a
+ *  sentence: a field that is absent says it is absent, a value JSON can spell is spelled as JSON spells
+ *  it, and the degenerate renderings -- the bare words a template interpolation prints when it is handed
+ *  nothing -- never reach the page. The three spellings that cannot name a version (`undefined` from an
+ *  absent field or an unstringifiable value, `null` from JSON's own null or a non-finite number, `NaN`
+ *  from arithmetic no sentence should render) each get the words that say what they are instead. */
+function describeCarriedSchemaVersion(value) {
+  if (value === undefined || typeof value === "function" || typeof value === "symbol") {
+    return "carries no schema_version at all";
+  }
+  if (value === null) return "carries an explicit empty value where its schema_version belongs";
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    return "carries a number that is not a finite number where its schema_version belongs";
+  }
+  return `carries ${JSON.stringify(value)} as its schema_version`;
+}
+
 function isPlainObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -265,7 +282,9 @@ function validateRendererReadFields(document) {
  *  the last, cheap refusal a static consumer owes itself before it ever derives a scene from the bytes. */
 function validateSnapshotShape(document) {
   if (!isPlainObject(document)) refuse("the document is not an object");
-  if (document.schema_version !== "1.0") refuse(`unsupported schema_version ${JSON.stringify(document.schema_version)}`);
+  if (document.schema_version !== "1.0") {
+    refuse(`unsupported schema_version: this document ${describeCarriedSchemaVersion(document.schema_version)}, and the viewer reads 1.0 only`);
+  }
   if (typeof document.snapshot_id !== "string" || document.snapshot_id.length === 0) refuse("snapshot_id is missing");
 
   const semantic = document.semantic;

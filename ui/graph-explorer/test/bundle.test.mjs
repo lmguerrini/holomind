@@ -78,9 +78,14 @@ test("the generated index.html links the stylesheet, carries the error handler a
   assert.ok(indexHtml.includes('<link rel="stylesheet" href="./src/explorer.css" />'), "the page links no stylesheet");
 
   // One handler wrapping load and mount, whose rejection path writes the message verbatim and the path
-  // it tried, and which rethrows nothing -- so no unhandled rejection reaches the console.
+  // it tried, each in a block of its own, and which rethrows nothing -- so no unhandled rejection reaches
+  // the console. The sentence and the path are separate elements (a `<p>` each) so the two never read as
+  // one run of text -- the path is a query-parameter value a caller chose, and a sentence that ends in
+  // one is a sentence a reader parses twice.
   assert.ok(indexHtml.includes("graph-explorer-error"), "the page names no error element");
-  assert.ok(indexHtml.includes("failure.textContent = error.message"), "the error element does not carry the message verbatim");
+  assert.ok(indexHtml.includes('sentence.className = "graph-explorer-error-sentence"'), "the failure sentence is not a block of its own");
+  assert.ok(indexHtml.includes("sentence.textContent = error.message"), "the error element does not carry the message verbatim");
+  assert.ok(indexHtml.includes('tried.className = "graph-explorer-error-path"'), "the path line is not a block of its own");
   assert.ok(indexHtml.includes("catch (error)"), "load and mount are not wrapped in one handler");
   assert.ok(!/catch \(error\) \{\s*throw/.test(indexHtml), "the handler rethrows");
   assert.ok(indexHtml.includes("snapshot path tried: "), "the error element does not state the path it tried");

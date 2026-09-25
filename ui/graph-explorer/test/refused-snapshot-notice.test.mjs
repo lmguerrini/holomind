@@ -97,13 +97,16 @@ test("the page writes the sentence and nothing else: a refused value never reach
 test("the notice is put where a reader can see it, in both outcomes of a start-up", async () => {
   const { script, scratchRoot } = await snapshotPathFromTheBuiltPage();
   try {
-    // The success path: inside the explorer that was just mounted, and not merely appended to the container
-    // -- the mounted root is the grid, so a notice inside it is a grid item below the two views.
+    // The success path: at the head of the mounted explorer's panel deck, not merely appended to the
+    // container. The deck is the budgeted row of panels under the two views and the page's own scroll
+    // container, so the notice is the first thing in it -- a reader who scrolls the panels meets the
+    // refusal before any panel -- and it never takes a cell of the root's own grid, where it would be
+    // re-cutting the rows the composition froze.
     assert.ok(
-      script.includes('mounted.classList.contains("graph-explorer")'),
-      "the refusal notice is not placed inside the mounted explorer",
+      script.includes('mounted.querySelector(".graph-explorer-panels")'),
+      "the refusal notice does not look for the mounted explorer's panel deck",
     );
-    assert.ok(script.includes("mounted.prepend(notice)"), "the refusal notice is not placed where it is read first");
+    assert.ok(script.includes("deck.prepend(notice)"), "the refusal notice is not placed where it is read first");
     // The failure path states it too, after the failure sentence.
     const failurePath = script.slice(script.indexOf("container.appendChild(failure)"));
     assert.ok(

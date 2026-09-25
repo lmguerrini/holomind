@@ -135,10 +135,20 @@ function renderIndexHtml(entryScriptPath, snapshotRootRelativePath) {
       const REFUSED_SNAPSHOT_SENTENCE =
         "the ?snapshot= value this page was asked for was refused by the snapshot-path rule, so the default snapshot was loaded instead";
 
+      /** The handle \`mount\` returns, kept for as long as the page is up. It is not a convenience: it is
+       *  the explorer the page is showing, and the page owns its teardown. The three control panels the
+       *  reader actually presses -- compare, replay, expand -- are wired to the controller behind this same
+       *  handle by \`mount\` itself, which is why the page needs no second surface to drive them; what the
+       *  page keeps the handle for is the other half, the undoing: \`unmount\` below, and, for a host that
+       *  drives the explorer itself, the same object's \`collapse\` and \`stopReplay\` beside \`expand\` and
+       *  \`replay\`. */
+      let explorer = null;
+
       /** One handler for the whole start-up: load the document, mount the explorer over it, and -- if
        *  either step rejects -- append \`.graph-explorer-error\` to the mount container with the failure's
-       *  own message, verbatim, and the path this page tried. Nothing is rethrown, so a failed load is a
-       *  sentence on the page, never an unhandled rejection in the console. */
+       *  own message, verbatim, and the path this page tried, each in a block of its own so the sentence
+       *  and the path never read as one run of text. Nothing is rethrown, so a failed load is a sentence
+       *  on the page, never an unhandled rejection in the console. */
       async function start() {
         const container = document.getElementById("graph-explorer-root");
         const snapshotPath = snapshotPathFrom(window.location.search);
@@ -146,36 +156,50 @@ function renderIndexHtml(entryScriptPath, snapshotRootRelativePath) {
         // load, but whether the value it was handed was refused on the way to that path.
         const valueWasRefused = snapshotValueWasRefused(window.location.search);
 
-        /** Puts the one refusal sentence on the page, wherever the start-up got to: inside the mounted
-         *  explorer when one was built (spanning both its columns below the views, so it is visible
-         *  without being scrolled to), and beside the failure sentence otherwise. The refused value is
-         *  not passed in and cannot reach this text -- only the fixed sentence is written. */
+        /** Puts the one refusal sentence on the page, wherever the start-up got to: at the head of the
+         *  mounted explorer's panel deck when one was built -- the deck the page's own stylesheet gives the
+         *  budgeted row below the views, so the notice is the first thing in it and never a row of the
+         *  root's own -- and beside the failure sentence otherwise. The refused value is not passed in and
+         *  cannot reach this text -- only the fixed sentence is written. */
         function showRefusedSnapshotNotice() {
           if (!valueWasRefused) return;
           const notice = document.createElement("div");
           notice.className = "graph-explorer-refused-snapshot";
           notice.textContent = REFUSED_SNAPSHOT_SENTENCE;
           const mounted = container.firstElementChild;
-          if (mounted && mounted.classList.contains("graph-explorer")) mounted.prepend(notice);
+          const deck = mounted && typeof mounted.querySelector === "function"
+            ? mounted.querySelector(".graph-explorer-panels")
+            : null;
+          if (deck) deck.prepend(notice);
           else container.appendChild(notice);
         }
 
         try {
           const dataSource = new StaticGraphDataSource({ url: snapshotPath });
-          mount(container, { document: await dataSource.load() });
+          explorer = mount(container, { document: await dataSource.load() });
           showRefusedSnapshotNotice();
         } catch (error) {
           // A refusal is final: whatever the failed start-up left behind comes out first, so the sentence
           // stands alone at the top of the page instead of under a half-built explorer. \`mount\` guarantees
           // this itself -- it takes its own root back out on any failure -- and the page states it again
-          // because the page is the surface a reader actually sees.
+          // because the page is the surface a reader actually sees. The handle is the page's own half of
+          // that: a mount that failed before it returned leaves the binding null and nothing to undo, and a
+          // start-up that failed after one did (a refused snapshot notice that throws, say) hands the
+          // explorer back through the same handle rather than leaving it wired to a container being emptied.
+          if (explorer) {
+            explorer.unmount();
+            explorer = null;
+          }
           container.textContent = "";
           const failure = document.createElement("div");
           failure.className = "graph-explorer-error";
-          failure.textContent = error.message;
+          const sentence = document.createElement("p");
+          sentence.className = "graph-explorer-error-sentence";
+          sentence.textContent = error.message;
           const tried = document.createElement("p");
           tried.className = "graph-explorer-error-path";
           tried.textContent = "snapshot path tried: " + snapshotPath;
+          failure.appendChild(sentence);
           failure.appendChild(tried);
           container.appendChild(failure);
           // A refused value is stated here too: a failed start-up has said what went wrong with the

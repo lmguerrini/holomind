@@ -56,11 +56,50 @@ test("the mixed-producer negative fixture is refused by name", async () => {
   await assert.rejects(() => new StaticGraphDataSource({ document }).load(), /mixed producers are refused/);
 });
 
-test("an unsupported schema_version is refused by name", async () => {
+test("an unsupported schema_version is refused by name, and the refusal names what the document carried", async () => {
   const document = await loadGoldenDocument();
-  const mutated = structuredClone(document);
-  mutated.schema_version = "9.9";
-  await assert.rejects(() => new StaticGraphDataSource({ document: mutated }).load(), /unsupported schema_version/);
+
+  // The refusal sentence states what the file carried where its schema_version belongs, in words a reader
+  // reads as words: a value JSON can spell is spelled as JSON spells it, and the degenerate renderings a
+  // template interpolation prints when it is handed nothing (`undefined`, `null`, `NaN`) never reach the
+  // page -- each carrier is named by what it is instead.
+  for (const [carrier, named] of [
+    ["9.9", 'carries "9.9" as its schema_version'],
+    [undefined, "carries no schema_version at all"],
+    [null, "carries an explicit empty value where its schema_version belongs"],
+    [42, "carries 42 as its schema_version"],
+  ]) {
+    const mutated = structuredClone(document);
+    if (carrier === undefined) delete mutated.schema_version;
+    else mutated.schema_version = carrier;
+    await assert.rejects(
+      () => new StaticGraphDataSource({ document: mutated }).load(),
+      (error) => {
+        assert.match(error.message, /unsupported schema_version: this document/);
+        assert.ok(error.message.includes(named), `the refusal does not name the version carried: ${error.message}`);
+        for (const degenerate of ["undefined", "null", "NaN"]) {
+          assert.ok(!error.message.includes(degenerate), `the refusal printed ${degenerate} at a reader: ${error.message}`);
+        }
+        return true;
+      },
+    );
+  }
+
+  // The one carrier a template interpolation would render as `NaN`: arithmetic no sentence should print.
+  // JSON cannot carry it, so it arrives the way a hand-built document does -- and is named as what it is.
+  const nonFinite = structuredClone(document);
+  nonFinite.schema_version = Number.NaN;
+  await assert.rejects(
+    () => new StaticGraphDataSource({ document: nonFinite }).load(),
+    (error) => {
+      assert.ok(
+        error.message.includes("carries a number that is not a finite number where its schema_version belongs"),
+        `the refusal does not name the non-finite carrier: ${error.message}`,
+      );
+      assert.ok(!error.message.includes("NaN"), `the refusal printed NaN at a reader: ${error.message}`);
+      return true;
+    },
+  );
 });
 
 test("an unrecognised producer is refused by name", async () => {

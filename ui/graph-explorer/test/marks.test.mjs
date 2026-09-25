@@ -1,14 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 import {
+  BACKGROUND_HUE,
   EMPTY_EMPHASIS,
+  LABEL_HUE,
   LABEL_MAX_WIDTH_PX,
   LABEL_ELLIPSIS,
   MARK_BASE_HUE,
   MARK_HUE_BY_KIND,
   RELATION_EMPHASIS_HUE,
   RELATION_EMPHASIS_WIDTH_PX,
+  RELATION_HUE_BY_FAMILY,
   RELATION_STROKE_HUE,
   RELATION_STROKE_WIDTH_PX,
   coversNodeKindVocabulary,
@@ -22,6 +26,7 @@ import {
   relationIsEmphasised,
   strokeForRelation,
 } from "graph-explorer/src/marks.mjs";
+import { packagePath } from "graph-explorer/scripts/repo-paths.mjs";
 import { GRAPH_NODE_KINDS } from "graph-explorer/src/vocabularies.mjs";
 import { nodeRadiusPx } from "graph-explorer/src/scene-projection.mjs";
 
@@ -64,6 +69,39 @@ test("a mark is a disc whose radius is the shared base-plus-lens-emphasis rule, 
   assert.equal(emphasised.radius, nodeRadiusPx(1));
   assert.ok(emphasised.radius > markForNode(node({ kind: "primitive" })).radius);
   assert.equal("position" in markForNode(node()), false, "a mark carries no position of its own: the scene's is the only one");
+});
+
+test("a pair of lenses draws every node at the strongest emphasis either of them records, through this one table", () => {
+  // What a two-lens comparison draws. Both views are handed both lens ids, and the mark for a node is the
+  // strongest emphasis either lens records for it -- so a reader looking at a comparison sees what the pair
+  // jointly marks out, and no node is dimmed because the lens that carries its number is the second of the
+  // two. The reading lives here, in the one table both renderers draw from, rather than in either of them.
+  const node_ = node({ kind: "primitive", emphasisByLens: { "lens.a": 1, "lens.b": 0.5, "lens.c": 0.25 } });
+  const both = markForNode(node_, { activeLensIds: ["lens.a", "lens.b"] });
+  assert.equal(both.radius, nodeRadiusPx(1), "the pair drew a node below the stronger of its two emphases");
+  assert.deepEqual(
+    markForNode(node_, { activeLensIds: ["lens.b", "lens.a"] }),
+    both,
+    "the order the pair was given in changed the mark it drew",
+  );
+  // The node the weaker lens alone carries is still drawn -- at that lens's own emphasis, not at nothing.
+  const weakerOnly = node({ kind: "primitive", emphasisByLens: { "lens.b": 0.5 } });
+  assert.equal(markForNode(weakerOnly, { activeLensIds: ["lens.a", "lens.b"] }).radius, nodeRadiusPx(0.5));
+  assert.equal(markForNode(weakerOnly, { activeLensIds: ["lens.a"] }).radius, nodeRadiusPx(undefined), "a lens that records no emphasis for a node emphasised it anyway");
+  // A single-entry list is not a comparison, and it reads exactly as that one lens does.
+  assert.equal(markForNode(node_, { activeLensIds: ["lens.b"] }).radius, markForNode(node_, { activeLensId: "lens.b" }).radius);
+  // A caller that passes both has the list win: a comparison is drawn as the pair it names, never as one of
+  // them plus whatever the other option happened to carry.
+  assert.equal(markForNode(node_, { activeLensId: "lens.c", activeLensIds: ["lens.a"] }).radius, nodeRadiusPx(1));
+  // No pair at all is the single-lens reading, and no lens is the base mark -- the two paths the comparison
+  // falls through to, pinned so the pair cannot leak into a frame that is not comparing.
+  assert.equal(markForNode(node_, { activeLensId: "lens.c" }).radius, nodeRadiusPx(0.25));
+  assert.equal(markForNode(node_, { activeLensIds: [] }).radius, nodeRadiusPx(undefined), "an empty pair emphasised a node, so a comparison of nothing drew something");
+  assert.equal(markForNode(node_).radius, nodeRadiusPx(undefined));
+  // A number that is not a number is not an emphasis: the pair takes the strongest *recorded* emphasis and
+  // invents none for an entry a document left malformed.
+  const malformed = node({ kind: "primitive", emphasisByLens: { "lens.a": "1", "lens.b": 0.5 } });
+  assert.equal(markForNode(malformed, { activeLensIds: ["lens.a", "lens.b"] }).radius, nodeRadiusPx(0.5));
 });
 
 test("a ring is drawn only when the node is selected or otherwise emphasised", () => {
@@ -161,5 +199,117 @@ test("the untinted light mark is still the vocabulary's own UNKNOWN hue, and it 
   const channel = (hue, index) => Number.parseInt(hue.slice(1), 16) >> (index * 8) & 0xff;
   for (const hue of Object.values(MARK_HUE_BY_KIND)) {
     assert.ok(channel(hue, 0) + channel(hue, 1) + channel(hue, 2) > 3 * 200, `${hue} is not a light tint`);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// The kind channel, as a measured separation rather than a nominal one
+// ---------------------------------------------------------------------------------------------
+
+/** The three channels of a six-digit hue, red first. */
+function channels(hue) {
+  const value = Number.parseInt(hue.slice(1), 16);
+  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
+}
+
+/** How far apart two hues are in the largest channel -- the Chebyshev distance between their RGB triples,
+ *  which is the separation a reader gets from a nine-pixel swatch or a six-pixel disc: two hues that differ
+ *  by this much in at least one channel are told apart at a glance, and two that do not are not. */
+function separation(one, other) {
+  const [a, b] = [channels(one), channels(other)];
+  return Math.max(...a.map((value, index) => Math.abs(value - b[index])));
+}
+
+/** The closest pair in a table of hues, and how close it is -- found rather than named, so the assertion
+ *  below cannot go stale when a hue moves: it reports the pair a reader would actually confuse. */
+function closestPair(table) {
+  const entries = Object.entries(table);
+  let closest = { first: null, second: null, distance: Infinity };
+  for (let first = 0; first < entries.length; first += 1) {
+    for (let second = first + 1; second < entries.length; second += 1) {
+      const distance = separation(entries[first][1], entries[second][1]);
+      if (distance < closest.distance) closest = { first: entries[first][0], second: entries[second][0], distance };
+    }
+  }
+  return closest;
+}
+
+/** The contrast ratio between two hues, as WCAG defines it. */
+function contrastRatio(one, other) {
+  const luminance = (hue) => {
+    const [red, green, blue] = channels(hue).map((channel) => {
+      const fraction = channel / 255;
+      return fraction <= 0.03928 ? fraction / 12.92 : ((fraction + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [lighter, darker] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test("the kind hues are packed so that the closest pair is 31/255 apart, and the pair is named", () => {
+  // The measured half of the kind channel. Before this work the closest two kinds were `concept` and
+  // `figure` at 1/255 -- a difference no reader can see, on a channel the legend asks them to read -- and
+  // the number below is what replaced it. It is asserted exactly, with the pair, so that a later change to
+  // any hue has to keep the floor rather than quietly reintroduce a pair a reader cannot separate.
+  const closest = closestPair(MARK_HUE_BY_KIND);
+  assert.ok(
+    closest.distance >= 31,
+    `${closest.first} and ${closest.second} are only ${closest.distance}/255 apart in the largest channel: the two kinds are not separable at a glance`,
+  );
+  assert.equal(closest.distance, 31, "the kind table's closest pair moved: the number in this test and in the mark table's own comment describe the table that ships");
+  assert.deepEqual(
+    [closest.first, closest.second].sort(),
+    ["concept", "domain"],
+    "the kind table's closest pair is no longer the concept/domain pair the mark table names",
+  );
+  // Every other pair is at least as far apart as the closest one, which is what makes the number a floor
+  // under every kind pair a reader can be shown rather than a fact about one pair.
+  for (const [kind, hue] of Object.entries(MARK_HUE_BY_KIND)) {
+    for (const [otherKind, otherHue] of Object.entries(MARK_HUE_BY_KIND)) {
+      if (kind >= otherKind) continue;
+      assert.ok(separation(hue, otherHue) >= 31, `${kind} and ${otherKind} are closer than the floor`);
+    }
+  }
+  // And the floor is not bought by a dark mark or by a hue the label ink disappears into: every kind hue
+  // is light (each channel at least 150 of 255), clears 9.3:1 against the field -- `ratio`'s `#db98f9` is
+  // the least of them at 9.40:1 -- and stays under 3:1 from the label ink, which is the pair the plate
+  // exists to fix and the reason the mark is never the surface a label is read on.
+  for (const [kind, hue] of Object.entries(MARK_HUE_BY_KIND)) {
+    for (const channel of channels(hue)) assert.ok(channel >= 150, `${kind}'s hue ${hue} is not a light mark on the dark field`);
+    assert.ok(contrastRatio(hue, BACKGROUND_HUE) >= 9.3, `${kind}'s hue ${hue} is under 9.3:1 against the field`);
+    assert.ok(contrastRatio(hue, LABEL_HUE) < 3, `${kind}'s hue ${hue} reaches 3:1 from the label ink, so a disc can dissolve into the label on it`);
+  }
+});
+
+/** The colour the stylesheet paints the raised surface the legend's swatches sit on, read from the
+ *  stylesheet so the contrast below is the one a reader actually gets rather than one this file assumes. */
+async function legendSurfaceHue() {
+  const css = await readFile(packagePath("src", "explorer.css"), "utf8");
+  const match = /--graph-explorer-surface-raised:\s*(#[0-9a-fA-F]{6})\s*;/.exec(css);
+  assert.ok(match, "explorer.css no longer declares the raised surface the legend's swatches are read against");
+  return match[1];
+}
+
+test("the family hues are packed so that the closest pair is 35/255 apart, and every one of them is readable on both surfaces", async () => {
+  const LEGEND_SURFACE_HUE = await legendSurfaceHue();
+  const closest = closestPair(RELATION_HUE_BY_FAMILY);
+  assert.ok(
+    closest.distance >= 35,
+    `${closest.first} and ${closest.second} are only ${closest.distance}/255 apart in the largest channel: the two families are not separable at a glance`,
+  );
+  assert.deepEqual(
+    [closest.first, closest.second].sort(),
+    ["combines_with", "opposes"],
+    "the family table's closest pair is no longer the combines_with/opposes pair the mark table names",
+  );
+  // Every family hue a document can draw -- the vocabulary's own UNKNOWN fallback aside -- clears 6.6:1
+  // against the field the strokes are drawn on and 5.9:1 against the raised surface the legend's swatches
+  // sit on; UNKNOWN, which stands for a family outside the closed vocabulary rather than for a family,
+  // clears 4:1 on both.
+  for (const [family, hue] of Object.entries(RELATION_HUE_BY_FAMILY)) {
+    const floor = family === "UNKNOWN" ? 4 : 6.6;
+    assert.ok(contrastRatio(hue, BACKGROUND_HUE) >= floor, `${family}'s hue ${hue} is under ${floor}:1 against the field the strokes are drawn on`);
+    assert.ok(contrastRatio(hue, LEGEND_SURFACE_HUE) >= (family === "UNKNOWN" ? 4 : 5.9), `${family}'s hue ${hue} is unreadable on the surface the legend sits on`);
   }
 });

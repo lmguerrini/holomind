@@ -94,6 +94,20 @@ test("a document that does record a camera preset carries no notice and an uncha
   const explorer = mount(container, { document, reducedMotion: true });
   assert.equal(findByClass(container, "graph-explorer-view-3d-notice"), null);
   const root = container.children[0];
-  assert.deepEqual(root.children.map((child) => child.tagName).sort(), ["canvas", "canvas", "div", "div", "div", "div", "div"].sort());
+  // The two bare canvases, the one panel deck every panel lives in, and the deck's own scroll marker --
+  // and inside the deck, the legend of node kinds and relation families, the provenance drawer, the
+  // dataset-limit notice, the sentence about what the document kept back and the three control panels. A
+  // camera preset changes neither the root's element set nor the deck's.
+  assert.deepEqual(
+    root.children.map((child) => child.tagName).sort(),
+    ["canvas", "canvas", "div", "div"].sort(),
+  );
+  assert.equal(root.children[2].className, "graph-explorer-panels");
+  assert.equal(root.children[3].className, "graph-explorer-scroll-marker");
+  assert.equal(root.children[2].children.length, 7, "the deck does not carry the seven panels it always carried");
+  assert.deepEqual(
+    root.children[2].children.map((child) => child.tagName),
+    Array.from({ length: 7 }, () => "div"),
+  );
   explorer.unmount();
 });

@@ -7,12 +7,17 @@ from the document's `semantic`, `presentation`, `lens_states` and `paths`; a Can
 WebGL2 renderer draw that same scene over the same node identities, and a pure-JS reference rasteriser
 draws it again, in Node, for the acceptance suite and the bundle's own untracked PNG stills (the tracked
 stills beside the golden snapshot are a deterministic SVG rendering of that same scene). `mount(container, options)`
-is host-agnostic: it never assumes `container` has layout, and it returns `{ unmount, select,
-selectRelation, expand, replay, compare }` over a provenance drawer (for a node or a relation), lens
-comparison, path replay labelled CURATED/DERIVED,
+is host-agnostic: it never assumes `container` has layout, and it returns `{ state, unmount, select,
+selectRelation, expand, collapse, replay, stopReplay, compare, labelOverlaps }` over a provenance drawer (for
+a node or a relation), lens comparison, path replay labelled CURATED/DERIVED,
 step-by-step neighbourhood expansion from the file alone, an explicit "not in this dataset" notice, a
 pointer hit that resolves through the same hit test every renderer uses, and a reduced-motion path --
-never a live query, never an invented node, never a re-computed layout.
+never a live query, never an invented node, never a re-computed layout. Every action that can be undone
+carries the one that undoes it (`collapse` for `expand`, `stopReplay` for `replay`), and the three control
+panels the page shows are wired to exactly those methods -- see "The three control panels" below. `state` is
+the controller's own state, travelling with the methods so a host can read what the explorer currently shows
+rather than remember the answers to the calls it made, and `labelOverlaps()` is the plan's own account of
+the label pairs the current frame could not separate (empty for every frame with room for its names).
 
 The engine never lays out: every position comes from `presentation.node_positions`, produced once by the
 projector. The scene model never carries an epistemic field (no `claim_type`, `grounding_mode`,
@@ -21,13 +26,25 @@ and per-lens emphasis in `[0, 1]`.
 
 ## Marks, emphasis and interaction
 
-Every rendering draws from one mark table, `src/marks.mjs`: `markForNode(node, { activeLensId, selected,
-emphasised })` returns a node's own disc (`shape`, `radius`, `hue`, `ring`) and `strokeForRelation` a
-relation's stroke. The table carries exactly one hue per member of the closed node-kind vocabulary -- an
-unrecognised kind draws the vocabulary's own `UNKNOWN` tint, never a neighbour's -- and the radius is
-still the shared base-plus-lens-emphasis rule the two browser renderers always agreed on. The dark field
-and the light mark are unchanged: the hues are tints on it, not a palette, and a relation's stroke is
-never keyed on its family.
+Every rendering draws from one mark table, `src/marks.mjs`: `markForNode(node, { activeLensId,
+activeLensIds, selected, emphasised })` returns a node's own disc (`shape`, `radius`, `hue`, `ring`) and
+`strokeForRelation` a relation's stroke. The table carries exactly one hue per member of the closed
+node-kind vocabulary -- an unrecognised kind draws the vocabulary's own `UNKNOWN` tint, never a
+neighbour's -- and the radius is still the shared base-plus-lens-emphasis rule the two browser renderers
+always agreed on. The dark field and the light mark are unchanged: the hues are tints on it, not a palette.
+
+The kind channel is now a measured one rather than a nominal one. Every kind hue is a light mark on the
+dark field (each channel at least 150 of 255, every one at least 9.4:1 against the field) and no kind hue
+reaches 3:1 against `LABEL_HUE`, so a disc never dissolves into the label on its plate -- and the sixteen
+hues are packed so that the closest pair in the table, `concept` and `domain`, is 31/255 apart in the
+largest channel (`|dR|`, `|dG|`, `|dB|` at once), with `tradition`/`figure` at 32 and `figure`/`diagram`
+at 33. That is a floor under every kind pair a reader can be shown, checked by `test/marks.test.mjs`
+against the table itself. The same rule holds for relation families, one channel further out: every family
+stroke is its own family's hue in both browser renderers, the closest pair in that table is 35/255 apart,
+and each of the eleven family hues clears 6.6:1 against the field it is drawn on and 5.9:1 against the
+raised surface the legend sits on -- the vocabulary's own `UNKNOWN` stroke, the hue a family outside the
+closed vocabulary draws in, still clears 4:1 on both. The reference rasteriser still draws the one plain
+stroke, which is the frozen check's own subject and not a second opinion about the channel.
 
 `mount` derives one `emphasis` object on every draw -- `{ selectedId, selectedRelationId, pathNodeIds,
 pathRelationIds, expansionNodeIds }`, read from the controller's own state and its last replay and
@@ -41,10 +58,29 @@ Pointer selection is that same rule from the other side: `mount` listens for
 `pointerdown` on the 2D canvas, converts to canvas coordinates, and asks the shared hit test over the same
 projection -- a hit selects, a miss does nothing at all.
 
-Each renderer draws `node.label` at the projected position offset by the mark's own radius, in a fixed
-system font stack, cut with an ellipsis past a fixed width; a node the scene does not carry gets no label,
-and none is derived. The 3D view draws them on a transparent Canvas2D layer over the WebGL canvas,
-positioned by the same projection the WebGL pass used.
+Each renderer draws `node.label` on a plate at the projected position offset by the mark's own radius, in a
+fixed system font stack; a node the scene does not carry gets no label, and none is derived. What fits is
+decided by measuring the text, not by counting its characters, and the plate is sized by the same
+measurement. The two browser renderers ask the context that is about to paint the glyphs --
+`ctx.measureText`, at the font size the text is drawn at -- so a plate is never narrower than the ink
+inside it. A host with no font engine (the reference rasteriser, the SVG still, a scripted double in the
+tests) falls back to `measureLabelTextWidthPx`, which sums a per-class advance ratio per code point --
+fullwidth, wide, uppercase, narrow and default -- so even there the width is read off the text rather than
+its character count. Either way the label is cut with an ellipsis at the last length whose measured width
+still fits the plate, which is what keeps a label of wide glyphs inside the plate drawn for it. A label the frame leaves no room for at all is dropped rather
+than drawn over another, and `planPresentation` reports exactly what it dropped. A pair the frame genuinely
+cannot separate -- a perspective that leaves two nodes no position apart -- is the one case where a plate
+is drawn on a collision, and it is not silent: the plan records which pair it could not seat
+(`overlaps`/`overlapPartners`, as the document's own node and cluster ids), `mount` exposes the list
+through its handle as `labelOverlaps()`, and the page states it in one sentence in the deck
+(`.graph-explorer-label-overlap`) whenever the list is not empty. Leaders, plates and
+glyphs are painted in that order, in all three renderers, so a plate can never be drawn over by another
+label's leader. The 3D view draws its labels on a transparent Canvas2D layer over the WebGL canvas,
+positioned by the same projection the WebGL pass used. The SVG still's own legend stands on one plate of
+the same hue, sized from its widest row: the still is exactly the frame it keys, so without it a reader
+reads family names through relation strokes and enclosure outlines. Each key is pinned to its own measured
+width (`textLength`, as every scene label's run is), so no key's ink leaves the block's plate whatever font
+the reading device resolves. The page's own legend is a DOM panel on the raised surface and needs no plate.
 
 A document that carries no nodes at all is the one case `mount` answers in words rather than in marks: the
 explorer root carries `.graph-explorer-empty-state` with the fixed sentence `this document carries no nodes`,
@@ -75,23 +111,159 @@ and the positions second, and a document with no nodes at all keeps the single e
 instead. Nothing is invented to fill the view: no layout is recomputed and no camera is fitted to the
 points, and the sentence goes away the moment the view is no longer empty.
 
-`src/explorer.css` lays the two views side by side above the panels, stacked below one fixed narrow width,
-and gives the top grid row a definite height (`420px`) so both rows' boxes are measurable. The panels sit
-in the grid's *implicit* rows, and those rows are sized `minmax(0, 1fr)`; the root carries the page bound
--- `box-sizing: border-box` and `height: calc(100vh - 16px)`, the user-agent's own 8px body margin top and
-bottom. It is worth being exact about which of those does the bounding, because an earlier version of this
-paragraph claimed something that is not true of grid layout: a definite container height does not shrink an
-`auto` row. An `auto` row takes its content's own height and overflows the container once that content
-grows -- the definite height fixes the *container's* box, never the row's ceiling. A `1fr` track does
-resolve against the definite height, so each panel row takes an equal share of exactly what the views left
-behind; `minmax`'s `0` floor removes the automatic minimum size that would otherwise let a panel's own
-content raise its track's floor, and each panel is a scroll container with `min-height: 0` of its own. The
-panels' place on the page is therefore a property of the layout rather than of what they happen to carry:
-the rows that must keep their size do, the rows that read the scene take their share and scroll, and the
-panels of a 1280x800 host stay inside the viewport no matter how many provenance terms a selection puts in
-the drawer -- the twenty-two terms a selected node carries included, after a replay and an expansion as
-readily as at load. The narrow layout releases the bound (`height: auto`), both stacked views needing their
-two definite rows.
+One more thing the page says in words, and the only one it says about what it was *not* given: a document
+whose `provenance.omitted_private_evidence_count` is greater than zero gets that count stated on the page,
+in `.graph-explorer-omitted-evidence`, as `This document reports N private-evidence items omitted: the
+viewer draws what it was given and never restores what the document kept back.` -- with `item` singular
+when the count is one. The count is the
+document's own -- `scene.omittedEvidenceCount`, copied through by `engine.mjs` -- and the page states it
+rather than deriving one, because the whole of what the count names is what the document did not hand
+over: there is nothing in the scene to count. A document that reports none gets an empty element, which
+the stylesheet takes out of the layout, so a count of zero is a page with no such sentence rather than a
+sentence about nothing.
+
+## The three control panels
+
+The three panels below the views are no longer empty boxes: `mount` fills each with one row of real,
+labelled HTML controls, wired to its own methods and to nothing else.
+
+- **Compare** (`.graph-explorer-lens-controls`) -- one `<button>` per lens state the document records,
+  labelled with that lens's own id and carrying its own chosen-ness as `aria-pressed`. Pressing one lens
+  draws both views under it against none; pressing a second draws both views under the two of them
+  together, each view still under its own projection. A node the two lenses disagree about is drawn at the
+  strongest emphasis either of them records for it (`markForNode`'s `activeLensIds`), so a reader sees what
+  the pair jointly marks out and not only what each lens marks alone. The comparison is a *pair*, so a
+  third press is answered
+  by the panel with the sentence `two lenses are already chosen: unpick one before choosing another` rather
+  than by silently replacing one of the two; pressing a chosen lens again unpicks it and redraws.
+- **Replay** (`.graph-explorer-path-controls`) -- one `<button>` per path the document records, labelled
+  with that path's own provenance and title (`CURATED` or `DERIVED` first, as the narration carries it),
+  plus one `stop replay` button that clears the replay the same way `stopReplay()` does. Every path is
+  listed; none is hidden behind a chooser.
+- **Expand** (`.graph-explorer-expansion-controls`) -- `expand <id>` and `collapse <id>`, named for the
+  selected node they will act on. Expand opens one recorded layer of that node's own precomputed
+  neighbourhood per press; collapse closes every layer this session opened for it, so the frame goes back
+  to the one it drew before the first step. With a *relation* selected rather than a node, the panel says
+  a node is what it needs -- a relation is not a seed -- and invents no id to stand in for one.
+
+Every control is operable by pointer and by keyboard: each is a native `<button>`, so Tab reaches it in
+document order and Enter or Space activates it exactly as a click does, and `mount`'s own frame-level
+`keydown` handler ignores any key whose target is a control (`CONTROL_TAGS`), so one keystroke never does
+two things. The stylesheet gives every button a `:focus-visible` outline in `--graph-explorer-focus`, a hue
+that clears 3:1 against both the raised panel and the page surface.
+
+The controls are built once, at mount, and after that only their own pressed state and their panel's
+sentences are rewritten in place -- rebuilding a panel would take the button the reader is standing on out
+of the page and drop them out of the tab order at the moment their activation took effect. **No panel is
+ever empty**: each carries its caption, its sentence, and the result its own last action returned
+(verbatim, in the controller's own JSON spelling). A document with no lens states, no paths, or a node this
+document records no neighbourhood for says so in words in the panel itself
+(`this document records no lens states, so there is no lens to compare`, `this document records no paths,
+so there is no path to replay`, `this document records no neighbourhood for <id>`), and with nothing
+selected the expansion panel says `no node is selected: pick one in the 2D view with the pointer, or step
+through them with the arrow keys, and its neighbourhood can be opened here`. Those sentences are exported
+constants, so the wording is the same however the emptiness arose.
+
+Because the controls offer only ids the document itself carries, the dataset-limit notice is reachable from
+the page in one more way than before: `expand` on a real node of the scene for which the document records
+no precomputed neighbourhood sets the same notice element with `not in this dataset: this document records
+no neighbourhood for <id>`, and the panel's own expand button is what asks.
+
+The generated `dist/index.html` keeps the handle `mount` returns rather than discarding it: the page's own
+teardown uses it (a start-up that fails after a mount hands the explorer back through the same binding),
+and it is the object every one of these controls is wired to.
+
+`src/explorer.css` lays the explorer out in **two columns and two rows**, stacked below one fixed narrow
+width. The page's height is spent where it is actually left over.
+`--graph-explorer-page` is `calc(100vh - 16px)` -- the viewport less the user-agent's own 8px body margin
+top and bottom -- and the root carries it as `box-sizing: border-box; height: var(--graph-explorer-page);
+overflow: hidden`, so the explorer ends exactly where its viewport does. Inside, the rows are
+`minmax(0, 1fr) minmax(0, var(--graph-explorer-deck-row))`: the first is the room the deck's row left, and
+the second is the deck's row, which is the deck's **own measured content** -- `max-content` until `mount`
+measures it, then the pixels it measured, clamped to the room the root has left once the views' row has its
+160px floor. The deck's row is a ceiling on its content, never a share of the page: a host whose panels
+carry more than the room allows gets a scrolling deck, a host whose panels carry less gets exactly their
+height and no painted emptiness beside them. Neither row is measured from what a single panel carries, so
+no selection, refusal or longer legend can move a frame: the 3D frame takes the first row, and the 2D frame
+spans both rows in the narrow column (`grid-row: 1 / span 2`). The 2D view's fit is per-axis, so it fills
+whatever box it is given; the 3D frame asks for no shape of its own -- `width` and `height` are the cell's
+own and `aspect-ratio` is `auto` -- so the pane is painted to the edges of the room the grid gave it and the
+uniform fit is applied inside that box (see "Fitting the two views" below).
+
+The deck's row is what the page's promise is stated against. At the two shipped geometries (1280x800,
+1400x1400) it measures 419px and 391px, the height of the legend and all four control panels as the browser
+lays them out, and both readings clear the legend's own measured 50.8px -- so the one panel a reader must
+not have to scroll for, the legend the deck carries first, stands whole on arrival with the whole of the
+rest of the deck under it, and the deck's box is exactly its content rather than anything the page can make
+a panel stand below. A page taller than the deck needs gives the extra height to the frames; a page shorter
+than the deck's own content is the one case that scrolls, and that scroll is the deck's own and marked.
+
+The deck paints the raised surface across its whole box. Its panels are not the only thing in it: the flex
+gaps between them are the deck's own, and two of the panels the deck carries -- the legend, and the
+omitted-evidence sentence -- are lines of text rather than raised cards and declare no background of their
+own, so a transparent deck shows the page's background through the gaps and through both of them. Painted,
+the room the panels do not fill is the column's own surface, and what is left of the page surface inside
+the root is the grid's own chrome -- the root's 8px padding ring, the two 8px gaps, and the strip of the 3D
+frame's own cell the drawing's shape does not reach (102.7px either side of the frame at 1280x800; the
+445.1px below it at 1400x1400). A browser reading of the shipped page puts the largest connected region of
+it at 3.9% of the root's area at 1280x800 and 2.7% at 1400x1400, both inside the 5% the bare-region outcome
+allows at the geometry it names.
+
+A deck whose panels carry more than its box scrolls inside that box, and the overflow is marked **at rest**
+by the page's own scroll marker rather than left to the platform: a host whose scrollbars are overlays draws
+none until the box is scrolled, so a panel standing whole with its content continuing below the fold would
+read exactly like a panel that simply ends. The deck keeps `overflow-y: scroll` with a thin, coloured
+scrollbar (`scrollbar-width`/`scrollbar-color`, plus the `::-webkit-scrollbar` rules for Chromium) *and*
+carries a marker of its own -- `.graph-explorer-scroll-marker`, a bar in the same hues the platform bar is
+asked for, placed by the grid in the deck's own cell rather than inside it (an absolutely positioned child
+of a scroll container scrolls away from the edge it exists to report) and painted from the box's own
+`clientHeight`/`scrollHeight`/`scrollTop` on every draw and on every scroll. The thumb is the box's own
+share of its content, held to at least 16px so a long list still shows something, and sits at the reader's
+own fraction of the distance the box has left to scroll; a box that does not overflow is marked as not
+overflowing and given no thumb geometry at all.
+
+The one panel that may scroll inside itself is the provenance drawer, capped at
+`--graph-explorer-drawer-max` (the deck's row less the legend's own room and the gap above it) with a container of
+its own inside it (`.graph-explorer-provenance-drawer-scroll`) and a second marker of the same shape
+positioned against the panel, outside that container -- so a drawer taller than the space it has is read
+whole by scrolling the drawer, with its own affordance standing at the panel's edge rather than moving with
+the list under it. A selection the controller does not find leaves the drawer empty, and the stylesheet's
+`:empty` rule then takes the panel -- container and marker with it -- out of the deck.
+
+Nothing in the root scrolls and nothing leaves it (`overflow: hidden`), and the root is the containing block
+for everything it holds, so a panel's own out-of-flow child is clipped by it rather than positioned against
+the page -- the page's own scroll range is zero in every state. Every panel in the deck is content-sized and
+`flex-shrink: 0`, so a crowded deck scrolls rather than squashing a panel or pushing the views above it: a
+keyboard reader reaching a control inside the deck scrolls the deck, and focus moving through the panels
+moves nothing above them. A panel the page has nothing to say in is not laid out at all
+(`.graph-explorer-provenance-drawer:empty`, `.graph-explorer-dataset-limit-notice:empty`,
+`.graph-explorer-omitted-evidence:empty`, `.graph-explorer-legend:empty` -- `display: none`), so a state the
+page has no sentence for cannot stand there as an empty bordered box. The narrow layout releases the page
+bound and both scrolls with it (`height: auto; max-height: none; overflow: visible`, and neither the deck
+nor the drawer scrolls), hides both markers, and stacks the views, which then need both their definite
+`420px` rows.
+
+## Fitting the two views
+
+The 2D view's fit is the projection's own: each axis is scaled to its own extent, so the drawing fills
+whatever box the frame is given. The 3D view's fit is **uniform** -- one scale and one translation, applied
+to all three axes together (`src/viewport-fit.mjs`) -- because a per-axis stretch of a perspective
+projection distorts the camera's own view rather than fitting it. The deliberate difference is why the two
+views are given different boxes: the uniform fit's margin is measured against the drawing dimension
+(`min(width, height, width * spanY / spanX)`), so a frame taller than the cloud's own proportion letterboxes
+the drawing at its centre rather than shrinking it to fit the long axis, and the 3D column is the wider of
+the two so that letterbox is as shallow as the drawing's proportion allows. The frame itself is the whole of
+the cell the grid cuts for it -- `width: 100%`, `height: 100%`, `aspect-ratio: auto`, stretched on both axes
+-- so the pane reaches the edges of the room the deck's row released and the only room left inside it is the
+drawing's own margin. Sizing the frame to the drawing's own proportion instead -- `--graph-explorer-scene-aspect`,
+the figure an earlier round derived the frame's width from -- is a box that cannot fill its cell: 511.5px of
+a 716.88px cell at 1280x800 and 524.16px of a 969.3px one at 1400x1400, with 7.07% and 18.26% of the root
+left as flat surface beside or below the pane, which is the defect this composition closes. The frame's two
+inputs are the column and the row, and neither can be reached by a panel's content or by a selection -- so
+the frame never changes size when panel content does. Inside it the drawing's ink spans 87.2% x 92.4% of the
+frame at 1280x800 (625x315 of 716.88x341) and 92.8% x 59.4% at 1400x1400 (730x576 of 786.25x969.3); the
+second of those is the letterbox the uniform fit leaves in a pane taller than the cloud's own proportion --
+room inside the frame the view owns, not room the layout left bare.
 
 On a host that reports a width, `mount` wraps each view in a frame of its own -- the 2D canvas in a frame
 by itself, the WebGL canvas and its label layer in the frame they share -- and sizes every canvas from the
@@ -203,7 +375,7 @@ it serves has a NUL in its name and the path cannot be resolved.
 - `src/scene-projection.mjs`, `src/hit-testing.mjs` -- the projection and hit-testing math every renderer shares.
 - `src/marks.mjs` -- the one mark table: what a node's disc and a relation's stroke look like, the label rule, and the emphasis predicates.
 - `src/renderer2d.mjs`, `src/renderer3d.mjs` -- the Canvas2D and WebGL2 renderers (browser-only).
-- `src/explorer.css` -- the explorer's own stylesheet: two views side by side above the panels, stacked below one fixed narrow width.
+- `src/explorer.css` -- the explorer's own stylesheet: the 2D view in one column across both rows, the 3D view and the panel deck stacked in the other in a row each, the two painted scroll markers, all stacked below one fixed narrow width.
 - `src/raster.mjs` -- the pure-JS reference rasteriser the acceptance suite and the bundle's untracked, human-viewable PNG stills use.
 - `src/mount.mjs` -- the host-agnostic mount function.
 - `src/provenance.mjs` -- resolves a selected node's or relation's own source references.

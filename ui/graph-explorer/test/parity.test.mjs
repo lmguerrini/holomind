@@ -1,21 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { isWellFormedSvg, renderSVG } from "graph-explorer/scripts/svg.mjs";
+import { LEGEND_GROUP_OPEN, isWellFormedSvg, renderSVG } from "graph-explorer/scripts/svg.mjs";
 import { createExplorerController } from "graph-explorer/src/explorer-state.mjs";
 import { createRenderer2D } from "graph-explorer/src/renderer2d.mjs";
-import { render as referenceRaster, drawnEdgeSample, pixelColourAt } from "graph-explorer/src/raster.mjs";
+import {
+  BACKGROUND,
+  render as referenceRaster,
+  drawnEdgeSample,
+  pixelColourAt,
+  polygonContainsPoint,
+} from "graph-explorer/src/raster.mjs";
 import {
   EMPTY_EMPHASIS,
   BACKGROUND_HUE,
   MARK_BASE_HUE,
   RELATION_EMPHASIS_HUE,
+  RELATION_EMPHASIS_WIDTH_PX,
   RELATION_STROKE_HUE,
   emphasisFromState,
   hueForKind,
   hueToRgba,
+  innerMarkForKind,
   labelAnchorFor,
   labelTextFor,
+  legendMembersOf,
   markForNode,
 } from "graph-explorer/src/marks.mjs";
 import { createFakeContainer } from "./support/fake-dom.mjs";
@@ -24,7 +33,10 @@ import { loadGoldenDocument } from "./support/golden.mjs";
 
 const VIEW_2D = Object.freeze({ mode: "2d" });
 const CIRCLE_PATTERN = /<circle cx="(-?[\d.]+)" cy="(-?[\d.]+)" r="(-?[\d.]+)"([^/]*)\/>/g;
-const TEXT_PATTERN = /<text x="(-?[\d.]+)" y="(-?[\d.]+)">([^<]*)<\/text>/g;
+// A label's `<text>` carries the run's own plate constraint after its baseline (`textLength` and
+// `lengthAdjust`, see `scripts/svg.mjs`), and a legend key carries its hue there. `rest` is whatever
+// attributes follow the baseline, so the pattern reads both without any of them being named here.
+const TEXT_PATTERN = /<text x="(-?[\d.]+)" y="(-?[\d.]+)"([^>]*)>([^<]*)<\/text>/g;
 const LINE_PATTERN = /<line x1="(-?[\d.]+)" y1="(-?[\d.]+)" x2="(-?[\d.]+)" y2="(-?[\d.]+)"([^/]*)\/>/g;
 
 function matches(pattern, text, keys) {
@@ -43,11 +55,39 @@ function circlesOf(svg) {
 }
 
 function textsOf(svg) {
-  return [...svg.matchAll(TEXT_PATTERN)].map((match) => ({ x: Number(match[1]), y: Number(match[2]), text: match[3] }));
+  return [...svg.matchAll(TEXT_PATTERN)].map((match) => ({
+    x: Number(match[1]),
+    y: Number(match[2]),
+    rest: match[3],
+    text: match[4],
+  }));
+}
+
+/** The still's own `<text>` elements that belong to the scene -- every label and enclosure name -- with
+ *  the legend's own keys taken out. The legend is always the last group in the document, so the split is
+ *  at its opening tag and nothing else: a check that counts labels counts labels. (The legend's own
+ *  members and hues are held to the scene on their own terms in the family-channel suite, which checks
+ *  the mounted explorer's legend and the still's against the same reading of the document.) */
+function sceneTextsOf(svg) {
+  const open = svg.indexOf(LEGEND_GROUP_OPEN);
+  return textsOf(open === -1 ? svg : svg.slice(0, open));
 }
 
 function linesOf(svg) {
   return matches(LINE_PATTERN, svg, ["x1", "y1", "x2", "y2"]);
+}
+
+const POLYGON_PATTERN = /<polygon points="([^"]*)" fill="(#[0-9a-f]{6})" \/>/g;
+
+function polygonsOf(svg) {
+  return [...svg.matchAll(POLYGON_PATTERN)].map((match) => ({ points: match[1], fill: match[2] }));
+}
+
+/** Everything of a still that is not its legend: the scene's own marks, edges and labels. The legend is
+ *  always the last group in the document, so the split is at its opening tag and nothing else. */
+function sceneSectionOf(svg) {
+  const open = svg.indexOf(LEGEND_GROUP_OPEN);
+  return open === -1 ? svg : svg.slice(0, open);
 }
 
 function sameColour(a, b) {
@@ -99,7 +139,16 @@ test("the raster's marks are discs, and the SVG draws the same shape", async () 
   const radius = raster.nodeRadiusById.get(node.id);
   const fill = hueToRgba(markForNode(node).hue);
 
-  assert.ok(sameColour(pixelColourAt(raster, position[0], position[1]), fill), "the mark's own centre is not its own fill");
+  // The mark's own kind tint, read in the annulus between the inner mark's own reach and the rim -- the
+  // outer third of the disc, which no glyph reaches into (`INNER_MARK_CAP`, checked in the inner-mark
+  // suite). The exact centre is no longer this mark's fill: it carries the second kind channel, and the
+  // check that it does is the next test.
+  for (const [dx, dy] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) {
+    assert.ok(
+      sameColour(pixelColourAt(raster, position[0] + radius * dx, position[1] + radius * dy), fill),
+      `the mark is not its own kind's tint at ${dx},${dy} of its own radius`,
+    );
+  }
   // A square of this half-extent would cover the diagonal corner; a disc does not.
   const diagonal = Math.round(radius * 0.9);
   assert.ok(
@@ -113,6 +162,111 @@ test("the raster's marks are discs, and the SVG draws the same shape", async () 
   );
   assert.ok(circle, "the SVG draws no mark where the raster drew this node");
   assert.equal(circle.r, radius, "the two renderings disagree on this node's radius");
+});
+
+test("the still punches the same inner mark through every disc that the raster fills, vertex for vertex", async () => {
+  const scene = createExplorerController(await loadGoldenDocument()).scene;
+  const raster = referenceRaster(scene, VIEW_2D);
+  const svg = renderSVG(scene, VIEW_2D);
+  const sceneSection = sceneSectionOf(svg);
+  const polygons = polygonsOf(sceneSection);
+  assert.ok(polygons.length > 0, "the still draws no inner mark at all: the second kind channel is missing");
+  // The still's own pass, after every disc: a `<polygon>` written before a `<circle>` would be a hole a
+  // later mark could paint over, which is not the hole the other three renderers punch.
+  assert.ok(
+    sceneSection.lastIndexOf("<circle") < sceneSection.indexOf("<polygon"),
+    "the still writes an inner mark before a disc: a mark can be painted over its own kind's hole",
+  );
+
+  // One list of vertices per scene node, in the scene's own order, built from the mark table the raster and
+  // both browser renderers are handed -- the same reading of the same table, so a still that perturbed a
+  // vertex, dropped a polygon or reordered them would not match. The seconds pass of the Canvas2D renderer
+  // and the triangle pass of the WebGL2 one are held to this same list by their own suites.
+  const expected = [];
+  for (const node of scene.nodes) {
+    const position = raster.screenPositions.get(node.id);
+    if (!position) continue; // a node this view never placed draws no mark, exactly as the still leaves it.
+    const radius = raster.nodeRadiusById.get(node.id);
+    const inner = markForNode(node).inner;
+    assert.equal(inner.hue, BACKGROUND_HUE, "a still's inner mark is not drawn in the field's own colour");
+    for (const polygon of inner.polygons) {
+      expected.push({
+        points: polygon
+          .map(([x, y]) => `${(position[0] + x * radius).toFixed(2)},${(position[1] + y * radius).toFixed(2)}`)
+          .join(" "),
+        fill: inner.hue,
+      });
+    }
+  }
+  assert.deepEqual(polygons, expected, "the still's inner marks are not the raster's own, vertex for vertex");
+
+  // And the raster really fills them: at the isolated mark's centre there is the field's own colour, not the
+  // mark's tint -- the hole the still's polygon cuts, cut into the buffer too.
+  const isolated = mostIsolatedNode(raster);
+  const position = raster.screenPositions.get(isolated);
+  assert.ok(
+    sameColour(pixelColourAt(raster, position[0], position[1]), BACKGROUND),
+    "the raster painted the kind's tint over its own kind's inner mark",
+  );
+  assert.ok(
+    !sameColour(pixelColourAt(raster, position[0], position[1]), hueToRgba(markForNode(scene.nodes.find((n) => n.id === isolated)).hue)),
+    "the raster's marks carry no second kind channel at all",
+  );
+  assert.ok(
+    polygonContainsPoint(
+      markForNode(scene.nodes.find((n) => n.id === isolated)).inner.polygons[0].map(([x, y]) => [
+        position[0] + x * raster.nodeRadiusById.get(isolated),
+        position[1] + y * raster.nodeRadiusById.get(isolated),
+      ]),
+      position[0],
+      position[1],
+    ),
+    "the isolated node's own glyph does not cover its own centre: the punch checked above is a coincidence",
+  );
+});
+
+test("the still's legend swatches carry the kind's inner mark as well as its hue", async () => {
+  const scene = createExplorerController(await loadGoldenDocument()).scene;
+  const svg = renderSVG(scene, VIEW_2D);
+  const legend = svg.slice(svg.indexOf(LEGEND_GROUP_OPEN));
+  const { kinds, families } = legendMembersOf(scene);
+
+  // Every swatch row in document order, each with the polygons that follow it: a swatch's inner mark is
+  // written immediately after the swatch's own `<rect>` and before the next one, so the pairing is a fact
+  // about the document rather than about a layout the test recomputes.
+  const rows = [];
+  for (const [, tag, attributes] of legend.matchAll(/<(rect|polygon) ([^>]*?)\s*\/>/g)) {
+    if (tag === "rect") {
+      // The block's own plate is a rect too, and it is not a swatch: a swatch is the 9x9 square a mark's
+      // bounding box occupies, which is the shape and the pairing this check is about.
+      if (!/width="9" height="9"/.test(attributes)) continue;
+      rows.push({ attributes, points: [] });
+    } else {
+      rows[rows.length - 1].points.push(attributes.match(/points="([^"]*)"/)[1]);
+    }
+  }
+  assert.equal(rows.length, kinds.length + families.length, "the legend no longer keys every kind and family");
+
+  const kindRows = rows.slice(0, kinds.length);
+  kindRows.forEach((row, index) => {
+    const swatchY = Number(row.attributes.match(/y="([\d.]+)"/)[1]);
+    // A legend swatch stands for the 9×9 square a mark's bounding box occupies, with the swatch's own
+    // half-size standing where a mark's radius stands -- so the entry's glyph is the mark's own vertices at
+    // 4.5 pixels per unit, centred on the swatch, and never a second drawing of the same idea.
+    assert.deepEqual(
+      row.points,
+      innerMarkForKind(kinds[index]).polygons.map((polygon) =>
+        polygon.map(([x, y]) => `${(12.5 + x * 4.5).toFixed(2)},${(swatchY + 4.5 + y * 4.5).toFixed(2)}`).join(" "),
+      ),
+      `${kinds[index]}'s legend swatch does not carry that kind's own inner mark`,
+    );
+    assert.ok(legend.includes(`fill="${BACKGROUND_HUE}"`), "the swatch's inner mark is not drawn in the field's own colour");
+  });
+  // The family swatches are untouched: no family carries a kind, so no family row draws a polygon, and the
+  // family channel stays exactly the hue channel it has always been.
+  for (const row of rows.slice(kinds.length)) {
+    assert.deepEqual(row.points, [], `a relation family's swatch grew a kind channel: ${row.attributes}`);
+  }
 });
 
 test("the same emphasis draws the same ring in the raster and the SVG, and rings nothing else", async () => {
@@ -163,26 +317,69 @@ test("a lens's emphasis scales a node's radius the same way in the raster and th
   assert.ok(scaled > 0, "the chosen lens emphasised no node: the check proved nothing");
 });
 
-test("the raster draws one label run per labelled node, at the mark's own offset, and the SVG the same text", async () => {
+test("the raster records the placement pass's own runs, and the SVG draws the same text at the same place", async () => {
   const scene = createExplorerController(await loadGoldenDocument()).scene;
   const raster = referenceRaster(scene, VIEW_2D);
-  const texts = textsOf(renderSVG(scene, VIEW_2D));
+  const svg = renderSVG(scene, VIEW_2D);
+  const texts = sceneTextsOf(svg);
 
+  // The placement pass is the only thing that decides where a label goes, and both renderings go through
+  // it: the raster records its runs, the SVG draws them. They are the same runs, in the same order, at the
+  // same coordinates -- the raster's own record is what the still would draw.
+  assert.equal(raster.textRuns.length, texts.length, "the two renderings recorded a different number of labels");
   const labelled = scene.nodes.filter((node) => labelTextFor(node).length > 0);
-  assert.equal(raster.textRuns.length, labelled.length, "the raster drew a different number of labels from the nodes the scene carries");
-  assert.equal(texts.length, labelled.length, "the SVG drew a different number of labels from the nodes the scene carries");
+  assert.equal(raster.presentation.labelRuns.length, labelled.length, "the placement pass dropped a label the scene carries");
+  assert.equal(raster.presentation.clusterRuns.length, scene.clusters.all.length, "the placement pass encloses a different number of clusters from the ones the scene carries");
 
-  labelled.forEach((node, index) => {
-    const position = raster.screenPositions.get(node.id);
-    const mark = markForNode(node);
-    const [x, y] = labelAnchorFor(mark, position);
-    const run = raster.textRuns[index];
-    assert.equal(run.nodeId, node.id, "the raster's label run belongs to a node the scene does not carry");
-    assert.equal(run.text, node.label);
-    assert.deepEqual([run.x, run.y], [x, y], "the raster's label does not sit one mark radius from its node");
-    assert.deepEqual([texts[index].x, texts[index].y], [Number(x.toFixed(2)), Number(y.toFixed(2))]);
-    assert.equal(texts[index].text, node.label);
+  raster.textRuns.forEach((run, index) => {
+    assert.equal(texts[index].text, run.text, "the two renderings disagree on a label's own text");
+    assert.deepEqual(
+      [texts[index].x, texts[index].y],
+      [Number(run.x.toFixed(2)), Number(run.y.toFixed(2))],
+      "the two renderings put the same label in different places",
+    );
   });
+
+  // Every node run belongs to a node of the scene, and every one of them is on a plate of its own that no
+  // other plate overlaps and no label's ink escapes -- the property the whole placement exists for, checked
+  // on the runs both renderings actually used.
+  const byId = new Map(raster.presentation.labelRuns.map((run) => [run.nodeId, run]));
+  for (const node of labelled) {
+    const run = byId.get(node.id);
+    assert.ok(run, `${node.id} carries a label the placement pass never placed`);
+    assert.equal(run.text.length > 0, true);
+    assert.ok(run.plate.width > 0 && run.plate.height > 0);
+    assert.ok(
+      run.plate.x >= 0 && run.plate.y >= 0 && run.plate.x + run.plate.width <= 640 && run.plate.y + run.plate.height <= 480,
+      `${node.id}'s label plate leaves the frame`,
+    );
+    assert.equal(run.overlaps, 0, `${node.id}'s label could not be placed clear of everything else`);
+  }
+  const plates = [...raster.presentation.labelRuns, ...raster.presentation.clusterRuns].map((run) => run.plate);
+  for (let i = 0; i < plates.length; i += 1) {
+    for (let j = i + 1; j < plates.length; j += 1) {
+      const a = plates[i];
+      const b = plates[j];
+      const overlaps = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      assert.ok(!overlaps, `two plates overlap: ${JSON.stringify(a)} and ${JSON.stringify(b)}`);
+    }
+  }
+
+  // And no label sits on another node's own disc: the placement pass's free test, checked here against the
+  // radii the raster actually drew.
+  for (const run of raster.presentation.labelRuns) {
+    for (const node of scene.nodes) {
+      if (node.id === run.nodeId) continue;
+      const position = raster.screenPositions.get(node.id);
+      const radius = raster.nodeRadiusById.get(node.id);
+      const nearestX = Math.min(Math.max(position[0], run.plate.x), run.plate.x + run.plate.width);
+      const nearestY = Math.min(Math.max(position[1], run.plate.y), run.plate.y + run.plate.height);
+      assert.ok(
+        Math.hypot(position[0] - nearestX, position[1] - nearestY) >= radius,
+        `${run.nodeId}'s label plate crosses ${node.id}'s own disc`,
+      );
+    }
+  }
 });
 
 test("the SVG escapes a label's own markup, and the raster carries the same text unmangled", async () => {
@@ -201,7 +398,7 @@ test("the SVG escapes a label's own markup, and the raster carries the same text
   };
   const svg = renderSVG(scene, VIEW_2D);
   assert.ok(isWellFormedSvg(svg), "the SVG is not a well-formed XML document");
-  const texts = textsOf(svg);
+  const texts = sceneTextsOf(svg);
   assert.equal(texts.length, 1, "a node the scene carries with no label got a label anyway");
   assert.equal(texts[0].text, "☰ a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;");
   assert.ok(svg.includes("☰"), "the non-ASCII character did not survive as itself");
@@ -236,10 +433,12 @@ test("an emphasised relation draws the emphasised stroke in both renderings, and
   const svg = renderSVG(scene, VIEW_2D, { emphasis });
   const lines = linesOf(svg);
   assert.equal(lines.length, scene.edges.length);
-  const overridden = lines.filter((line) => line.rest.includes("stroke-width"));
+  // Emphasis is the width channel: a relation the frame singled out carries a stroke wider than the plain
+  // one. Every relation also carries a `stroke` of its own -- its family's hue -- so the stroke attribute
+  // alone says nothing about emphasis, and the count below is of the wire alone.
+  const overridden = lines.filter((line) => line.rest.includes(`stroke-width="${RELATION_EMPHASIS_WIDTH_PX}"`));
   assert.equal(overridden.length, path.relations.length, "the SVG emphasised a relation the frame did not single out");
   for (const line of overridden) {
-    assert.equal(Number(line.rest.match(/stroke-width="(\d+)"/)[1]), 2);
     assert.equal(line.rest.match(/stroke="(#[0-9a-f]{6})"/)[1], RELATION_EMPHASIS_HUE);
   }
   for (const relationId of path.relations) {
@@ -252,7 +451,16 @@ test("an emphasised relation draws the emphasised stroke in both renderings, and
 
   const plain = referenceRaster(scene, VIEW_2D);
   const plainSvg = renderSVG(scene, VIEW_2D);
-  assert.equal(linesOf(plainSvg).filter((line) => line.rest.includes("stroke")).length, 0, "an untouched frame overrode a stroke");
+  // An untouched frame emphasises nothing: no line carries a width of its own. It does carry a stroke of
+  // its own -- each relation its own family's hue (the family channel, below) -- so the claim here is about
+  // emphasis, which is the channel that changes a relation's width, and not about the stroke attribute.
+  const plainLines = linesOf(plainSvg);
+  assert.equal(
+    plainLines.filter((line) => line.rest.includes(`stroke-width="${RELATION_EMPHASIS_WIDTH_PX}"`)).length,
+    0,
+    "an untouched frame emphasised a relation",
+  );
+  assert.equal(plainLines.length, scene.edges.length, "the still no longer draws one line per relation");
   for (const edge of scene.edges) {
     assert.deepEqual([...drawnEdgeSample(plain, edge.id)], hueToRgba(RELATION_STROKE_HUE), `${edge.id} is not drawn in the plain stroke`);
   }

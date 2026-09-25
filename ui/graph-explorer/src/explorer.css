@@ -1,12 +1,50 @@
-/* The explorer's own stylesheet, shipped beside the JS: the two views side by side above the panels that
- *  read the scene, stacked once the host is narrower than the one fixed breakpoint below. It names only
- *  system fonts -- no external font, no image, no network of any kind -- and every colour here is a
- *  surface colour around the drawings, never a mark colour: the marks' own hues live in `marks.mjs`, so
- *  the frame and the field can never drift apart. The top grid row carries the one definite height the
- *  views are laid out in, and `mount` sizes each view's canvases from the box that view's own frame
- *  reports inside that row -- a frame nothing ever inline-sizes, so the box the host's own stylesheet
- *  lays out is the box every draw measures -- never the container's full width, which spans both
- *  columns. */
+/* The explorer's own stylesheet, shipped beside the JS. It names only system fonts -- no external font, no
+ *  image, no network of any kind -- and every colour here is a surface colour around the drawings, never a
+ *  mark colour: the marks' own hues live in `marks.mjs`, so the frame and the field can never drift apart.
+ *  `mount` sizes each view's canvases from the box that view's own frame reports -- a frame nothing ever
+ *  inline-sizes, so the box the host's own stylesheet lays out is the box every draw measures -- never the
+ *  container's full width, which spans both columns.
+ *
+ *  The height is the space the viewport actually leaves, and every pixel of it is spent. The root's height
+ *  *is* the page (`--graph-explorer-page`: the viewport less the user-agent's own body margins), so no band
+ *  of the viewport ever stands empty below the explorer; the grid's two rows then divide that box into the
+ *  panel column's own row (`--graph-explorer-deck-row`) and every pixel that row did not take.
+ *
+ *  The panel column's row is the deck's own content, measured. `mount` reads the height of every panel the
+ *  deck shows -- the legend, the two notices and the three control panels -- adds the gaps between them, and
+ *  writes that figure back here as a pixel length, clamped to the room the root has left once a floor is
+ *  kept for the views' row. So the deck is never a box standing partly empty (its row is what its panels
+ *  carry, to the pixel) and never a box hiding part of itself: the legend and all four control panels stand
+ *  whole at both shipped geometries, with no fold to scroll past to reach them.
+ *
+ *  That figure is taken once per root box -- when the page arrives, and again when the box the text was
+ *  measured in changes -- and not on every draw, and that is what keeps the frames still. Panels change
+ *  height with a selection: the drawer stands 438.6px tall, and one control panel's own hint line goes as
+ *  the selection arrives, so re-reading the deck on every draw would move the row by what a panel said and
+ *  the 3D frame above it would shrink, re-fit its projection and move every drawn mark. The drawer is also
+ *  measured *out* of the figure (its own box and the gap it stands in), so the row is the height the deck
+ *  reaches with no selection whatever the page is showing. A selection is then the deck's own scroll:
+ *  the drawer is capped (`--graph-explorer-drawer-max`, cut from this same row) and what the cap does not
+ *  show is marked on the page by the deck's scroll marker.
+ *
+ *  Everything the page says below the 3D view -- the legend, the provenance drawer, the dataset-limit
+ *  notice, the omitted-evidence sentence and the three control panels, in that reading order -- lives in
+ *  the panel deck, which fills that row exactly and scrolls its own content inside it. Two affordances
+ *  say so on the page itself, both painted rather than left to the platform: the deck's scroll marker (the
+ *  rules below) is drawn at rest whenever the deck's content exceeds its box, and the drawer carries a
+ *  marker of its own because it is the one panel the deck's own row cannot hold whole.
+ *
+ *  The heights this replaced each failed in their own way. One cut the first row to the 3D frame's own
+ * `aspect-ratio` and let the deck's row be the room left over, with the deck content-sized inside it -- so
+ * at 1400x1400 the row was 868.6px against a 390.7px deck and 477.9px of the column stood bare, while at
+ * 1280x800 the deck's 419px of content was clipped to the 311.9px the row gave it and the legend sat
+ * 56.1px below the deck's visible bottom. One gave the deck a definite budget -- at 1400x1400, 574.55px
+ * held for panels that carried 309.71px, so 264.8px of the page stood empty under the views. One made the
+ * deck a share of the page, `clamp(200px, 40% of the page, 380px)`, which at 1280x800 was 313.6px against
+ * 419px of panels and put the expansion controls below the deck's visible bottom. The row in force is the
+ * measurement itself, so none of those states exists now: the deck is as tall as what it carries, the
+ * frames take every pixel the deck did not, and what the row cannot hold on a host too short for both is
+ * the deck's own scroll, marked on the page. */
 
 :root {
   --graph-explorer-surface: #101016;
@@ -14,36 +52,98 @@
   --graph-explorer-edge: #2a2a34;
   --graph-explorer-text: #c8ccd8;
   --graph-explorer-text-quiet: #8b90a0;
+  /* The one hue the controls answer in: the focus ring a keyboard reader follows, the border of a control
+   *  that is pressed, and the mark on a chosen lens. It is a surface colour like the rest of this file and
+   *  never a mark colour -- the marks' own hues live in `marks.mjs`, so the frame cannot drift from the
+   *  field. It is chosen for the one measurement a focus ring has to pass: 10.9:1 against the raised panel
+   *  (`#16161d`) and 11.5:1 against the page surface (`#101016`), both far above the 3:1 a focus indicator
+   *  owes, so the ring is visible on either background a control sits on. */
+  --graph-explorer-focus: #7fd4ff;
+  /* The page's own box: the viewport less the user-agent's own 8px body margin top and bottom. The root's
+   *  height is exactly this, and the two rows plus the gap and the padding are divided out of it, so the
+   *  document's scroll range is zero at every geometry and in every state, whatever a panel's content turns
+   *  out to be. */
+  --graph-explorer-page: calc(100vh - 16px);
+  /* The room the two rows are divided out of: the page less the grid's own gap and padding. */
+  --graph-explorer-rows: calc(var(--graph-explorer-page) - 24px);
+  /* The panel column's own row: the second of the two rows, and the height of the deck's own content.
+   *  `max-content` is what a browser gives a row nobody has measured yet -- the right answer on a host
+   *  whose text is laid out by the same stylesheet, and the term a host that lays out nothing falls back to;
+   *  `mount` replaces it with the measurement itself, a pixel length read off the deck's panels with the
+   *  provenance drawer's own box excluded and clamped to the room the root has left once the views' row has
+   *  its floor, and writes it on the root, so the row is a measurement and never a share of the page. At
+   *  1280x800 that is 419px and at 1400x1400 391px, the panels' own arrival content at each geometry, so
+   *  neither deck is a box standing partly empty and neither hides a panel below a fold. The figure is taken
+   *  with no selection showing and re-taken only when the box it was taken in changes, which is why a
+   *  selection moves neither row and so neither frame. */
+  --graph-explorer-deck-row: max-content;
+  /* The drawn scene's own proportion, width over height: a fact about the document's projected cloud, read
+   *  in the browser rather than assumed, and a *record* here rather than a term of the layout -- no rule
+   *  below derives a length from it any more. An earlier round derived the 3D frame's *width* from the
+   *  views' row's height at this ratio, which made the frame the drawing's own shape; that rule is withdrawn
+   *  because a frame sized to the drawing's shape cannot fill the cell it is laid in -- 511.5px of a 716.88px
+   *  cell at 1280x800, 524.16px of a 969.3px one at 1400x1400 -- and the room it left was the flat bed the
+   *  deck's row had just released: 111x341px and 95x341px side strips at the first geometry (7.07% of the
+   *  root), a 786x445px band below the frame at the second (18.26%), 98.98% of it one hue. The frame now
+   *  takes the cell whole and the fit is applied inside it.
+   *
+   *  What the figure still states is the shape the *drawing* has, which is what the composition's own
+   *  readings are quoted against. The projected cloud's own *node span* is 1.2362 wide at both geometries --
+   *  the frozen projection's span, measured where the fit receives it, identical at 1280x800 and 1400x1400 to
+   *  four places, which is the projection's own scale-freedom showing. The *drawn* extent is wider than that
+   *  span, because the label plates are drawn at a font size the fit does not scale: sweeping the frame's
+   *  proportion from 1.40 to 1.60 and reading the ink box the self-check reads, the drawn extent comes out
+   *  between 1.44:1 and 1.61:1. The fit itself is uniform (`viewport-fit.mjs`), so a box that is not that
+   *  shape letterboxes the drawing rather than stretching it, and the box the drawing is handed is now the
+   *  cell. */
+  --graph-explorer-scene-aspect: 1.5;
 }
 
 .graph-explorer {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  /* The top row's definite height is what makes each view's own box measurable: a canvas laid out in an
-   *  auto-height row would report its intrinsic 150px, and a row sized from the canvas could never size
-   *  the canvas. 420px keeps the views inside an 800px-tall viewport beside the two 620px columns a 1264px
-   *  container lays out. The panels below it are what the first interaction grows, so the root is bounded
-   *  by the page rather than by its own content: `height` (never `max-height`, which a grid resolves tracks
-   *  against only by overflowing, leaving the rows below the fold) is the page less the user-agent's own 8px
-   *  body margin top and bottom -- the same 784px page the viewport model has always used -- and
-   *  `border-box` keeps that figure the root's whole box, padding included, so the last panel row ends at
-   *  784 rather than under the fold.
-   *
-   *  The panels sit in the grid's *implicit* rows, and those are sized `minmax(0, 1fr)` rather than left
-   *  `auto`. This is the whole of the bound, and it is worth being exact about why, because an earlier
-   *  version of this comment claimed something that is not true of grid layout: a definite container height
-   *  does not shrink an `auto` row. An `auto` row takes its content's own height and overflows the
-   *  container once that content grows -- the definite height only fixes the *container's* box, it never
-   *  becomes the row's ceiling. A `1fr` track does resolve against a definite container height, so
-   *  `minmax(0, 1fr)` gives every panel row an equal share of exactly what the views left behind, and
-   *  `minmax`'s `0` floor removes the automatic minimum size that would otherwise let a panel's own content
-   *  push its track past that share. Below the breakpoint the two views stack and need both their rows, so
-   *  the stylesheet releases the bound there -- and with the height no longer definite the `1fr` tracks
-   *  resolve to their content, which is what a stacked page wants. */
+  /* The two views are not given equal columns. The 3D view draws one uniform-scale fit of a projected
+   *  cloud that is wider than it is tall, so a tall frame letterboxes it: in two equal 620px columns at
+   *  1400x1400 the 3D pane drew 94.0% of its width and 44.0% of its height, 597px of its own frame
+   *  standing empty. The 3D column is the wider one -- 37fr to the 2D view's 27fr -- which keeps that
+   *  letterbox as shallow as the drawing's own proportion allows, and the 2D view, whose per-axis fit fills
+   *  any frame it is given, takes the narrower column and the full height of both rows. The floors keep a
+   *  view that small from being no view. */
+  grid-template-columns: minmax(240px, 27fr) minmax(320px, 37fr);
+  /* The root's height is the page: the explorer fills the viewport it was given rather than ending where
+   *  its content happens to end, so no band of the viewport stands empty below it. `border-box` keeps that
+   *  figure the root's whole box, padding included, and `overflow: hidden` is what keeps the page's own
+   *  scroll range at zero: the two rows are divided out of this box, so they cannot exceed it, and anything
+   *  a panel adds inside them is the deck's own scroll rather than the document's. The root is also the
+   *  containing block for everything it holds, so a panel's own out-of-flow children are clipped by it
+   *  rather than extending the document. */
   box-sizing: border-box;
-  height: calc(100vh - 16px);
-  grid-template-rows: 420px;
-  grid-auto-rows: minmax(0, 1fr);
+  height: var(--graph-explorer-page);
+  /* The first row takes every pixel the second did not; the second is the deck's own measured content,
+   * with `minmax`'s own zero floor so a host too short for both rows gives way to the deck's scroll rather
+   * than overrunning the page, and `max-content` as the term a browser uses before `mount` has written the
+   * measurement. Neither row is a share of anything: the deck's is what its panels carry, and the views'
+   * is the remainder. */
+  grid-template-rows: minmax(0, 1fr) minmax(0, var(--graph-explorer-deck-row));
+  /* How tall the views' own row came out: the room the two rows were divided out of, less the deck's row.
+   *  Written on this element, beside the deck's row, by the same measurement; `100%` is its value before
+   *  that measurement lands, which is also what both frames' own `height: 100%` resolves against. No rule
+   *  derives a length from it any more -- the 3D frame took its width from it while it was the drawing's
+   *  shape, and takes its cell whole since -- but the grid decides the row from `1fr` and this figure is the
+   *  page's own statement of what that came to, which the deck's row is the other half of. It is declared
+   *  here rather than on `:root` because a custom property's `var()` is substituted where it is *declared*:
+   *  a term cut from a value written on this element has to be declared on this element too, or it is
+   *  substituted against whatever `:root` says and inherits the result down. */
+  --graph-explorer-view-row: 100%;
+  /* How much of the deck's row the provenance drawer may take before it scrolls inside itself. The legend is
+   *  the first panel of the deck and the drawer the second, so the cap is the row less the legend's own
+   *  measured band (50.8px) and the gap between them, with room to spare: at both shipped geometries the
+   *  legend and the drawer then stand wholly inside the deck's box at rest, and the rest of the drawer is
+   *  read by scrolling the drawer itself, whose own marker says so on the page. Cut from the row above, so a
+   *  host whose row is clamped clamps the cap with it, and `calc()` here is resolved against the row's own
+   *  measured value rather than the `max-content` a `:root` declaration would have substituted. */
+  --graph-explorer-drawer-max: calc(var(--graph-explorer-deck-row) - 76px);
+  overflow: hidden;
+  position: relative;
   gap: 8px;
   padding: 8px;
   background: var(--graph-explorer-surface);
@@ -53,46 +153,230 @@
   line-height: 1.45;
 }
 
-/* The two views share the top row and fill the one column each occupies, so the box each view's frame
- *  reports is its own column, never the container; every panel below them reads across both columns. The
- *  frames are the elements `mount` measures, so nothing may inline-size one -- an inline size would win
- *  over this rule and latch the view to the first size it measured. */
+/* The bed the 3D frame is laid in: the first row of the wide column, painted in the raised surface before
+ *  anything else in the root. The frame now takes that cell whole, so the bed stands under it and paints
+ *  nothing a reader sees at either shipped geometry -- the cell and the frame are the same 716.88x341px box
+ *  at 1280x800 and the same 786.25x969.3px one at 1400x1400 -- and it is kept as the cell's own surface
+ *  rather than dropped: the room it paints is the room the pane would otherwise show as the page's own hue
+ *  if anything ever left the frame short of its cell, and the root's own padding ring and the gaps the deck
+ *  leaves between its panels are the whole of the bare term the measurement reads. It is a pseudo-element
+ *  rather than a fifth child of the root because the root's children are the scaffold's own elements -- the
+ *  two views, the deck and the deck's marker -- and a paint is not one of them; it is painted first, so it
+ *  lies under both the frame and the frame's canvas and takes no pointer event. */
+.graph-explorer::before {
+  content: "";
+  grid-column: 2;
+  grid-row: 1;
+  background: var(--graph-explorer-surface-raised);
+  pointer-events: none;
+}
+
+/* The frames are the elements `mount` measures, so nothing may inline-size one -- an inline size would win
+ * over this rule and latch the view to the first size it measured. Both connect their canvases absolutely,
+ * so neither frame's own content can add a pixel to the row it sits in. */
 .graph-explorer-view-2d-frame,
 .graph-explorer-view-3d-frame {
-  grid-column: span 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  position: relative;
+}
+
+/* The 2D frame takes the whole of the first column, both rows: its fit is per-axis -- the frozen
+ *  projection fits the document's own positions to each axis of the box it is handed -- so it fills any box
+ *  it is given, and the height the 3D frame cannot use is spent here rather than left empty. It asks for no
+ *  shape of its own (a shape would fight the two rows it spans) and its ceiling is the grid area it spans,
+ *  which is the room the two rows were given. */
+.graph-explorer-view-2d-frame {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  height: auto;
+  max-height: 100%;
+}
+
+/* The 3D frame *is* the first row's cell: it asks for no shape of its own (`aspect-ratio: auto`) and both
+ * of its dimensions are the ones the grid cut for it, so the frame's box and its cell are the same box --
+ * 716.88x341px at 1280x800 and 786.25x969.3px at 1400x1400, within a pixel -- and the pane is painted to
+ * its own edges rather than stopping short of them. The fit is applied *inside* that box (`viewport-fit.mjs`)
+ * and is uniform, so where the cell is not the drawing's own proportion the drawing is letterboxed at the
+ * centre of the pane instead of stretched to it, and the room the drawing does not take is inside the frame
+ * the view owns. Nothing here derives a length from the views' row's height or the drawing's proportion any
+ * more: a frame sized to the drawing's shape is a box that cannot fill its cell, which is the flat band this
+ * closes -- 7.07% of the root at 1280x800 and 18.26% at 1400x1400, the room the deck's own row had just
+ * released. `min-height: 0` and `max-height: 100%` keep the frame from being sized by its own canvas in
+ * either direction, and the stretch on both axes is what makes the frame the cell rather than a box centred
+ * in it. The cell is the column's own and the row's own, so no panel's content -- and no selection -- can
+ * reach either dimension: the frame changes size only when the grid does. */
+.graph-explorer-view-3d-frame {
+  grid-column: 2;
   grid-row: 1;
   width: 100%;
   height: 100%;
-  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  align-self: stretch;
+  justify-self: stretch;
+  aspect-ratio: auto;
 }
 
-/* The one sentence an empty document draws spans both columns below the views, so it never takes a view's
- *  own cell and never pushes a canvas out of the definite top row. */
+/* The panel deck: the one box every panel below the 3D view lives in, and the page's only scroll container.
+ *  It fills the second row of the second column -- the row that row is, no more and no less -- and it
+ *  paints the raised surface across its whole box. The paint is what keeps the column one panel rather than
+ *  panels floating on a page: a deck left transparent leaves the room its own panels do not fill -- the
+ *  flex gaps between them, and the legend's and the omitted-evidence sentence's own boxes, neither of which
+ *  is a raised panel -- showing the page's background, and a run of the page's background that size is
+ *  exactly the bare region this layout must not have. Painted, the room reads as the deck it is.
+ *
+ *  Its box is the row's own height, which is the measurement `mount` took of this deck's *resting* content:
+ *  the panels it shows with no selection, the drawer's own box left out, re-taken only when the root box
+ *  the text was measured in changes. That exclusion -- and that the figure is not re-read on every draw --
+ *  is what keeps the frame above it still: a selection opens the 438.6px drawer, one control panel's own
+ *  hint line goes at the same moment, the drawer is capped, and the row does not move. What a deck sized by
+ *  *every* panel it carries on every draw would do instead is grow or shrink the row by what a selection
+ *  said and move both frames with it. A deck whose panels carry more than the row scrolls inside this box rather than
+ *  pushing the page past its fold or taking a pixel from either frame: the drawer open over that resting
+ *  content is exactly such a state, and the marker below is what says so.
+ *
+ *  The overflow is marked by the deck's own scroll marker (the rules below), which `mount` shows whenever
+ *  this box's content exceeds it: a bar and a thumb painted by the page itself, at rest, whatever the
+ *  platform's own scrollbars do or do not draw. The two scrollbar rules below stay as well, because they
+ *  are what a browser that does draw one is asked to draw and cost nothing when it does not.
+ *
+ *  The panels inside it are content-sized (`flex-shrink: 0`), so a crowded deck scrolls as one box rather
+ *  than squashing the panel that made it crowded. A keyboard reader reaching a control inside it scrolls the
+ *  deck (a browser brings a focused element into view inside the element's own scroll container), so focus
+ *  moving through the panels moves nothing above them. `position: relative` makes it the containing block
+ *  for what its own panels take out of flow, so nothing a panel puts there can be positioned against the
+ *  page and grow the document instead -- and it is the containing block the scroll marker is positioned
+ *  against. */
+.graph-explorer-panels {
+  grid-column: 2;
+  grid-row: 2;
+  box-sizing: border-box;
+  position: relative;
+  background: var(--graph-explorer-surface-raised);
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  /* The two standard scrollbar properties, and the two `-webkit-` rules below, say the same thing twice on
+   *  purpose: the standard pair is what a browser that reads the CSS Scrollbars spec uses, and the
+   *  pseudo-elements are the fallback for one that does not. Both style a scrollbar the platform draws
+   *  *in the layout* -- a bar and a gutter rather than an overlay that appears only while a reader is
+   *  scrolling -- which is what makes the deck's overflow visible at rest. The hue is the surface edge's
+   *  own, so the affordance reads as part of the frame and never as a mark. */
+  scrollbar-width: thin;
+  scrollbar-color: #3d3d4b #0c0c12;
+}
+
+.graph-explorer-panels::-webkit-scrollbar,
+.graph-explorer-provenance-drawer-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.graph-explorer-panels::-webkit-scrollbar-track,
+.graph-explorer-provenance-drawer-scroll::-webkit-scrollbar-track {
+  background: #0c0c12;
+  border-left: 1px solid var(--graph-explorer-edge);
+}
+
+.graph-explorer-panels::-webkit-scrollbar-thumb,
+.graph-explorer-provenance-drawer-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid #0c0c12;
+  border-radius: 6px;
+  background: #3d3d4b;
+}
+
+/* The painted scroll marker: the affordance that says, on the page and at rest, that the box it stands
+ *  beside holds more than it is showing. It is painted by this stylesheet rather than left to the
+ *  platform's own scrollbars -- a host whose scrollbars are overlays draws none at rest, and a reader who
+ *  has to hover to learn a box continues below has been told nothing -- so the two hues below are the
+ *  track and thumb hues the platform's own bar is asked for above: the marker reads as that bar, in the
+ *  surface's own colours, and never as a mark.
+ *
+ *  It is a real element of the scaffold and never a child of the box it marks. Both scroll containers
+ *  scroll their content, and an absolutely positioned child of a scroll container scrolls with it -- a
+ *  marker thrown off the edge it marks the moment a reader uses it. So the deck's marker is placed by the
+ *  root's grid into the deck's own cell (below), the drawer's is placed against the drawer but outside the
+ *  drawer's scroller (below), and neither can be moved by the scrolling it exists to report. `position:
+ *  relative` on the deck's marker is what lets a grid item sit in the deck's cell while painting over it;
+ *  `pointer-events: none` is what keeps the affordance from standing between a reader and the panel edge
+ *  under it. */
+.graph-explorer-scroll-marker {
+  z-index: 2;
+  box-sizing: border-box;
+  width: 10px;
+  pointer-events: none;
+  background: #0c0c12;
+  border-left: 1px solid var(--graph-explorer-edge);
+}
+
+/* Placement, deck: a grid item of the root in the deck's own cell -- no track of its own, no child of the
+ *  scroller -- so its box is the deck's band exactly and the deck's own content scrolls under it. It is
+ *  hidden unless `mount` has measured the deck's content as exceeding its box, so a deck with nothing more
+ *  to show leaves the cell to the deck and the page is byte-for-byte the page it was. */
+.graph-explorer > .graph-explorer-scroll-marker {
+  position: relative;
+  display: none;
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: stretch;
+}
+
+.graph-explorer > .graph-explorer-scroll-marker[data-overflow="true"] {
+  display: block;
+}
+
+/* Placement, drawer: a child of the drawer and a sibling of the drawer's own scroller, pinned to the
+ *  drawer's padding box, so it stays at the drawer's edge while the definition list moves under it. */
+.graph-explorer-provenance-drawer > .graph-explorer-scroll-marker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+.graph-explorer-provenance-drawer > .graph-explorer-scroll-marker[data-overflow="false"] {
+  display: none;
+}
+
+/* The thumb: how much of the box is showing, and where in it the reader is. `mount` writes both figures
+ *  as inline lengths on every measure and on every scroll -- a marker is a reading of the box's own
+ *  numbers, so it is measured rather than approximated -- and the two rules here are what the reading
+ *  looks like: a rounded bar inset from the track's edges, in the platform bar's thumb hue. */
+.graph-explorer-scroll-marker-thumb {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  border-radius: 6px;
+  background: #3d3d4b;
+}
+
+/* The one sentence an empty document draws: the first thing in the panel deck, in the same quiet voice as
+ *  the other sentences the page says about itself, and never an element that takes a view's own cell. */
 .graph-explorer-empty-state {
-  grid-column: 1 / -1;
+  padding: 6px 8px;
+  color: var(--graph-explorer-text-quiet);
 }
 
 .graph-explorer-provenance-drawer,
 .graph-explorer-dataset-limit-notice,
+.graph-explorer-omitted-evidence,
 .graph-explorer-lens-controls,
 .graph-explorer-path-controls,
-.graph-explorer-expansion-controls {
-  grid-column: 1 / -1;
+.graph-explorer-expansion-controls,
+.graph-explorer-legend {
   min-width: 0;
 }
 
 .graph-explorer canvas {
   display: block;
-}
-
-/* Each view's frame holds its canvases and is positioned by the definite top row itself, so the box the
- * frame reports is the box its canvases are drawn into, and no canvas feeds its own intrinsic size back
- * into the row. The 2D frame holds one canvas; the 3D frame holds the WebGL canvas and, over it, the
- * transparent label layer `mount` positions with the very projection the WebGL pass used -- a layer that
- * never takes a pointer event, because selection belongs to the 2D view's own canvas. */
-.graph-explorer-view-2d-frame,
-.graph-explorer-view-3d-frame {
-  position: relative;
 }
 
 .graph-explorer-view-2d-frame canvas,
@@ -131,12 +415,32 @@
 }
 
 /* The one sentence the page shows when the `?snapshot=` value it was asked for was refused and the
- *  default document was drawn instead. It spans both columns below the views, so a reader sees it without
- *  it taking either view's own cell or pushing the panels past the fold. Unlike the view notices it is a
- *  grid item of the mounted scaffold, so it is neither absolutely positioned nor pointer-transparent; its
- *  text is a fixed sentence the page itself owns, never the refused value echoed back. */
+ *  default document was drawn instead. It is put at the head of the panel deck, so a reader sees it
+ *  without it taking either view's own cell and without it re-cutting the 3D frame's row -- the page puts
+ *  it there only once, at start-up, and the deck it sits inside is the deck the page always has. Unlike
+ *  the view notices it is a real item of the scaffold, so it is neither absolutely positioned nor
+ *  pointer-transparent; its text is a fixed sentence the page itself owns, never the refused value echoed
+ *  back. */
 .graph-explorer-refused-snapshot {
-  grid-column: 1 / -1;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 4px;
+  background: var(--graph-explorer-surface-raised);
+  color: var(--graph-explorer-text-quiet);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* The one sentence the page shows for a label pair the frame could not separate, when the document's own
+ *  projection leaves two plates no position apart. It names the pairs by the document's own ids in one
+ *  sentence, and it is a real panel of the deck like the rest -- not absolutely positioned, so it is read
+ *  rather than merely present, and scrollable with the deck like every other panel when the deck's box is
+ *  smaller than what it carries. `mount` builds it only when there is a pair to name, so a document whose
+ *  frames separate every label carries no such element at all and its deck is exactly as long as before. */
+.graph-explorer-label-overlap {
+  flex-shrink: 0;
   box-sizing: border-box;
   padding: 6px 8px;
   border: 1px solid var(--graph-explorer-edge);
@@ -148,11 +452,12 @@
 }
 
 /* The one refusal the page shows: whatever sentence a failed start-up carried, verbatim. It is the only
- *  child of the mount container in that state -- `mount` takes its own scaffold back out on any failure --
- *  so it sits at the top of the page, inside the viewport, with nothing above it to scroll past. Both the
- *  sentence and the path line below it wrap anywhere rather than widening the page: the path is a
- *  query-parameter value a caller chose, and an unbroken one several thousand characters long must not
- *  give the page a horizontal scrollbar. */
+ * child of the mount container in that state -- `mount` takes its own scaffold back out on any failure --
+ * so it sits at the top of the page, inside the viewport, with nothing above it to scroll past. The
+ * sentence is a block of its own (`.graph-explorer-error-sentence`) and the path line under it a second
+ * block, so the two never read as one run of text; both wrap anywhere rather than widening the page:
+ * the path is a query-parameter value a caller chose, and an unbroken one several thousand characters
+ * long must not give the page a horizontal scrollbar. */
 .graph-explorer-error {
   box-sizing: border-box;
   margin: 8px;
@@ -162,6 +467,11 @@
   background: #fff5f5;
   color: #7a1418;
   line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.graph-explorer-error-sentence {
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
@@ -182,20 +492,139 @@
   background: var(--graph-explorer-surface-raised);
 }
 
-/* Every panel is a scroll container of its own, and the `minmax(0, 1fr)` track it sits in is what bounds
- *  it: the track takes its share of the height the views left, and `overflow-y: auto` keeps every word of
- *  what the panel carries reachable inside that share. `min-height: 0` is the panel's own contribution to
- *  the same bound -- an item's automatic minimum size is `min-content` by default, which would let a panel
- *  push its track past the share the track was given. Nothing is dropped or shortened: the drawer's own
- *  definition list, the replay's JSON, the expansion's JSON and the dataset-limit sentence all stay exactly
- *  as `mount` wrote them, and a reader scrolls the panel, never the page. */
+/* The provenance drawer is the one panel that scrolls inside itself, because it is the one panel whose
+ * content can outgrow the room the deck has left on its own: a selected node's drawer carries 438.6px of
+ * definition list into a deck row that is the *resting* content's own 419px at 1280x800 and 391px at
+ * 1400x1400, so the deck alone would show the drawer's first two thirds and push everything after it --
+ * the controls, the legend -- out of the row a reader reaches without scrolling the deck. Capped at
+ * `--graph-explorer-drawer-max` and given its own scroll container, it is instead read whole by scrolling
+ * the drawer itself, with its own always-drawn scroll marker (`mount`'s, the rules below) saying at rest
+ * that there is more of it. Above the drawer's natural 438.6px the cap does not bind and the drawer is
+ * drawn whole; at both shipped geometries it does bind, and the drawer's own marker is what says so.
+ *
+ * The cap is a length cut from the deck's own row -- the row `mount` measured, which the drawer is
+ * deliberately not part of -- so the legend and the drawer's capped box fit inside the deck's box at rest
+ * at every geometry the row is written for, including a host short enough for the row to be clamped. It is
+ * not a percentage of the deck: a percentage max-height resolves against the containing block's *height*,
+ * so it would be the same figure read through the deck's box rather than through the row's own term.
+ *
+ * The panel is the capped box and the scroller is a child of it, rather than the panel being the scroller,
+ * for one reason: the panel's own scroll marker has to stand at the panel's edge while the list moves
+ * under it, and a marker inside a scroll container is a marker that scrolls. The scroller takes the whole
+ * of the capped box (`flex: 1 1 auto` with `min-height: 0`, so it shrinks to the cap rather than pushing
+ * past it), the marker is positioned against the panel, and `position: relative` is what makes the panel
+ * that marker's containing block. A drawer with nothing to say is still empty -- `mount` appends neither
+ * the scroller nor the marker for a selection the controller does not find -- so the `:empty` rule below
+ * still hides it. */
+.graph-explorer-provenance-drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: var(--graph-explorer-drawer-max);
+}
+
+.graph-explorer-provenance-drawer-scroll {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3d3d4b #0c0c12;
+}
+
+/* Every panel but the drawer takes exactly the height its own content needs and no more: the panel is a
+ *  content-sized item of the deck's column, and there is no minimum share for a panel to stand empty
+ *  inside of. Nothing is dropped or shortened either: the drawer's own definition list, the replay's and
+ *  the expansion's answers, the dataset-limit sentence and the omitted-evidence sentence all stay exactly
+ *  as `mount` wrote them, and a reader scrolls the panel that holds them -- never the page, never the
+ *  views -- to reach whatever the deck's box did not show at once. `flex-shrink: 0` is what keeps it that
+ *  way: a flex column shrinks an item only down to the item's own minimum, and a panel's minimum is its
+ *  content, so a crowded deck scrolls rather than squashing the panel that made it crowded. */
 .graph-explorer-provenance-drawer,
 .graph-explorer-dataset-limit-notice,
+.graph-explorer-omitted-evidence,
 .graph-explorer-lens-controls,
 .graph-explorer-path-controls,
-.graph-explorer-expansion-controls {
+.graph-explorer-expansion-controls,
+.graph-explorer-legend {
+  box-sizing: border-box;
   min-height: 0;
-  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+/* A panel the page has nothing to say in is not laid out at all: no border, no background, no place in
+ * the deck. The drawer stands empty until a node is selected and the dataset-limit notice until the
+ * controller refuses something, and an empty bordered box is a panel a reader reads as a panel that
+ * failed to load rather than as one with nothing to report. The legend is in this group too: a document
+ * with no node has no kind to name and no family to name, and the legend such a document leaves behind
+ * is exactly such an empty bordered box. `:empty` covers all four because all four are written as text
+ * and nothing else -- a panel that carries an element keeps its box, which is what a panel with content
+ * should do. */
+.graph-explorer-provenance-drawer:empty,
+.graph-explorer-dataset-limit-notice:empty,
+.graph-explorer-omitted-evidence:empty,
+.graph-explorer-legend:empty {
+  display: none;
+}
+
+/* What the frame's hues mean: one entry per node kind and one per relation family this document actually
+ * draws, each with a swatch painted in the very hue the renderers paint that member in. It is a panel
+ * like the others -- as tall as its own entries, in the deck, scrollable with it -- so a document with a
+ * long vocabulary never takes height from the views, and no entry is ever dropped to make the row fit.
+ *  The swatch carries the member's own hue as its `title` too, so the member a colour stands for is
+ *  stated and not merely implied. */
+.graph-explorer-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 4px;
+  background: var(--graph-explorer-surface-raised);
+}
+
+.graph-explorer-legend-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.graph-explorer-legend-title {
+  color: var(--graph-explorer-text-quiet);
+  text-transform: none;
+}
+
+.graph-explorer-legend-entry {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.graph-explorer-legend-swatch {
+  display: inline-block;
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 2px;
+}
+
+/* The second kind channel, in the legend: the member's own inner mark, clipped out of a span filled with
+   the field's own colour, so a swatch carries both of the channels a mark carries. The span fills the
+   swatch's padding box -- the 9x9 square inside the 1px border -- which is the square the mark's own
+   bounding box stands for, and the clip's own percentages are measured against it, so a glyph sits in the
+   legend exactly where it sits in a mark. */
+.graph-explorer-legend-inner {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.graph-explorer-legend-name {
+  color: var(--graph-explorer-text);
 }
 
 .graph-explorer-dataset-limit-notice {
@@ -203,8 +632,14 @@
   color: var(--graph-explorer-text-quiet);
 }
 
-.graph-explorer-dataset-limit-notice:empty {
-  display: none;
+/* The one thing the document reports about what it did *not* hand the viewer: how many private-evidence
+ * items its own provenance count omits. It is a sentence on the page rather than a number in the document
+ * the page was built from, because a count a reader cannot see is a count the frame silently disagrees
+ * with. It reads in the same quiet voice as the refusals -- it is a statement about the document, not an
+ * error -- and it is hidden by the rule above whenever the document reports none. */
+.graph-explorer-omitted-evidence {
+  padding: 6px 8px;
+  color: var(--graph-explorer-text-quiet);
 }
 
 .graph-explorer-provenance {
@@ -229,23 +664,172 @@
   overflow-wrap: anywhere;
 }
 
-/* One fixed breakpoint, so the layout is a rule rather than a guess: below it the two views stack, the
- * 2D view first, and every panel keeps its full width. The explicit top-row placement is released and
- * both stacked view rows are given the same definite height, so each view's frame still reports a box of
- * its own rather than fighting over row 1 of a one-column grid. */
+/* The controls that fill the three panels: one row per panel, carrying the label that says what the row is
+ *  for and then the real buttons, with the panel's own sentence on the line under it. Every one of them is
+ *  `font: inherit`, so the page's own type is what a reader reads rather than a button's default, and each is
+ *  a flex item of a wrapping row, so a document whose lens ids or path titles run long wraps its controls
+ *  onto more lines instead of widening the panel. None of this sizes anything the views care about: the
+ *  panels all live in the deck under the 3D view and beside the 2D one, so a panel that grows costs the deck
+ *  its own scrollbar, never a pixel of either frame.
+ *
+ *  The label shares the row with the buttons rather than taking one of its own, and the sentence keeps the
+ *  line under them, because that is the row a panel needs for the state it reports: the label, the buttons
+ *  on one line, and the panel's sentence -- the half of the panel that says, in words, what its controls
+ *  have to offer -- under them rather than under a fold the reader has to scroll. A label with a line of
+ *  its own would cost the row a second line of type and push the sentence out of the panel's own content
+ *  height, which is why the label sits in the row and the row's own margin is 2px.
+ *
+ *  The transcription of the controller's answer that used to sit under the sentence (the replay's and the
+ *  expansion's JSON, verbatim) is gone for the same reason: the sentence it followed already says what the
+ *  control did, in words, and it is taken out of flow entirely below rather than costing the row a line no
+ *  reader needs. The answer itself is unchanged and still returned by `mount`'s own `replay`, `expand`,
+ *  `collapse` and `compare`. */
+.graph-explorer-control-label {
+  margin: 0;
+  color: var(--graph-explorer-text-quiet);
+}
+
+.graph-explorer-control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 2px;
+}
+
+.graph-explorer-control-button {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--graph-explorer-edge);
+  border-radius: 3px;
+  background: var(--graph-explorer-surface);
+  color: var(--graph-explorer-text);
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.graph-explorer-control-button:hover {
+  border-color: var(--graph-explorer-focus);
+}
+
+/* What is chosen has to be visible as well as announced: a lens that is in the comparison and the path
+ *  that is being replayed both carry the one hue the controls answer in, in the border and in the text, so
+ *  the state a reader set is readable from the panel and not only from the frame. Every button that sets
+ *  this state also sets `aria-pressed` on itself (`mount`'s `syncLensPanel` and `syncPathPanel`), so the
+ *  rule and the state it draws are never out of step. */
+.graph-explorer-control-button[aria-pressed="true"] {
+  border-color: var(--graph-explorer-focus);
+  background: #17242e;
+  color: #d8eefc;
+}
+
+/* The visible focus ring every control owes a keyboard reader: a 2px outline in the controls' own hue,
+ * offset so it reads against the button's border rather than merging with it, and drawn only for the focus
+ * a keyboard gave (`:focus-visible`), so a pointer press does not leave a ring behind it. The hue clears
+ * 3:1 against both the raised panel and the page surface, which are the two backgrounds a button sits on. */
+.graph-explorer-control-button:focus-visible {
+  outline: 2px solid var(--graph-explorer-focus);
+  outline-offset: 1px;
+}
+
+/* The frame is a control surface of its own -- it carries `tabindex="0"` and answers the arrow keys and
+ * Enter -- so it owes a keyboard reader the same ring the panels' buttons owe one, in the same hue. Drawn
+ * on the outline, which takes no room in the grid, so the two view frames measure exactly what they
+ * measured before. */
+.graph-explorer:focus-visible {
+  outline: 2px solid var(--graph-explorer-focus);
+  outline-offset: 2px;
+}
+
+.graph-explorer-control-status {
+  margin: 0;
+  color: var(--graph-explorer-text);
+  overflow-wrap: anywhere;
+}
+
+/* The controller's own answer to the last activation this panel drove, kept in the panel so the page can
+ * be read back rather than only looked at. It is taken out of flow entirely -- no box, no line, no scroll --
+ * because a second line of type in the flow is a line of the deck's room every later panel has to scroll
+ * past to be reached. Out of flow it costs the deck's layout nothing at all, so what a reader sees is
+ * exactly what the panel looked like without it, and what a check reads is the controller's own result
+ * verbatim rather than a rendering of it. */
+.graph-explorer-control-result {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+
+/* One fixed breakpoint, so the layout is a rule rather than a guess: below it the two views stack -- the
+ * 2D view first -- and every panel keeps its full width. The explicit grid placement and the page bound are
+ * released together, and the views are given definite stacked rows of their own, so each frame still
+ * reports a box of its own rather than fighting over the first row of a one-column grid. */
 @media (max-width: 720px) {
   .graph-explorer {
     grid-template-columns: 1fr;
-    grid-template-rows: 420px 420px;
-    /* Two stacked views need both their rows, so the page bound above is released here: the promise it
-     *  holds is the one made for the 1280x800 host, and a narrow host keeps the whole explorer on one
-     *  scrollable page instead of squeezing the views into it. */
+    grid-template-rows: 420px 420px auto;
+    /* A narrow host stacks both views, so the page bound stops bounding the root and the page scrolls as a
+     * page: the promise the bound holds is the one made for the 1280x800 host, and a host this narrow keeps
+     * the whole explorer on one scrollable page instead of squeezing the views into it. The deck's
+     * scroll and the drawer's cap are released with it -- the panels simply run on down the page the page
+     * itself is already scrolling -- so nothing is hidden behind a scrollbar inside a page that scrolls. */
     height: auto;
+    max-height: none;
+    overflow: visible;
   }
 
+  /* Each stacked row is definite and the full width of the column, so each frame fills the row it was given
+   * and neither asks for a shape of its own: the 3D frame's row is the 420px the breakpoint fixes rather
+   * than the row the grid cuts for it, and the cloud's proportion is released with it -- a frame narrowed to
+   * its cloud's aspect would leave a band of the stacked row beside it, which is the room this host does not
+   * have to spend. The safety ceiling is released with the page bound it belongs to, and the bed with both:
+   * a frame that fills its own cell leaves it nothing to paint. */
   .graph-explorer-view-2d-frame,
   .graph-explorer-view-3d-frame {
     grid-column: 1 / -1;
     grid-row: auto;
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    width: 100%;
+    align-self: stretch;
+    justify-self: stretch;
+  }
+
+  .graph-explorer::before {
+    display: none;
+  }
+
+  .graph-explorer-panels {
+    grid-row: auto;
+    overflow: visible;
+  }
+
+  /* The drawer's cap and both scrollers are released with the page they belong to, so a narrow host reads
+   * the whole drawer down the page it is already scrolling. */
+  .graph-explorer-provenance-drawer,
+  .graph-explorer-provenance-drawer-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* And both markers go with them: a marker says a box holds more than it shows, and on this host there is
+   * no such box -- the deck's, in particular, would be a fourth item in a one-column grid, taking a row of
+   * its own out of the page. `mount` measures no overflow here either, so this only makes the rule true of
+   * the host rather than of what `mount` happened to measure. The attribute-carrying selector is named
+   * beside the plain one because it is the more specific of the two rules above and would otherwise win. */
+  .graph-explorer > .graph-explorer-scroll-marker,
+  .graph-explorer > .graph-explorer-scroll-marker[data-overflow="true"],
+  .graph-explorer-provenance-drawer > .graph-explorer-scroll-marker[data-overflow="true"] {
+    display: none;
   }
 }

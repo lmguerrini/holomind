@@ -31,6 +31,8 @@ import {
   EMPTY_STATE_SENTENCE,
   mount,
 } from "graph-explorer/src/mount.mjs";
+import { createExplorerController } from "graph-explorer/src/explorer-state.mjs";
+import { projectSceneToScreen } from "graph-explorer/src/scene-projection.mjs";
 import { createFakeContainer } from "./support/fake-dom.mjs";
 import { loadGoldenDocument } from "./support/golden.mjs";
 
@@ -120,14 +122,20 @@ test("a camera that looks from the point it looks at is named as the cause, not 
 });
 
 test("a camera that is well defined and a document every node sits behind is named as that, and only that", async () => {
-  // Measured, not assumed: `out/probes/behind.mjs` over the shipped projection places 25 of 25 nodes in
-  // the top-down view and 0 of 25 through this camera, whose own `position` and `target` are two different
-  // points -- so the sentence must name the camera's relation to the positions, and neither of the two
-  // other causes. This is the one shape that reaches the third sentence.
   const document_ = structuredClone(await loadGoldenDocument());
   const preset = document_.presentation.camera_presets[0];
   preset.target = [preset.position[0] + 1e6, preset.position[1], preset.position[2]];
   assert.notDeepEqual(preset.position, preset.target, "the fixture's camera is degenerate, so it pins the wrong sentence");
+  // Measured here rather than assumed, over the shipped projection and the same scene the page derives:
+  // this camera places none of the document's nodes, and the top-down view places every one of them. The
+  // fixture is therefore the one shape that reaches the third sentence -- a well-defined camera the nodes
+  // sit behind -- and not either of the two other causes, which is what the assertions below then require
+  // the panel to have named.
+  const scene = createExplorerController(document_).scene;
+  const placed = (view) => [...projectSceneToScreen(scene, view).screenPositions.values()].filter((position) => Number.isFinite(position[0]) && Number.isFinite(position[1])).length;
+  assert.equal(placed({ mode: "3d", projection: "perspective" }), 0, "the fixture's camera places nodes, so it does not reach the sentence this test pins");
+  assert.equal(placed({ mode: "2d" }), scene.nodes.length, "the fixture's positions do not all place in the top-down view, so the 2D panel is not the drawn control this test needs");
+  assert.ok(scene.nodes.length > 0, "the fixture carries no node at all");
   const { container, explorer } = mounted(document_);
   try {
     const notice3D = findByClass(container, CLASS_3D);
@@ -150,7 +158,14 @@ test("a document whose views both draw carries neither notice and an unchanged s
     assert.equal(findByClass(container, CLASS_3D), null);
     assert.equal(textsOf(container).length, 0);
     const root = container.children[0];
-    assert.equal(root.children.length, 7, "the sentences left an element behind on a document that draws");
+    // Four: the two frames, the one panel deck and the deck's own scroll marker -- and inside the deck,
+    // the legend, the provenance drawer, the dataset-limit notice, the omitted-evidence sentence and the
+    // three control panels. Only the two view sentences are absent here, and neither of them is a child of
+    // the root or of the deck.
+    assert.equal(root.children.length, 4, "the sentences left an element behind on a document that draws");
+    assert.equal(root.children[2].className, "graph-explorer-panels");
+    assert.equal(root.children[3].className, "graph-explorer-scroll-marker");
+    assert.equal(root.children[2].children.length, 7, "the sentences left an element behind in the deck");
   } finally {
     explorer.unmount();
   }

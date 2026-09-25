@@ -107,28 +107,41 @@ test("sizing the undrawn 3D canvas changes nothing about the 2D view or the scaf
   const withPresets = await loadGoldenDocument();
   const withoutPresets = await documentWithoutCameraPresets();
 
-  for (const [what, document_, expectedChildren] of [
-    // The five panels plus the two frames; and, for the document with no camera preset, the notice that
-    // takes the 3D panel's own place -- the one child the scaffold gains for that document, and the one
-    // this change must not disturb.
+  for (const [what, document_, expectedPanels] of [
+    // The two frames, the panel deck, and the deck's own scroll marker; inside the deck, the legend, the
+    // provenance drawer, the dataset-limit notice, the omitted-evidence sentence and the three control
+    // panels. A framed host moves the no-camera notice out of the deck and into the 3D frame it is the
+    // explanation for, so the deck holds the same seven panels for both documents and the root the same
+    // four children either way.
     ["a document with a camera preset", withPresets, 7],
-    ["a document with no camera preset", withoutPresets, 8],
+    ["a document with no camera preset", withoutPresets, 7],
   ]) {
     const { container } = createFakeContainer({ hostBox: () => BOX });
     const explorer = mount(container, { document: document_, reducedMotion: true });
     try {
       const root = container.children[0];
       assert.equal(root.className, "graph-explorer", `${what}: the root moved`);
-      // A host that reports a box gets the framed scaffold: the two frames in the views' own cells, then
-      // the five panels. The element set is the same for both documents -- which is the point of sizing
-      // the undrawn canvas rather than leaving it out.
-      assert.equal(root.children.length, expectedChildren, `${what}: the scaffold is not the one this module has always built`);
+      // A host that reports a box gets the framed scaffold: the two frames in the views' own row, then the
+      // one deck every panel lives in, then the marker the deck shows when its content outgrows it. The
+      // root's element set is the same four children for both documents -- which is the point of sizing the
+      // undrawn canvas rather than leaving it out -- and the no-camera notice a framed host moves into the
+      // 3D frame never enters the deck at all.
+      assert.equal(root.children.length, 4, `${what}: the root carries more than its two views, the panel deck and the deck's own scroll marker`);
       assert.equal(root.children[0].className, "graph-explorer-view-2d-frame", `${what}: the first cell is not the 2D view`);
       assert.equal(root.children[1].className, "graph-explorer-view-3d-frame", `${what}: the second cell is not the 3D view`);
+      assert.equal(root.children[2].className, "graph-explorer-panels", `${what}: the third cell is not the panel deck`);
+      assert.equal(root.children[3].className, "graph-explorer-scroll-marker", `${what}: the fourth cell is not the deck's own scroll marker`);
       assert.deepEqual(
         root.children.map((child) => child.tagName),
-        Array.from({ length: expectedChildren }, () => "div"),
+        ["div", "div", "div", "div"],
         `${what}: a canvas escaped its frame into the root's own grid`,
+      );
+      const panels = root.children[2];
+      assert.equal(panels.children.length, expectedPanels, `${what}: the deck does not carry the panels it always carried`);
+      assert.deepEqual(
+        panels.children.map((child) => child.tagName),
+        Array.from({ length: expectedPanels }, () => "div"),
+        `${what}: something other than a panel entered the deck`,
       );
       const canvas2D = findByClass(container, "graph-explorer-view-2d");
       assert.equal(canvas2D.style.width, `${BOX.width}px`, `${what}: the 2D view is not the size of its box`);

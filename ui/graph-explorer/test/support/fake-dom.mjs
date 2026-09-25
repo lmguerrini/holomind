@@ -16,12 +16,72 @@
  *  for real, and the DOM's own `replaceChild`, which `mount` uses to put a frame where its canvas stood.
  *  A window also carries a `ResizeObserver` here, because one carries it in a browser and `mount` reaches
  *  for it; it is extended by hand rather than the code weakened to go without. `textContent` reads back as every descendant's text concatenated, and writing it clears the
- *  children, so an element built with `createElement`/`textContent` reads like the text it holds. */
+ *  children, so an element built with `createElement`/`textContent` reads like the text it holds.
+ *
+ *  Two things here exist for the keyboard: `pressKey`, which models the browser's own activation of a
+ *  focused control (a keydown, then the click the browser fires for it), and `createFakeContainer`'s
+ *  `pointerOnly` option, which attaches every `click` a module asks for as a `pointerdown` instead -- the
+ *  pointer-only regression, mountable on demand so a keyboard check can be shown to catch it.
+ *
+ *  `createFakeContainer` also answers `observerCount()`: how many resize observers are still attached to
+ *  anything, which is the double's own account of what an `unmount` did or did not take down. */
 
 function noop() {}
 
+/** The browser's own activation of a focused control, as much of it as a test needs: a `keydown` for
+ *  Enter, or for Space, delivered to `element` -- and then, unless a handler called `preventDefault` on
+ *  it, the `click` the browser fires for that keypress. The click carries no pointer at all (`pointerType`
+ *  empty, `detail` 0), which is what a keyboard activation looks like, so a control wired to `click` is
+ *  activated and a control wired to `pointerdown` alone is not. Enter and Space are the two keys a button
+ *  responds to; any other key is delivered and produces nothing.
+ *
+ *  This is the double's stand-in for behaviour the double does not have -- a real browser's own default
+ *  action -- and it is deliberately the *only* way a test presses a key at a control: a check that
+ *  activates through it is a check that would go red for a control listening for the pointer instead. */
+export function pressKey(element, key) {
+  const event = {
+    key,
+    target: element,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+  };
+  element.dispatch("keydown", event);
+  if (event.defaultPrevented) return null;
+  if (key !== "Enter" && key !== " ") return null;
+  const click = { target: element, pointerType: "", detail: 0 };
+  element.dispatch("click", click);
+  return click;
+}
+
+/** An element's inline style: the plain longhands the scaffold writes, plus the custom-property bag a
+ *  module writes a *value* back onto the page through (`mount` writes the deck's own row as
+ *  `--graph-explorer-deck-row` on the root). The bag is kept the way a browser keeps one -- a name with a
+ *  value, readable back under that name and under no other -- so a check can read what the page was told
+ *  without a layout engine to resolve it. Nothing else here is derived from it: a custom property is not a
+ *  box, and the host's own stylesheet is still what answers every `clientWidth`/`clientHeight` question. */
 function createFakeStyle() {
-  return { width: "", height: "", display: "", position: "" };
+  const properties = new Map();
+  return {
+    width: "",
+    height: "",
+    top: "",
+    right: "",
+    display: "",
+    position: "",
+    setProperty(name, value) {
+      properties.set(String(name), String(value));
+    },
+    getPropertyValue(name) {
+      return properties.get(String(name)) ?? "";
+    },
+    removeProperty(name) {
+      const value = properties.get(String(name)) ?? "";
+      properties.delete(String(name));
+      return value;
+    },
+  };
 }
 
 function createFake2DContext() {
@@ -38,18 +98,35 @@ function createFake2DContext() {
      *  carried -- enough for a check to see that a draw happened, and what a draw singled out. */
     arcs: [],
     strokes: [],
+    /** Every closed path this context was asked to `fill`, as the points it was built from, the fill style
+     *  it carried, and how many `arc`s had been issued when it was filled -- the polygon half of what `arcs`
+     *  records for discs, so a check can read a mark's inner mark (a path, never an `arc`) off the same
+     *  context that drew the disc, and can tell that the inner mark's own pass came after every disc rather
+     *  than between two of them. */
+    polygons: [],
+    path: [],
     fillRect: noop,
     clearRect: noop,
-    beginPath: noop,
-    moveTo: noop,
-    lineTo: noop,
+    beginPath() {
+      this.path = [];
+    },
+    moveTo(x, y) {
+      this.path.push([x, y]);
+    },
+    lineTo(x, y) {
+      this.path.push([x, y]);
+    },
     stroke() {
       this.strokes.push({ strokeStyle: this.strokeStyle, lineWidth: this.lineWidth });
     },
     arc(x, y, radius) {
-      this.arcs.push({ x, y, radius });
+      // The fill style the caller had set when it asked for the arc, the way a browser paints it: a
+      // check can then read the hue each mark was drawn in, not only that a mark was drawn.
+      this.arcs.push({ x, y, radius, fillStyle: this.fillStyle });
     },
-    fill: noop,
+    fill() {
+      if (this.path.length > 0) this.polygons.push({ points: this.path, fillStyle: this.fillStyle, arcsAtFill: this.arcs.length });
+    },
     save: noop,
     restore: noop,
     fillText(text, x, y) {
@@ -116,8 +193,13 @@ function createFakeWebGL2Context() {
   };
 }
 
-function createFakeElement(doc, tag, hostBox = null) {
+function createFakeElement(doc, tag, hostBox = null, wireAs = null) {
   const listeners = new Map();
+  /** The event a listener is actually attached for. `wireAs` is the double's only lie about the DOM: with
+   *  `pointerOnly` it turns every `click` a module asks for into a `pointerdown`, so a scaffold wired for
+   *  the pointer alone can be mounted and pressed at -- the regression a keyboard-only test must catch. It
+   *  is `null` (attach exactly what was asked for) unless a test asks for it. */
+  const attachAs = (type) => (typeof wireAs === "function" ? wireAs(type) : type);
   let ownText = "";
   let assignedWidth = 0;
   let assignedHeight = 0;
@@ -130,6 +212,13 @@ function createFakeElement(doc, tag, hostBox = null) {
     height: 0,
     style: createFakeStyle(),
     attributes: {},
+    /** How tall this element's content is, and where in it the element is scrolled to: the two numbers a
+     *  scroll marker is painted from. A browser computes both from layout; this double has no layout to
+     *  compute them from, so a test states them -- which is the point: a check of what `mount` paints from
+     *  an overflow says what the overflow is, rather than hoping a fake layout engine produced one. Both
+     *  default to 0, the reading an element with no content and no scroll position gives. */
+    scrollHeight: 0,
+    scrollTop: 0,
     appendChild(child) {
       this.children.push(child);
       return child;
@@ -165,13 +254,15 @@ function createFakeElement(doc, tag, hostBox = null) {
       return { left: 0, top: 0, right: width, bottom: height, width, height };
     },
     addEventListener(type, handler) {
-      const handlers = listeners.get(type) ?? [];
+      const attached = attachAs(type);
+      const handlers = listeners.get(attached) ?? [];
       handlers.push(handler);
-      listeners.set(type, handlers);
+      listeners.set(attached, handlers);
     },
     removeEventListener(type, handler) {
-      const handlers = (listeners.get(type) ?? []).filter((candidate) => candidate !== handler);
-      listeners.set(type, handlers);
+      const attached = attachAs(type);
+      const handlers = (listeners.get(attached) ?? []).filter((candidate) => candidate !== handler);
+      listeners.set(attached, handlers);
     },
     listenerCount(type) {
       return (listeners.get(type) ?? []).length;
@@ -244,6 +335,11 @@ function createFakeElement(doc, tag, hostBox = null) {
  *  whatever a test assigned). */
 export function createFakeContainer(options = {}) {
   const hostBox = typeof options.hostBox === "function" ? options.hostBox : null;
+  // `options.pointerOnly` is the adversarial host: every `click` a module attaches is attached as a
+  // `pointerdown` instead, which is exactly the pointer-only wiring a keyboard check exists to catch. A
+  // mount into such a host is a mount nothing a keyboard does can operate, and a test that expects the
+  // keyboard to work goes red on it -- which is what makes the ordinary-host check below a real one.
+  const wireAs = options.pointerOnly === true ? (type) => (type === "click" ? "pointerdown" : type) : null;
   const observers = new Set();
   const boxOf = (element) => ({ width: element.clientWidth, height: element.clientHeight });
 
@@ -279,7 +375,7 @@ export function createFakeContainer(options = {}) {
     }
   }
 
-  const doc = { createElement: (tag) => createFakeElement(doc, tag, hostBox) };
+  const doc = { createElement: (tag) => createFakeElement(doc, tag, hostBox, wireAs) };
   doc.reportBoxChange = reportBoxChange;
   /** Delivers to every element currently observed, whatever changed its box -- for a `hostBox` model that
    *  now answers differently, with no assignment for the double to notice. */
@@ -293,5 +389,9 @@ export function createFakeContainer(options = {}) {
   doc.defaultView = createFakeElement(doc, "window", hostBox);
   doc.defaultView.ResizeObserver = FakeResizeObserver;
   const container = createFakeElement(doc, "div", hostBox);
-  return { document: doc, container };
+  /** How many observers are still attached to anything: the double's own account of what a teardown has
+   *  left behind. A mount that disconnected its observer takes its entry out of this set, so a check can
+   *  read one number after `unmount` rather than infer the removal from the absence of a delivery. */
+  const observerCount = () => observers.size;
+  return { document: doc, container, observerCount };
 }

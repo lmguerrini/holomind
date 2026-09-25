@@ -12,12 +12,17 @@
  *
  *  Nodes are point sprites: the fragment shader discards every fragment outside the unit disc read from
  *  `gl_PointCoord`, so a point sprite is a disc here exactly as it is a disc in the other three
- *  renderers. Under a perspective camera the drawn radius and the drawn alpha attenuate linearly with the
+ *  renderers. A node's *inner* mark -- the second kind channel -- is the one thing a point sprite cannot
+ *  carry, so it is uploaded as the mark table's own polygons, fan-triangulated into clip space and drawn
+ *  in the field's own colour after every disc: the same vertices, and so the same hole, as the Canvas2D
+ *  renderer, the reference rasteriser and the SVG still draw. Under a perspective camera the drawn radius and the drawn alpha attenuate linearly with the
  *  node's own depth along the camera's forward axis, between the two fixed constants below -- a cue read
  *  from the projection's own depth, moving no node and deriving no position. */
 
-import { BACKGROUND_HUE, EMPTY_EMPHASIS, RELATION_EMPHASIS_WIDTH_PX, hueToUnitRgb, labelAnchorFor, labelTextFor, markForNode, nodeIsEmphasised, pixelRatioOf, relationIsEmphasised, strokeForRelation } from "./marks.mjs";
+import { BACKGROUND_HUE, EMPTY_EMPHASIS, INNER_MARK_HUE, RELATION_EMPHASIS_WIDTH_PX, hueToUnitRgb, markForNode, nodeIsEmphasised, pixelRatioOf, relationIsEmphasised, strokeForRelation } from "./marks.mjs";
+import { planPresentation } from "./labels.mjs";
 import { projectSceneToScreen } from "./scene-projection.mjs";
+import { fitProjectedToViewport } from "./viewport-fit.mjs";
 import { pickNode } from "./hit-testing.mjs";
 
 const VERTEX_SHADER_SOURCE = `#version 300 es
@@ -190,7 +195,12 @@ export function createRenderer3D(canvas) {
 
   function draw(scene, view = {}, options = {}) {
     const mode3D = { ...view, mode: "3d", projection: view.projection ?? "perspective" };
-    const { screenPositions, viewport } = projectSceneToScreen(scene, mode3D);
+    const { screenPositions: projectedPositions, viewport } = projectSceneToScreen(scene, mode3D);
+    // The framing the 2D view has always had, applied to the 3D projection of the document's own camera
+    // preset: a uniform scale and a centring translation, so the scene this camera sees fills the frame it
+    // is drawn in instead of the middle of it. The camera is read, never moved (`viewport-fit.mjs`), and an
+    // empty projection is left exactly as it came back.
+    const screenPositions = fitProjectedToViewport(projectedPositions, viewport);
     // The ratio this backing store was scaled by: the mark table's radii and widths are CSS pixels, so
     // each is multiplied into the device pixels the point sprites and the offset stroke pair cover.
     const pixelRatio = pixelRatioOf(view);
@@ -206,6 +216,15 @@ export function createRenderer3D(canvas) {
 
     const emphasis = options.emphasis ?? EMPTY_EMPHASIS;
     const activeLensId = options.activeLensId;
+    // The combined reading: several lenses drawn at once, which is what a comparison of two of them means
+    // here. Read straight through to the mark table, which is the one place the combination is defined.
+    // A pair's *hue* channel is 2D-only by design (`LENS_PAIR_HUES`): this view keeps drawing the pair in
+    // the kind hues it always drew them in, so the one projection the pair is compared under is the 2D
+    // view's own -- and the pair's sentence on the page says which view carries the comparison.
+    const activeLensIds = options.activeLensIds;
+    // A starting text for each label, where the caller has already seen what both views print and wants
+    // the two to agree (see `planLabels`). `undefined` draws every label from its own recorded text.
+    const textFor = options.textFor;
 
     // The depth cue is a fact about a perspective camera alone: an orthographic projection has no depth
     // to read, so every node draws at the attenuation floor's other end -- full radius, full alpha.
@@ -221,7 +240,9 @@ export function createRenderer3D(canvas) {
       const to = screenPositions.get(edge.target);
       if (!from || !to) continue; // an endpoint this projection left undrawn is never drawn here either.
       const emphasised = relationIsEmphasised(emphasis, edge.id);
-      const stroke = strokeForRelation(edge, { emphasised });
+      // The family channel, as in the 2D view: each relation is stroked in its own family's hue, so the
+      // families are recoverable from the frame rather than only from the legend beside it.
+      const stroke = strokeForRelation(edge, { emphasised, familyHue: true });
       const group = edgeGroups.get(stroke.hue) ?? { stroke, clipPositions: [] };
       group.clipPositions.push(...edgeVertices(from, to, viewport, emphasised, pixelRatio));
       edgeGroups.set(stroke.hue, group);
@@ -241,12 +262,13 @@ export function createRenderer3D(canvas) {
     const drawnNodeIds = [];
     const spriteGroups = new Map();
     const ringGroups = new Map();
-    const textRuns = [];
+    const innerVertices = [];
     for (const node of scene.nodes) {
       const position = screenPositions.get(node.id);
       if (!position) continue;
       const mark = markForNode(node, {
         activeLensId,
+        activeLensIds,
         selected: emphasis.selectedId === node.id,
         emphasised: nodeIsEmphasised(emphasis, node.id),
       });
@@ -275,12 +297,39 @@ export function createRenderer3D(canvas) {
         ringGroups.set(mark.ring.hue, ring);
       }
 
-      const text = labelTextFor(node);
-      if (text.length > 0) {
-        const [x, y] = labelAnchorFor(mark, position, pixelRatio);
-        textRuns.push({ nodeId: node.id, text, x, y });
+      // The second kind channel, as the geometry the GPU is asked to draw: the mark table's own inner-mark
+      // polygons, scaled by the radius this node was just drawn at, converted to clip space and fanned into
+      // triangles. The point-sprite path cannot carry them -- a point sprite is one square sprite whose
+      // fragment shader keeps only a disc -- so the channel is real geometry here while the disc stays a
+      // sprite, which is the one place the two paths differ and the reason these vertices are the table's
+      // rather than a second shape table kept beside it.
+      if (mark.inner) {
+        for (const polygon of mark.inner.polygons) {
+          for (let index = 1; index < polygon.length - 1; index += 1) {
+            for (const point of [polygon[0], polygon[index], polygon[index + 1]]) {
+              innerVertices.push(
+                toClipSpace([position[0] + point[0] * radius, position[1] + point[1] * radius], viewport),
+              );
+            }
+          }
+        }
       }
     }
+    // Where every label goes, on what plate, with what leader -- and what this document's own clusters
+    // enclose. The WebGL pass draws no text (it has no font engine and no glyph geometry), so the placement
+    // is handed to the label layer above it, which paints exactly these runs at exactly these positions.
+    // `options.measureText` is the label layer's own font engine, where the host has one: this pass draws
+    // no glyphs, so the plate each label will sit on is measured on the context that will paint it.
+    const presentation = planPresentation(scene, {
+      screenPositions,
+      radiusById,
+      viewport,
+      pixelRatio,
+      measureText: options.measureText,
+      textFor,
+    });
+    const textRuns = presentation.labelRuns.map((run) => ({ nodeId: run.nodeId, text: run.text, x: run.x, y: run.y }));
+    for (const run of presentation.clusterRuns) textRuns.push({ clusterId: run.clusterId, text: run.text, x: run.x, y: run.y });
     // A ring is drawn as a slightly larger disc behind the mark's own disc: the point-sprite fragment
     // shader has one shape, so a ring is the part of the larger disc the smaller one does not cover.
     for (const { hue, clipPositions, pointSizes, alphas } of ringGroups.values()) {
@@ -289,9 +338,22 @@ export function createRenderer3D(canvas) {
     for (const { hue, clipPositions, pointSizes, alphas } of spriteGroups.values()) {
       uploadAndDraw(clipPositions, pointSizes, alphas, [...hueToUnitRgb(hue), 1], gl.POINTS);
     }
+    // The inner marks last: every one of them is a hole through to the field, so nothing may be drawn over
+    // one. Full alpha, and the field's own colour, which together replace the pixels under the glyph with
+    // exactly the colour the frame was cleared to -- the same hole the other three renderers paint, at any
+    // depth, where painting the glyph at the disc's own depth alpha would have made it a highlight.
+    if (innerVertices.length > 0) {
+      uploadAndDraw(
+        innerVertices,
+        innerVertices.map(() => 1),
+        innerVertices.map(() => 1),
+        [...hueToUnitRgb(INNER_MARK_HUE), 1],
+        gl.TRIANGLES,
+      );
+    }
 
     lastDraw = { drawnNodeIds, screenPositions, radiusById, drawnEdgeEndpoints, textRuns };
-    return { viewport, screenPositions, radiusById, drawnNodeIds, textRuns, pixelRatio };
+    return { viewport, screenPositions, radiusById, drawnNodeIds, textRuns, pixelRatio, presentation };
   }
 
   function pick(x, y) {

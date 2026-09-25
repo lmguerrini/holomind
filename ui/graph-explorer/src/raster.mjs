@@ -9,6 +9,10 @@
  *  changes nothing here, because nothing here ever animates: a single static frame is the only frame this
  *  rasteriser has ever known how to produce.
  *
+ *  Every mark is drawn with both of its kind's channels: its own kind's tint, and the kind's inner mark
+ *  punched through it in the field's own colour, from the one vertex table both browser renderers and the
+ *  SVG still are handed (`INNER_MARK_GLYPHS`), so a check can read the second channel off this buffer.
+ *
  *  Emphasis is rendered here for real -- an emphasised node draws its own kind's tint and a ring, an
  *  emphasised relation the emphasised stroke -- so a check can compare the pixels of an unemphasised
  *  frame against those of an emphasised one, which is how the Node suite sees interaction feedback at
@@ -20,14 +24,14 @@ import {
   EMPTY_EMPHASIS,
   LABEL_HUE,
   hueToRgba,
-  labelAnchorFor,
-  labelTextFor,
   markForNode,
   nodeIsEmphasised,
   relationIsEmphasised,
   strokeForRelation,
 } from "./marks.mjs";
+import { planPresentation } from "./labels.mjs";
 import { projectSceneToScreen } from "./scene-projection.mjs";
+import { fitProjectedToViewport } from "./viewport-fit.mjs";
 import { pickNode } from "./hit-testing.mjs";
 
 export const LIT_PIXEL_FLOOR = 400;
@@ -101,6 +105,50 @@ function strokeRing(pixels, width, height, center, innerRadius, ringWidth, colou
       const distanceSquared = dx * dx + dy * dy;
       if (distanceSquared < innerSquared || distanceSquared > outerSquared) continue;
       setPixel(pixels, width, height, x, y, colour);
+    }
+  }
+}
+
+/** One polygon of a mark's inner mark, filled in `colour` at `scale` pixels per unit vertex -- the
+ *  reference rasteriser's half of the second kind channel (`INNER_MARK_GLYPHS`), drawn from the very
+ *  vertex list the Canvas2D renderer, the SVG still and the WebGL2 renderer are handed. Coverage is an
+ *  even-odd crossing count taken at each pixel's own centre, so a pixel is painted exactly when the
+ *  polygon covers the pixel and not merely one of its corners -- the same all-or-nothing rule the discs
+ *  above are filled by. */
+/** Whether a closed polygon in screen coordinates covers one point, by an even-odd crossing count -- the
+ *  one coverage rule this rasteriser fills a mark's inner mark by, exported so a check can ask which
+ *  pixels a kind's own glyph covers without re-implementing the rule it is checking. */
+export function polygonContainsPoint(polygon, pointX, pointY) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    if (yi > pointY !== yj > pointY && pointX < xi + ((pointY - yi) / (yj - yi)) * (xj - xi)) inside = !inside;
+  }
+  return inside;
+}
+
+function fillPolygon(pixels, width, height, center, scale, polygon, colour) {
+  const points = polygon.map(([x, y]) => [center[0] + x * scale, center[1] + y * scale]);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const firstX = Math.max(0, Math.floor(minX));
+  const lastX = Math.min(width - 1, Math.ceil(maxX));
+  const firstY = Math.max(0, Math.floor(minY));
+  const lastY = Math.min(height - 1, Math.ceil(maxY));
+  for (let y = firstY; y <= lastY; y += 1) {
+    const scanY = y + 0.5;
+    for (let x = firstX; x <= lastX; x += 1) {
+      const scanX = x + 0.5;
+      if (polygonContainsPoint(points, scanX, scanY)) setPixel(pixels, width, height, x, y, colour);
     }
   }
 }
@@ -192,7 +240,13 @@ export function isEdgeDrawn(result, edgeId) {
  *  and a ring); `options.reducedMotion` is accepted and ignored, because this rasteriser never animates
  *  in the first place. */
 export function render(scene, view = {}, options = {}) {
-  const { screenPositions, viewport } = projectSceneToScreen(scene, view);
+  const { screenPositions: projectedPositions, viewport } = projectSceneToScreen(scene, view);
+  // The same framing the two browser renderers apply to a 3D projection: a uniform scale and a centring
+  // translation over the document's own camera preset, so the reference rasterisation and the browser views
+  // are framed alike. A 2D view is already fitted by the projection itself and is left as it came back, and
+  // an empty projection is left exactly as it came back too.
+  const screenPositions =
+    (view.mode ?? "2d") === "3d" ? fitProjectedToViewport(projectedPositions, viewport) : projectedPositions;
   const { width, height } = viewport;
   const emphasis = options.emphasis ?? EMPTY_EMPHASIS;
   const pixels = new Uint8ClampedArray(width * height * 4);
@@ -238,13 +292,29 @@ export function render(scene, view = {}, options = {}) {
     markColourKeys.add(colourKey(fill));
     fillCircle(pixels, width, height, position, mark.radius, fill);
   }
+  // The second kind channel, in its own pass after every disc for the same reason the discs have one after
+  // every ring: a mark's inner mark is a fact about that mark, and it must never be painted over by a
+  // neighbour's disc. It is drawn in the field's own colour, so it reads as a hole through to the
+  // background and never as a third tint the mark table does not carry.
+  for (const { mark, position } of drawnMarks) {
+    if (!mark.inner) continue;
+    const inner = hueToRgba(mark.inner.hue);
+    for (const polygon of mark.inner.polygons) {
+      fillPolygon(pixels, width, height, position, mark.radius, polygon, inner);
+    }
+  }
 
-  const textRuns = [];
-  for (const { node, position, mark } of drawnMarks) {
-    const text = labelTextFor(node);
-    if (text.length === 0) continue; // a node the scene carries with no label gets no label; none is derived.
-    const [x, y] = labelAnchorFor(mark, position);
-    textRuns.push({ nodeId: node.id, text, x, y, hue: LABEL_HUE });
+  // The labels this render draws, recorded but not painted: the same one placement pass the browser views
+  // and the SVG still go through, so the runs here are the runs a reader sees, at the positions, on the
+  // plates and with the leaders that pass decided. Nothing is painted for them -- this rasteriser has no
+  // font engine -- and nothing is painted for the clusters either: an enclosure outline painted here would
+  // put pixels on the edge samples the frozen relation-identity check reads (A-16), which is a fact about
+  // the reference rasterisation rather than about the enclosure. The SVG still, which is the rendering a
+  // reader looks at, draws both.
+  const presentation = planPresentation(scene, { screenPositions, radiusById: nodeRadiusById, viewport });
+  const textRuns = presentation.labelRuns.map((run) => ({ nodeId: run.nodeId, text: run.text, x: run.x, y: run.y, hue: LABEL_HUE }));
+  for (const run of presentation.clusterRuns) {
+    textRuns.push({ clusterId: run.clusterId, text: run.text, x: run.x, y: run.y, hue: LABEL_HUE });
   }
 
   let litPixelCount = 0;
@@ -282,6 +352,7 @@ export function render(scene, view = {}, options = {}) {
     emphasis,
     markColourKeys,
     textRuns,
+    presentation,
     pick,
     endpointsOf,
   };
