@@ -15,5 +15,7 @@ __pycache__/
 .coverage
 node_modules/
 dist/
+# the advisory lock beside the internal specification index
+fixtures/specifications/internal_index.json.lock
 # operating-system residue
 .DS_Store
