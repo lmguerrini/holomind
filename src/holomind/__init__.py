@@ -2,7 +2,7 @@
 
 The package is organised by the layers of the canonical architecture: ``domain`` (the storage-independent model),
 ``persistence``, ``provenance``, ``corpus``, ``distiller``, ``retrieval``, ``mathesis``, ``epistemic``, ``projection``,
-``spec`` and ``api``. Each subpackage documents its own boundary; none of them imports a database driver at import
+``spec``, ``internal`` and ``api``. Each subpackage documents its own boundary; none of them imports a database driver at import
 time, so the model can be reasoned about without any running service.
 """
 
@@ -19,5 +19,6 @@ SUBPACKAGES = (
     "epistemic",
     "projection",
     "spec",
+    "internal",
     "api",
 )
