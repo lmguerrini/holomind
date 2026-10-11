@@ -19,3 +19,8 @@ dist/
 fixtures/specifications/internal_index.json.lock
 # operating-system residue
 .DS_Store
+
+# The NousOS graph page package: materialized by scripts/materialize_graph_nousos.py, never committed (ADR-011 section 12).
+ui/graph-nousos/
+# Its temporary build directory, beside any target, while the script runs.
+.graph-nousos-staging.*/

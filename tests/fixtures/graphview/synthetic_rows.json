@@ -1,0 +1,460 @@
+{
+ "note": "SYNTHETIC rows with the exact shapes of HM's canonical tables; every value is invented. Use for tests only.",
+ "work": [
+  {
+   "id": "work.alpha.liber",
+   "record": {
+    "id": "work.alpha.liber",
+    "name": "Liber Alpha",
+    "aliases": [],
+    "description": "Alpha (c. 1000); invented treatise"
+   }
+  },
+  {
+   "id": "work.beta.manus",
+   "record": {
+    "id": "work.beta.manus",
+    "name": "Manus Beta",
+    "aliases": [
+     "Beta"
+    ],
+    "description": "Beta (c. 1500); invented manus"
+   }
+  },
+  {
+   "id": "work.delta.tabula",
+   "record": {
+    "id": "work.delta.tabula",
+    "name": "Tabula Delta",
+    "aliases": [],
+    "description": "Delta; invented table, named by no assertion"
+   }
+  }
+ ],
+ "source_record": [
+  {
+   "id": "alpha.liber",
+   "record": {
+    "source_id": "alpha.liber",
+    "work": "Alpha, Liber Alpha",
+    "author": "Alpha",
+    "edition": "Ed. X 1900",
+    "language": "la",
+    "tier": "TIER_1",
+    "rights_note": "public domain",
+    "status": "admitted",
+    "micro_audit": "internal note",
+    "requirement": "internal",
+    "artifacts_served": [],
+    "manifestations": [
+     "alpha.liber.ia-ocr.x"
+    ]
+   }
+  },
+  {
+   "id": "beta.manus",
+   "record": {
+    "source_id": "beta.manus",
+    "work": "Beta, Manus Beta",
+    "author": "Beta",
+    "edition": "Ed. Y 1950",
+    "language": "it",
+    "tier": "TIER_2",
+    "rights_note": "licensed",
+    "status": "admitted",
+    "micro_audit": "internal note",
+    "requirement": "internal",
+    "artifacts_served": [],
+    "manifestations": [
+     "beta.manus.scan.y"
+    ]
+   }
+  },
+  {
+   "id": "alpha.records",
+   "record": {
+    "source_id": "alpha.records",
+    "work": "Structured records of Alpha",
+    "author": null,
+    "edition": "structured source record",
+    "language": "en",
+    "tier": "TIER_3",
+    "rights_note": "project-authored",
+    "status": "admitted",
+    "micro_audit": "",
+    "requirement": "",
+    "artifacts_served": [],
+    "manifestations": [
+     "alpha.records.structured-record.2026-01-01"
+    ]
+   }
+  }
+ ],
+ "manifestation_record": [
+  {
+   "id": "alpha.liber.ia-ocr.x",
+   "source_id": "alpha.liber",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "storage_uri": "data://x",
+   "record": {
+    "manifestation_id": "alpha.liber.ia-ocr.x",
+    "rights_class": "PUBLIC_DOMAIN",
+    "public_export_allowed": true,
+    "licence_id": "public_domain"
+   }
+  },
+  {
+   "id": "beta.manus.scan.y",
+   "source_id": "beta.manus",
+   "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "storage_uri": "data://y",
+   "record": {
+    "manifestation_id": "beta.manus.scan.y",
+    "rights_class": "LICENSED",
+    "public_export_allowed": false,
+    "licence_id": null
+   }
+  },
+  {
+   "id": "alpha.records.structured-record.2026-01-01",
+   "source_id": "alpha.records",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "storage_uri": "data://z",
+   "record": {
+    "manifestation_id": "alpha.records.structured-record.2026-01-01",
+    "rights_class": "AI_ASSISTED",
+    "public_export_allowed": false,
+    "licence_id": null
+   }
+  }
+ ],
+ "citation": [
+  {
+   "id": "citation.a1",
+   "manifestation_id": "alpha.liber.ia-ocr.x",
+   "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "start_byte": 10,
+   "end_byte": 80,
+   "human_anchor": {
+    "section": "Liber I"
+   },
+   "quoted_text": "invented quote one",
+   "language": "la",
+   "work": "Alpha, Liber Alpha",
+   "edition": "Ed. X 1900",
+   "rights_class": "PUBLIC_DOMAIN",
+   "public_export_allowed": true,
+   "licence_id": "public_domain",
+   "rights_statement": "pd",
+   "rights_evidence": "x",
+   "supersedes": null,
+   "recorded_at": "2026-01-02T10:00:00+00:00"
+  },
+  {
+   "id": "citation.a2",
+   "manifestation_id": "alpha.liber.ia-ocr.x",
+   "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "start_byte": 90,
+   "end_byte": 150,
+   "human_anchor": {
+    "section": "Liber II"
+   },
+   "quoted_text": "invented quote two",
+   "language": "la",
+   "work": "Alpha, Liber Alpha",
+   "edition": "Ed. X 1900",
+   "rights_class": "PUBLIC_DOMAIN",
+   "public_export_allowed": false,
+   "licence_id": "public_domain",
+   "rights_statement": "pd",
+   "rights_evidence": "x",
+   "supersedes": null,
+   "recorded_at": "2026-01-02T10:00:00+00:00"
+  },
+  {
+   "id": "citation.b1",
+   "manifestation_id": "beta.manus.scan.y",
+   "content_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "start_byte": 5,
+   "end_byte": 40,
+   "human_anchor": {
+    "section": "c. 3"
+   },
+   "quoted_text": "invented licensed quote",
+   "language": "it",
+   "work": "Beta, Manus Beta",
+   "edition": "Ed. Y 1950",
+   "rights_class": "LICENSED",
+   "public_export_allowed": false,
+   "licence_id": null,
+   "rights_statement": "licensed",
+   "rights_evidence": "y",
+   "supersedes": null,
+   "recorded_at": "2026-01-03T10:00:00+00:00"
+  },
+  {
+   "id": "citation.r1",
+   "manifestation_id": "alpha.records.structured-record.2026-01-01",
+   "content_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "start_byte": 0,
+   "end_byte": 60,
+   "human_anchor": {
+    "section": "R1"
+   },
+   "quoted_text": "invented record text",
+   "language": "en",
+   "work": "Structured records of Alpha",
+   "edition": "structured source record",
+   "rights_class": "AI_ASSISTED",
+   "public_export_allowed": false,
+   "licence_id": null,
+   "rights_statement": "project-authored",
+   "rights_evidence": "z",
+   "supersedes": null,
+   "recorded_at": "2026-01-04T10:00:00+00:00"
+  }
+ ],
+ "assertion": [
+  {
+   "id": "candidate.demo.alpha-encodes-set-a.r1",
+   "supersedes": null,
+   "statement": "Liber Alpha encodes the invented set A.",
+   "predicate": {
+    "relation_family": "encodes",
+    "historical_operator": "op",
+    "normalized_operator": "encodes"
+   },
+   "participants": [
+    {
+     "role": "source",
+     "position": null,
+     "entity_id": "work.alpha.liber"
+    },
+    {
+     "role": "term",
+     "position": 1,
+     "entity_id": "hm.primitive.demo.set_a.x"
+    },
+    {
+     "role": "term",
+     "position": 2,
+     "entity_id": "hm.primitive.demo.set_a.y"
+    },
+    {
+     "role": "instrument",
+     "position": null,
+     "entity_id": "hm.operator.demo.set_b.z"
+    }
+   ],
+   "claim_type": "textual",
+   "reading_layer": "literal_textual",
+   "grounding_mode": "primary_text",
+   "axes": {
+    "lens_relevance": "HIGH",
+    "noetic_authority": "UNKNOWN",
+    "creative_potential": "MEDIUM",
+    "symbolic_resonance": "UNKNOWN",
+    "historical_evidence": "HIGH",
+    "perennial_resonance": "UNKNOWN"
+   },
+   "noetic_facet": "NOT_APPLICABLE",
+   "evidence": [
+    "citation.a1",
+    "citation.a2"
+   ],
+   "provenance": {
+    "run": "x"
+   },
+   "status": "approved",
+   "interpretation_boundary": "within the text",
+   "visibility": "public_allowed",
+   "rights_class": "PUBLIC_DOMAIN",
+   "public_export_allowed": true,
+   "temporal_answer": "established",
+   "valid_from": null,
+   "valid_to": null,
+   "recorded_at": "2026-01-05T10:00:00+00:00"
+  },
+  {
+   "id": "candidate.demo.alpha-cites-beta.r1",
+   "supersedes": null,
+   "statement": "Liber Alpha cites Manus Beta.",
+   "predicate": {
+    "relation_family": "cites",
+    "historical_operator": "cf.",
+    "normalized_operator": "cites"
+   },
+   "participants": [
+    {
+     "role": "source",
+     "position": null,
+     "entity_id": "work.alpha.liber"
+    },
+    {
+     "role": "target",
+     "position": null,
+     "entity_id": "work.beta.manus"
+    }
+   ],
+   "claim_type": "textual",
+   "reading_layer": "literal_textual",
+   "grounding_mode": "primary_text",
+   "axes": {
+    "lens_relevance": "MEDIUM",
+    "noetic_authority": "UNKNOWN",
+    "creative_potential": "LOW",
+    "symbolic_resonance": "UNKNOWN",
+    "historical_evidence": "HIGH",
+    "perennial_resonance": "UNKNOWN"
+   },
+   "noetic_facet": "NOT_APPLICABLE",
+   "evidence": [
+    "citation.a1"
+   ],
+   "provenance": {},
+   "status": "approved",
+   "interpretation_boundary": "",
+   "visibility": "public_allowed",
+   "rights_class": "PUBLIC_DOMAIN",
+   "public_export_allowed": true,
+   "temporal_answer": "established",
+   "valid_from": null,
+   "valid_to": null,
+   "recorded_at": "2026-01-05T10:00:00+00:00"
+  },
+  {
+   "id": "candidate.demo.beta-corresponds-gamma.r2",
+   "supersedes": "candidate.demo.beta-corresponds-gamma.r1",
+   "statement": "Manus Beta corresponds to the missing Gamma work (an interpretive reading).",
+   "predicate": {
+    "relation_family": "corresponds_to",
+    "historical_operator": "sicut",
+    "normalized_operator": "corresponds_to"
+   },
+   "participants": [
+    {
+     "role": "source",
+     "position": null,
+     "entity_id": "work.beta.manus"
+    },
+    {
+     "role": "target",
+     "position": null,
+     "entity_id": "work.gamma.missing"
+    }
+   ],
+   "claim_type": "interpretive",
+   "reading_layer": "symbolic",
+   "grounding_mode": "symbolic_analogical",
+   "axes": {
+    "lens_relevance": "HIGH",
+    "noetic_authority": "MEDIUM",
+    "creative_potential": "HIGH",
+    "symbolic_resonance": "HIGH",
+    "historical_evidence": "LOW",
+    "perennial_resonance": "MEDIUM"
+   },
+   "noetic_facet": "symbolic",
+   "evidence": [
+    "citation.b1"
+   ],
+   "provenance": {},
+   "status": "approved",
+   "interpretation_boundary": "analogy, not dependence",
+   "visibility": "private",
+   "rights_class": "LICENSED",
+   "public_export_allowed": false,
+   "temporal_answer": "established",
+   "valid_from": null,
+   "valid_to": null,
+   "recorded_at": "2026-01-06T10:00:00+00:00"
+  },
+  {
+   "id": "candidate.demo.beta-corresponds-gamma.r1",
+   "supersedes": null,
+   "statement": "Superseded first wording.",
+   "predicate": {
+    "relation_family": "corresponds_to",
+    "historical_operator": "sicut",
+    "normalized_operator": "corresponds_to"
+   },
+   "participants": [
+    {
+     "role": "source",
+     "position": null,
+     "entity_id": "work.beta.manus"
+    },
+    {
+     "role": "target",
+     "position": null,
+     "entity_id": "work.gamma.missing"
+    }
+   ],
+   "claim_type": "interpretive",
+   "reading_layer": "symbolic",
+   "grounding_mode": "symbolic_analogical",
+   "axes": {
+    "lens_relevance": "UNKNOWN",
+    "noetic_authority": "UNKNOWN",
+    "creative_potential": "UNKNOWN",
+    "symbolic_resonance": "UNKNOWN",
+    "historical_evidence": "UNKNOWN",
+    "perennial_resonance": "UNKNOWN"
+   },
+   "noetic_facet": "symbolic",
+   "evidence": [],
+   "provenance": {},
+   "status": "approved",
+   "interpretation_boundary": "",
+   "visibility": "private",
+   "rights_class": "LICENSED",
+   "public_export_allowed": false,
+   "temporal_answer": "established",
+   "valid_from": null,
+   "valid_to": null,
+   "recorded_at": "2026-01-05T09:00:00+00:00"
+  },
+  {
+   "id": "candidate.demo.record-encodes-formula.r1",
+   "supersedes": null,
+   "statement": "Record R1 encodes an invented formula.",
+   "predicate": {
+    "relation_family": "encodes",
+    "historical_operator": "f(x)",
+    "normalized_operator": "encodes"
+   },
+   "participants": [
+    {
+     "role": "source",
+     "position": null,
+     "entity_id": "record.alpha.records.r1"
+    }
+   ],
+   "claim_type": "mathematical",
+   "reading_layer": "formal",
+   "grounding_mode": "formal_computation",
+   "axes": {
+    "lens_relevance": "MEDIUM",
+    "noetic_authority": "UNKNOWN",
+    "creative_potential": "MEDIUM",
+    "symbolic_resonance": "UNKNOWN",
+    "historical_evidence": "UNKNOWN",
+    "perennial_resonance": "UNKNOWN"
+   },
+   "noetic_facet": "NOT_APPLICABLE",
+   "evidence": [
+    "citation.r1"
+   ],
+   "provenance": {},
+   "status": "approved",
+   "interpretation_boundary": "formula only",
+   "visibility": "private",
+   "rights_class": "AI_ASSISTED",
+   "public_export_allowed": false,
+   "temporal_answer": "established",
+   "valid_from": null,
+   "valid_to": null,
+   "recorded_at": "2026-01-07T10:00:00+00:00"
+  }
+ ]
+}

@@ -1,0 +1,222 @@
+{
+  "schema": "holomind.graph-ext/1",
+  "mode": "public",
+  "counts": {
+    "nodes": 14,
+    "relations": 10,
+    "passages": 3,
+    "by_subkind": {
+      "assertion": 4, "corpus": 1, "direction": 1, "operator": 1, "primitive": 1,
+      "record": 1, "registry_family": 1, "source": 1, "topology": 1, "work": 2
+    }
+  },
+  "nodes": {
+    "domain:tradition": {
+      "subkind": "direction",
+      "hm": { "direction_id": "direction:tradition", "source_families": ["fam:ermetica", "fam:neoplatonica"] }
+    },
+    "domain:corpus": {
+      "subkind": "corpus",
+      "hm": {}
+    },
+    "work:w-herm": {
+      "subkind": "work",
+      "hm": {
+        "name": "Corpus Hermeticum",
+        "canonical_row": true
+      }
+    },
+    "work:w-ignotus": {
+      "subkind": "work",
+      "hm": {
+        "name": "Liber ignotus",
+        "canonical_row": false
+      }
+    },
+    "system:fam-ermetica": {
+      "subkind": "registry_family",
+      "hm": { "family": "context:family:ermetica" }
+    },
+    "source:src-nock": {
+      "subkind": "source",
+      "hm": {
+        "work": "work:w-herm",
+        "author": "A. D. Nock · A.-J. Festugière",
+        "edition": "Budé, 1945–1954",
+        "language": "greco antico",
+        "rights_classes": ["public_allowed", "citation_allowed"]
+      }
+    },
+    "prim:p-logos": {
+      "subkind": "primitive",
+      "hm": { "entity_id": "prim:p-logos", "families": ["context:family:ermetica"] }
+    },
+    "op:o-analogia": {
+      "subkind": "operator",
+      "hm": { "entity_id": "op:o-analogia", "families": ["context:family:ermetica"] }
+    },
+    "topo:t-catena": {
+      "subkind": "topology",
+      "hm": { "entity_id": "topo:t-catena", "families": ["context:family:ermetica"] }
+    },
+    "rec:r-manifest": {
+      "subkind": "record",
+      "hm": { "entity_id": "rec:r-manifest", "source_key": "src-nock" }
+    },
+    "ass:a-tre-prot": {
+      "subkind": "assertion",
+      "hm": {
+        "id": "ass:a-tre-prot",
+        "statement": "La mente umana riflette i tre prototipi dell'emanazione ermetica: vita, luce e silenzio.",
+        "predicate": { "relation_family": "encodes", "historical_operator": "riflette", "normalized_operator": "encodes" },
+        "participants": [
+          { "role": "target", "position": null, "entity_id": "work:w-herm" },
+          { "role": "term", "position": null, "entity_id": "prim:p-logos" },
+          { "role": "instrument", "position": null, "entity_id": "op:o-analogia" },
+          { "role": "frame", "position": null, "entity_id": "topo:t-catena" }
+        ],
+        "claim_type": "historical",
+        "reading_layer": "l3",
+        "grounding_mode": "textual",
+        "axes": {
+          "lens_relevance": "HIGH",
+          "noetic_authority": "MEDIUM",
+          "creative_potential": "LOW",
+          "symbolic_resonance": "HIGH",
+          "historical_evidence": "UNKNOWN",
+          "perennial_resonance": "MEDIUM"
+        },
+        "noetic_facet": "sapientiale",
+        "evidence": ["cit:a-tre-prot:1"],
+        "status": "approved",
+        "interpretation_boundary": "Lettura interna alla tradizione ermetica; non è un'affermazione storica sulla scuola.",
+        "visibility": "public_allowed",
+        "rights_class": "public_allowed",
+        "public_export_allowed": true,
+        "temporal_answer": "perenne",
+        "valid_from": "2026-01-15",
+        "valid_to": null,
+        "recorded_at": "2026-02-01T09:30:00Z"
+      }
+    },
+    "ass:a-dominion": {
+      "subkind": "assertion",
+      "hm": {
+        "id": "ass:a-dominion",
+        "statement": "Il dominio della materia è nominato dalle asserzioni del grafo senza un record d'opera canonico.",
+        "predicate": { "relation_family": "cites", "historical_operator": "cita", "normalized_operator": "cites" },
+        "participants": [
+          { "role": "source", "position": null, "entity_id": "source:src-nock" },
+          { "role": "target", "position": null, "entity_id": "work:w-ignotus" }
+        ],
+        "claim_type": "philological",
+        "reading_layer": "l2",
+        "grounding_mode": "textual",
+        "axes": {
+          "lens_relevance": "MEDIUM",
+          "noetic_authority": "LOW",
+          "creative_potential": "LOW",
+          "symbolic_resonance": "MEDIUM",
+          "historical_evidence": "UNKNOWN",
+          "perennial_resonance": "LOW"
+        },
+        "noetic_facet": "documentale",
+        "evidence": ["cit:a-dominion:1"],
+        "status": "approved",
+        "interpretation_boundary": "Il nome è attestato solo tramite le asserzioni che lo citano.",
+        "visibility": "public_allowed",
+        "rights_class": "public_allowed",
+        "public_export_allowed": true,
+        "temporal_answer": "storico",
+        "valid_from": "2026-01-16",
+        "valid_to": null,
+        "recorded_at": "2026-02-02T11:00:00Z"
+      }
+    },
+    "ass:a-registry": {
+      "subkind": "assertion",
+      "hm": {
+        "id": "ass:a-registry",
+        "statement": "La famiglia di registro ermetica classifica le sue entità per forma dell'identificativo, non per contenuto.",
+        "predicate": { "relation_family": "classifies", "historical_operator": "raggruppa", "normalized_operator": "classifies" },
+        "participants": [
+          { "role": "term", "position": null, "entity_id": "prim:p-logos" },
+          { "role": "instrument", "position": null, "entity_id": "op:o-analogia" }
+        ],
+        "claim_type": "structural",
+        "reading_layer": "l1",
+        "grounding_mode": "registry",
+        "axes": {
+          "lens_relevance": "LOW",
+          "noetic_authority": "UNKNOWN",
+          "creative_potential": "LOW",
+          "symbolic_resonance": "LOW",
+          "historical_evidence": "LOW",
+          "perennial_resonance": "UNKNOWN"
+        },
+        "noetic_facet": "strutturale",
+        "evidence": [],
+        "status": "approved",
+        "interpretation_boundary": "Classificazione presentativa del registro; non crea gerarchia canonica.",
+        "visibility": "public_allowed",
+        "rights_class": "public_allowed",
+        "public_export_allowed": true,
+        "temporal_answer": "atemporale",
+        "valid_from": "2026-01-17",
+        "valid_to": null,
+        "recorded_at": "2026-02-03T08:15:00Z"
+      }
+    },
+    "ass:a-record-ref": {
+      "subkind": "assertion",
+      "hm": {
+        "id": "ass:a-record-ref",
+        "statement": "Le edizioni acquisite della fonte sono documentate dalla sezione di record del suo manifest.",
+        "predicate": { "relation_family": "documents", "historical_operator": "documenta", "normalized_operator": "documents" },
+        "participants": [
+          { "role": "subject", "position": null, "entity_id": "rec:r-manifest" },
+          { "role": "source", "position": null, "entity_id": "source:src-nock" }
+        ],
+        "claim_type": "documentary",
+        "reading_layer": "l2",
+        "grounding_mode": "textual",
+        "axes": {
+          "lens_relevance": "LOW",
+          "noetic_authority": "LOW",
+          "creative_potential": "LOW",
+          "symbolic_resonance": "LOW",
+          "historical_evidence": "MEDIUM",
+          "perennial_resonance": "UNKNOWN"
+        },
+        "noetic_facet": "documentale",
+        "evidence": ["cit:a-record-ref:2"],
+        "status": "approved",
+        "interpretation_boundary": "Rimando documentale al manifest della fonte; nessuna interpretazione del contenuto.",
+        "visibility": "public_allowed",
+        "rights_class": "public_allowed",
+        "public_export_allowed": true,
+        "temporal_answer": "storico",
+        "valid_from": "2026-01-18",
+        "valid_to": null,
+        "recorded_at": "2026-02-04T14:45:00Z"
+      }
+    }
+  },
+  "relations": {
+    "rel:ass:a-tre-prot:target:1":     { "hm": { "assertion_id": "ass:a-tre-prot", "role": "target", "position": null, "index": 1, "relation_family": "encodes" } },
+    "rel:ass:a-tre-prot:term:2":       { "hm": { "assertion_id": "ass:a-tre-prot", "role": "term", "position": null, "index": 2, "relation_family": "encodes" } },
+    "rel:ass:a-tre-prot:instrument:3": { "hm": { "assertion_id": "ass:a-tre-prot", "role": "instrument", "position": null, "index": 3, "relation_family": "encodes" } },
+    "rel:ass:a-tre-prot:frame:4":      { "hm": { "assertion_id": "ass:a-tre-prot", "role": "frame", "position": null, "index": 4, "relation_family": "encodes" } },
+    "rel:ass:a-dominion:source:1":     { "hm": { "assertion_id": "ass:a-dominion", "role": "source", "position": null, "index": 1, "relation_family": "cites" } },
+    "rel:ass:a-dominion:target:2":     { "hm": { "assertion_id": "ass:a-dominion", "role": "target", "position": null, "index": 2, "relation_family": "cites" } },
+    "rel:ass:a-registry:term:1":       { "hm": { "assertion_id": "ass:a-registry", "role": "term", "position": null, "index": 1, "relation_family": "classifies" } },
+    "rel:ass:a-registry:instrument:2": { "hm": { "assertion_id": "ass:a-registry", "role": "instrument", "position": null, "index": 2, "relation_family": "classifies" } },
+    "rel:ass:a-record-ref:subject:1":  { "hm": { "assertion_id": "ass:a-record-ref", "role": "subject", "position": null, "index": 1, "relation_family": "documents" } },
+    "rel:ass:a-record-ref:source:2":   { "hm": { "assertion_id": "ass:a-record-ref", "role": "source", "position": null, "index": 2, "relation_family": "documents" } }
+  },
+  "passages": {
+    "passage:ass:a-tre-prot:1":   { "hm": { "citation_id": "cit:a-tre-prot:1", "rights_class": "public_allowed", "public_export_allowed": true } },
+    "passage:ass:a-dominion:1":   { "hm": { "citation_id": "cit:a-dominion:1", "rights_class": "citation_allowed", "public_export_allowed": true } },
+    "passage:ass:a-record-ref:1": { "hm": { "citation_id": "cit:a-record-ref:2", "rights_class": "citation_allowed", "public_export_allowed": true } }
+  }
+}
