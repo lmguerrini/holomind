@@ -26,7 +26,10 @@ import datetime
 import json
 import re
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+
+from .presentation_labels import entity_presentation, family_presentation
 
 KB_SCHEMA = "hm.kb/1"
 EXT_SCHEMA = "holomind.graph-ext/1"
@@ -155,6 +158,68 @@ def _live_index(row_list: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]
     return {row["id"]: row for row in row_list or [] if row["id"] not in superseded}
 
 
+def _mapper_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Restore database timestamp values after a JSON rows export."""
+    restored = dict(row)
+    value = restored.get("recorded_at")
+    if isinstance(value, str):
+        restored["recorded_at"] = datetime.datetime.fromisoformat(
+            value.replace("Z", "+00:00"))
+    return restored
+
+
+def _project_lens_rows(
+    rows: Dict[str, Any],
+    assertions: Sequence[Dict[str, Any]],
+    registries: Any,
+    mode: str,
+) -> Dict[str, Any]:
+    """Use the persistence mappers so Lens execution receives domain records."""
+    from ...persistence.repositories import AssertionRepository, CitationRepository
+    from .lenses import project_lenses
+
+    try:
+        evidence_ids = {
+            str(citation_id)
+            for assertion in assertions
+            for citation_id in assertion.get("evidence") or []
+        }
+        citations = {
+            str(row["id"]): CitationRepository._from_row(None, _mapper_row(row))
+            for row in rows.get("citation") or []
+            if isinstance(row, dict) and str(row.get("id")) in evidence_ids
+        }
+        repository = SimpleNamespace(_citations=citations)
+        domain_assertions = [
+            AssertionRepository._from_row(repository, _mapper_row(row))
+            for row in assertions
+        ]
+    except Exception as error:
+        reason = (
+            "the exported rows do not validate as domain records "
+            f"({type(error).__name__})"
+        )
+        if mode == "internal":
+            reason += ": " + " / ".join(str(error).splitlines())[:400]
+        return _lenses_unavailable(registries, reason)
+    return project_lenses(domain_assertions, registries)
+
+
+def _lenses_unavailable(registries: Any, reason: str) -> Dict[str, Any]:
+    """The Lens table when no Lens could run: each registered Lens, inactive, with the reason."""
+    from ...epistemic.modes import DEFAULT_EPISTEMIC_MODE
+    from .lenses import _empty_entry
+
+    lenses = {}
+    for record in sorted(registries.lenses, key=lambda record: record.id):
+        entry = _empty_entry(record)
+        entry.update(status="inactive", reason=reason)
+        lenses[record.id] = entry
+    # The mode is the one every Lens run is requested in (``project_lenses``); nothing ran in it.
+    return {"global_meta_topology": "indra_huayan", "mode": DEFAULT_EPISTEMIC_MODE,
+            "lenses": lenses}
+
+
 def _check_directions(directions: Sequence[Dict[str, Any]]) -> None:
     """Fail loudly on malformed direction config: direction ids become level-1 node
     ids (``domain:<direction_id>``), so they must match the page's domain key rule
@@ -182,6 +247,7 @@ def build_kb(
     directions: List[Dict[str, Any]],
     families_of: Callable[[str], Tuple[str, ...]],
     mode: str,
+    registries: Any = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Build ``(kb_snapshot, hm_ext)`` from the five canonical tables.
 
@@ -191,6 +257,12 @@ def build_kb(
     """
     if mode not in MODES:
         raise ValueError("mode must be one of {}, got {!r}".format(MODES, mode))
+
+    if registries is None:
+        from ...mathesis.registry import load_registries
+        from ...persistence.database import REPOSITORY_ROOT
+
+        registries = load_registries(REPOSITORY_ROOT)
 
     # Anomalies are kept per identifier-free category: the internal sidecar lists
     # every message, a public one only the count per category, so it never names a
@@ -462,11 +534,13 @@ def build_kb(
                 parent = CORPUS_ID
             extra = []
         system_parents["system:" + family] = parent
+        presentation = family_presentation(family)
         node = {"id": "system:" + family, "kind": "system", "level": 2,
-                "title": family, "parent": parent}
+                "title": presentation["label"], "parent": parent}
         if extra:
             node["parents"] = extra
-        add_node(node, "registry_family", {"family": family})
+        add_node(node, "registry_family",
+                 {"family": family, "presentation": presentation})
 
     # ------------------------------------------------------------- sources
     # ADR D-427 section 4: level-3 source, one per source used by an included
@@ -569,6 +643,9 @@ def build_kb(
         node = {"id": entity_id, "kind": "proposal", "level": 4,
                 "title": ".".join(segments[2:]) if len(segments) > 2 else entity_id,
                 "parent": parent}
+        presentation = entity_presentation(entity_id, registries)
+        if presentation is not None:
+            node["title"] = presentation["label"]
         extra: List[str] = []
         if families:
             chain_root = system_parents["system:" + families[0]]
@@ -582,8 +659,11 @@ def build_kb(
                         extra.append(domain_id)
         if extra:
             node["parents"] = extra
+        hm = {"entity_id": entity_id, "families": list(families)}
+        if presentation is not None:
+            hm["presentation"] = presentation
         add_node(node, segments[1] if len(segments) > 1 else "entity",
-                 {"entity_id": entity_id, "families": list(families)})
+                 hm)
 
     # ------------------------------------------------------------- records
     # ADR D-427 section 4: level-4 structured-record sections. Parent: their
@@ -783,6 +863,43 @@ def build_kb(
             raise ValueError("duplicate relation id {!r}".format(relation["id"]))
         seen_relation_ids.add(relation["id"])
 
+    lens_output = _project_lens_rows(rows, included_assertions, registries, mode)
+    included_by_id = {
+        assertion["id"]: assertion for assertion in included_assertions
+    }
+    assertion_lenses: Dict[str, List[Dict[str, Any]]] = {
+        assertion_id: [] for assertion_id in included_by_id
+    }
+    participant_lenses: Dict[str, Dict[str, Set[str]]] = {}
+    for lens_id, lens in lens_output["lenses"].items():
+        touched: Set[str] = set()
+        for assertion_id in lens["assertions"]:
+            if assertion_id not in included_by_id:
+                raise ValueError(
+                    "lens {} names assertion {} outside this projection"
+                    .format(lens_id, assertion_id))
+            touched.add(assertion_id)
+            assertion_lenses[assertion_id].append({
+                "lens_id": lens_id,
+                "operators": sorted(lens["operators"].get(assertion_id, [])),
+            })
+            for participant in included_by_id[assertion_id].get("participants") or []:
+                entity_id = participant["entity_id"]
+                if entity_id in nodes:
+                    touched.add(entity_id)
+                    participant_lenses.setdefault(entity_id, {}).setdefault(
+                        lens_id, set()).add(assertion_id)
+        lens["nodes"] = sorted(touched)
+
+    for assertion_id, memberships in assertion_lenses.items():
+        ext_nodes[assertion_id]["hm"]["lenses"] = sorted(
+            memberships, key=lambda item: item["lens_id"])
+    for entity_id, memberships in participant_lenses.items():
+        ext_nodes[entity_id]["hm"]["lenses"] = [
+            {"lens_id": lens_id, "via": sorted(assertion_ids)}
+            for lens_id, assertion_ids in sorted(memberships.items())
+        ]
+
     by_subkind: Dict[str, int] = {}
     for entry in ext_nodes.values():
         by_subkind[entry["subkind"]] = by_subkind.get(entry["subkind"], 0) + 1
@@ -797,6 +914,7 @@ def build_kb(
     hm_ext = {
         "schema": EXT_SCHEMA,
         "mode": mode,
+        "lenses": lens_output,
         "counts": {
             "nodes": len(nodes),
             "relations": len(relations),

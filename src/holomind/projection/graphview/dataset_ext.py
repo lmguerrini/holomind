@@ -38,6 +38,7 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from . import presentation_labels
 
 EXT_SCHEMA = "holomind.graph-ext/1"
 DATASET_SCHEMA = "nousos.review-graph/2"
@@ -45,6 +46,7 @@ DATASET_FILES = ("index.json", "details.jsonl", "details-offsets.json")
 
 #: The manifest key carrying the sidecar's projection mode (inside the signed body).
 MANIFEST_MODE_KEY = "hm_ext_mode"
+MANIFEST_LENSES_KEY = "hm_lenses"
 
 #: The HM subkinds of ADR-D427 §4 and their level-1..4 page kinds.
 SUBKINDS = frozenset({
@@ -68,15 +70,15 @@ ASSERTION_HM_KEYS = frozenset({
 #: ADR-D427 §7: public metadata stops at the name for works, at the five source
 #: fields, and an assertion never names the revision it supersedes).
 PUBLIC_HM_KEYS = {
-    "assertion": ASSERTION_HM_KEYS - {"supersedes"},
-    "work": frozenset({"name", "canonical_row"}),
+    "assertion": (ASSERTION_HM_KEYS - {"supersedes"}) | {"lenses"},
+    "work": frozenset({"name", "canonical_row", "lenses"}),
     "source": frozenset({"work", "author", "edition", "language", "rights_classes"}),
     "direction": frozenset({"direction_id", "source_families"}),
-    "registry_family": frozenset({"family"}),
-    "primitive": frozenset({"entity_id", "families"}),
-    "operator": frozenset({"entity_id", "families"}),
-    "topology": frozenset({"entity_id", "families"}),
-    "record": frozenset({"entity_id", "source_key"}),
+    "registry_family": frozenset({"family", "presentation"}),
+    "primitive": frozenset({"entity_id", "families", "lenses", "presentation"}),
+    "operator": frozenset({"entity_id", "families", "lenses", "presentation"}),
+    "topology": frozenset({"entity_id", "families", "lenses", "presentation"}),
+    "record": frozenset({"entity_id", "source_key", "lenses"}),
     "corpus": frozenset(),
 }
 
@@ -205,6 +207,217 @@ def _validate_sidecar(hm_ext: object) -> tuple[str, dict, dict, dict]:
     return mode, nodes_ext, relations_ext, passages_ext
 
 
+def _validate_node_presentation(
+    node: dict, entry: dict, mode: str, registries: object | None = None
+) -> None:
+    hm = entry["hm"]
+    if "presentation" not in hm:
+        return
+    node_id = node["id"]
+    presentation = hm["presentation"]
+    fields = {"label", "derivation", "canonical_key"}
+    if (
+        entry["subkind"] not in {"registry_family", "primitive", "operator", "topology"}
+        or not isinstance(presentation, dict)
+        or set(presentation) != fields
+        or any(
+            not isinstance(presentation[field], str)
+            or not presentation[field].strip()
+            for field in fields
+        )
+        or presentation["canonical_key"] != node_id
+        or presentation["label"] != node.get("title")
+    ):
+        target = "hm.presentation" if mode == "public" else f"node {node_id!r}"
+        raise ExtensionError(f"invalid presentation on {target}")
+    if registries is not None:
+        if entry["subkind"] == "registry_family" and node_id.startswith("system:"):
+            expected = presentation_labels.family_presentation(node_id[len("system:"):])
+        else:
+            expected = presentation_labels.entity_presentation(node_id, registries)
+        if presentation != expected:
+            target = "hm.presentation" if mode == "public" else f"node {node_id!r}"
+            raise ExtensionError(f"invalid presentation on {target}")
+
+
+def _string_ids(value: object, name: str) -> list[str]:
+    if (not isinstance(value, list)
+            or any(not isinstance(item, str) for item in value)
+            or len(value) != len(set(value))):
+        raise ExtensionError(f"{name} must be an array of distinct string ids")
+    return value
+
+
+def _participant_names(value: object, node_id: str) -> bool:
+    if value == node_id:
+        return True
+    if isinstance(value, dict):
+        return any(
+            _participant_names(key, node_id) or _participant_names(item, node_id)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return any(_participant_names(item, node_id) for item in value)
+    return False
+
+
+def _validate_lenses(
+    value: object, nodes_ext: dict, node_set: set[str], mode: str,
+    registered_operators: set[str],
+) -> None:
+    if not isinstance(value, dict):
+        raise ExtensionError("hm_ext.lenses must be an object")
+    if set(value) != {"global_meta_topology", "mode", "lenses"}:
+        raise ExtensionError("hm_ext.lenses has invalid fields")
+    if not isinstance(value.get("global_meta_topology"), str):
+        raise ExtensionError("hm_ext.lenses.global_meta_topology must be a string")
+    if not isinstance(value.get("mode"), str):
+        raise ExtensionError("hm_ext.lenses.mode must be a string")
+    entries = value.get("lenses")
+    if not isinstance(entries, dict):
+        raise ExtensionError("hm_ext.lenses.lenses must be an object")
+    entry_keys = {
+        "label", "status", "reason", "rule", "assertions", "operators",
+        "layout", "provenance", "derivation_key", "refusals", "nodes",
+    }
+    rule_keys = {"rule", "description", "interpretation_boundary"}
+    layout_keys = {"topology_id", "topology_kind", "parameters"}
+    assertion_set = {
+        node_id for node_id, entry in nodes_ext.items()
+        if entry["subkind"] == "assertion"
+    }
+    for lens_id, entry in entries.items():
+        name = (f"hm_ext.lenses.lenses[{lens_id!r}]"
+                if mode == "internal" else "hm_ext.lenses.lenses entry")
+        if not isinstance(lens_id, str) or not lens_id:
+            raise ExtensionError(f"{name} needs a non-empty string id")
+        if not isinstance(entry, dict):
+            raise ExtensionError(f"{name} must be an object")
+        if set(entry) != entry_keys:
+            raise ExtensionError(f"{name} has invalid fields")
+        status = entry["status"]
+        if not isinstance(status, str) or status not in {
+            "active", "inactive", "refused"
+        }:
+            raise ExtensionError(f"{name}.status is invalid")
+        for field in ("label", "reason"):
+            if not isinstance(entry[field], str):
+                raise ExtensionError(f"{name}.{field} must be a string")
+        rule = entry["rule"]
+        if not isinstance(rule, dict) or any(
+            not isinstance(key, str) or key not in rule_keys
+            or not isinstance(item, str)
+            for key, item in rule.items()
+        ):
+            raise ExtensionError(f"{name}.rule is invalid")
+        layout = entry["layout"]
+        if not isinstance(layout, list) or any(
+            not isinstance(item, dict)
+            or set(item) != layout_keys
+            or not isinstance(item["topology_id"], str)
+            or not item["topology_id"].startswith("hm.topology.")
+            or not isinstance(item["topology_kind"], str)
+            or not isinstance(item["parameters"], dict)
+            for item in layout
+        ):
+            raise ExtensionError(f"{name}.layout is invalid")
+        if not isinstance(entry["refusals"], list) or any(
+            not isinstance(item, str) for item in entry["refusals"]
+        ):
+            raise ExtensionError(f"{name}.refusals must be an array of strings")
+        key = entry["derivation_key"]
+        if key is not None and (
+            not isinstance(key, str) or len(key) != 64
+            or any(character not in "0123456789abcdef" for character in key)
+        ):
+            raise ExtensionError(f"{name}.derivation_key is invalid")
+        members = _string_ids(entry["assertions"], f"{name}.assertions")
+        provenance = _string_ids(entry["provenance"], f"{name}.provenance")
+        touched = _string_ids(entry["nodes"], f"{name}.nodes")
+        operators = entry["operators"]
+        if not isinstance(operators, dict):
+            raise ExtensionError(f"{name}.operators must be an object")
+        if set(provenance) - set(members):
+            raise ExtensionError(f"{name}.provenance names a non-member assertion")
+        unknown = sorted(set(members) - assertion_set)
+        if unknown:
+            detail = f": {_listing(unknown)}" if mode == "internal" else ""
+            raise ExtensionError(f"{name} names assertion id(s) absent from the index{detail}")
+        unknown = sorted(set(touched) - node_set)
+        if unknown:
+            detail = f": {_listing(unknown)}" if mode == "internal" else ""
+            raise ExtensionError(f"{name}.nodes names node id(s) absent from the index{detail}")
+        if set(members) - set(touched):
+            raise ExtensionError(f"{name}.nodes omits a member assertion")
+        if any(
+            not isinstance(key, str)
+            or key not in members
+            or not isinstance(items, list)
+            or any(
+                not isinstance(item, str) or item not in registered_operators
+                for item in items
+            )
+            for key, items in operators.items()
+        ):
+            raise ExtensionError(f"{name}.operators is invalid")
+        if status != "active" and (members or provenance or touched or operators):
+            raise ExtensionError(f"{name} has projection data without an active status")
+        if mode == "public":
+            private = any(
+                assertion_id
+                for assertion_id in members
+                if nodes_ext[assertion_id]["hm"].get("visibility") != "public_allowed"
+                or nodes_ext[assertion_id]["hm"].get("public_export_allowed") is not True
+            )
+            if private:
+                raise ExtensionError(f"{name} names a non-public assertion")
+
+    for node_id, node in nodes_ext.items():
+        annotations = node["hm"].get("lenses")
+        if annotations is None:
+            continue
+        name = (
+            f"hm_ext.nodes[{node_id!r}].hm.lenses"
+            if mode == "internal" else "hm_ext.nodes[<node>].hm.lenses"
+        )
+        if not isinstance(annotations, list):
+            raise ExtensionError(f"{name} must be an array")
+        seen: set[str] = set()
+        for annotation in annotations:
+            if not isinstance(annotation, dict):
+                raise ExtensionError(f"{name} contains a non-object entry")
+            lens_id = annotation.get("lens_id")
+            if not isinstance(lens_id, str) or lens_id not in entries:
+                raise ExtensionError(f"{name} names an unknown lens")
+            if lens_id in seen:
+                raise ExtensionError(f"{name} repeats a lens")
+            seen.add(lens_id)
+            lens = entries[lens_id]
+            if node_id not in lens["nodes"]:
+                raise ExtensionError(f"{name} names a lens that does not touch this node")
+            if node_id in assertion_set:
+                if set(annotation) != {"lens_id", "operators"}:
+                    raise ExtensionError(f"{name} needs lens_id and operators")
+                if (node_id not in lens["assertions"]
+                        or node_id not in lens["operators"]
+                        or annotation["operators"] != lens["operators"][node_id]):
+                    raise ExtensionError(f"{name} operators differ from the lens")
+            else:
+                if set(annotation) != {"lens_id", "via"}:
+                    raise ExtensionError(f"{name} needs lens_id and via")
+                via = _string_ids(annotation["via"], f"{name}.via")
+                expected_via = sorted(
+                    assertion_id for assertion_id in lens["assertions"]
+                    if _participant_names(
+                        nodes_ext[assertion_id]["hm"].get("participants"), node_id
+                    )
+                )
+                if not via or via != expected_via:
+                    raise ExtensionError(
+                        f"{name}.via differs from assertion participants"
+                    )
+
+
 def apply_extension(dataset_dir: Path, hm_ext: dict) -> dict:
     """Apply `hm_ext` to the dataset in `dataset_dir`, in place, and return counts.
 
@@ -274,6 +487,11 @@ def apply_extension(dataset_dir: Path, hm_ext: dict) -> dict:
     if len(set(node_ids)) != len(node_ids) or len(set(edge_ids)) != len(edge_ids):
         raise ExtensionError("index.json has duplicate node or edge ids")
 
+    for node in nodes:
+        entry = nodes_ext.get(node["id"])
+        if entry is not None:
+            _validate_node_presentation(node, entry, mode)
+
     node_set, edge_set = set(node_ids), set(edge_ids)
     unknown_nodes = sorted(set(nodes_ext) - node_set)
     if unknown_nodes:
@@ -285,6 +503,23 @@ def apply_extension(dataset_dir: Path, hm_ext: dict) -> dict:
         raise ExtensionError(
             f"{len(uncovered)} dataset node id(s) are not covered by hm_ext "
             f"(every node must carry a subkind): {_listing(uncovered)}")
+    from holomind.mathesis.registry import load_registries
+    from holomind.persistence.database import REPOSITORY_ROOT
+
+    registries = load_registries(REPOSITORY_ROOT)
+    for node_id, entry in nodes_ext.items():
+        if "presentation" in entry["hm"]:
+            presentation = entry["hm"]["presentation"]
+            title = presentation.get("label") if isinstance(presentation, dict) else None
+            _validate_node_presentation(
+                {"id": node_id, "title": title}, entry, mode, registries
+            )
+    if "lenses" not in hm_ext:
+        raise ExtensionError("hm_ext.lenses is required")
+    registered_operators = {row.id for row in registries.operators}
+    _validate_lenses(
+        hm_ext["lenses"], nodes_ext, node_set, mode, registered_operators
+    )
     unknown_edges = sorted(set(relations_ext) - edge_set)
     if unknown_edges:
         raise ExtensionError(
@@ -419,6 +654,7 @@ def apply_extension(dataset_dir: Path, hm_ext: dict) -> dict:
     if isinstance(counts, dict):
         counts["details"] = len(records)
     body[MANIFEST_MODE_KEY] = mode
+    body[MANIFEST_LENSES_KEY] = hm_ext["lenses"]
     body["files"] = {name: sha256_hex(payload) for name, payload in (
         ("index.json", index_payload),
         ("details.jsonl", details_payload),

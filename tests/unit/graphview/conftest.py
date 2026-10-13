@@ -253,9 +253,20 @@ def kb_public_path() -> Path:
     return FIXTURES / "kb-public.json"
 
 
+#: The hand-built sidecar's Lens projection: signed, with no Lens selecting anything
+#: (the builder requires a projection; these synthetic rows name no registry set).
+NO_LENS_SELECTION = {"global_meta_topology": "indra_huayan", "mode": "NOETIC_PERENNIAL",
+                     "lenses": {}}
+
+
+def with_lenses(ext: dict) -> dict:
+    ext.setdefault("lenses", json.loads(json.dumps(NO_LENS_SELECTION)))
+    return ext
+
+
 @pytest.fixture(scope="session")
 def ext_public() -> dict:
-    return json.loads((FIXTURES / "ext-public.json").read_text())
+    return with_lenses(json.loads((FIXTURES / "ext-public.json").read_text()))
 
 
 @pytest.fixture(scope="session")
@@ -268,7 +279,7 @@ def kb_internal_path(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="session")
 def ext_internal() -> dict:
-    return internal_ext(json.loads((FIXTURES / "ext-public.json").read_text()))
+    return internal_ext(with_lenses(json.loads((FIXTURES / "ext-public.json").read_text())))
 
 
 @pytest.fixture(scope="session")

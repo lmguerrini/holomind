@@ -148,7 +148,14 @@
    "rights_statement": "pd",
    "rights_evidence": "x",
    "supersedes": null,
-   "recorded_at": "2026-01-02T10:00:00+00:00"
+   "recorded_at": "2026-01-02T10:00:00+00:00",
+   "translation_segment_id": null,
+   "valid_from": null,
+   "valid_to": null,
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "temporal_answer": "established",
+   "aliases": []
   },
   {
    "id": "citation.a2",
@@ -169,7 +176,14 @@
    "rights_statement": "pd",
    "rights_evidence": "x",
    "supersedes": null,
-   "recorded_at": "2026-01-02T10:00:00+00:00"
+   "recorded_at": "2026-01-02T10:00:00+00:00",
+   "translation_segment_id": null,
+   "valid_from": null,
+   "valid_to": null,
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "temporal_answer": "established",
+   "aliases": []
   },
   {
    "id": "citation.b1",
@@ -190,7 +204,14 @@
    "rights_statement": "licensed",
    "rights_evidence": "y",
    "supersedes": null,
-   "recorded_at": "2026-01-03T10:00:00+00:00"
+   "recorded_at": "2026-01-03T10:00:00+00:00",
+   "translation_segment_id": null,
+   "valid_from": null,
+   "valid_to": null,
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "temporal_answer": "established",
+   "aliases": []
   },
   {
    "id": "citation.r1",
@@ -211,7 +232,14 @@
    "rights_statement": "project-authored",
    "rights_evidence": "z",
    "supersedes": null,
-   "recorded_at": "2026-01-04T10:00:00+00:00"
+   "recorded_at": "2026-01-04T10:00:00+00:00",
+   "translation_segment_id": null,
+   "valid_from": null,
+   "valid_to": null,
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "temporal_answer": "established",
+   "aliases": []
   }
  ],
  "assertion": [
@@ -263,7 +291,7 @@
     "citation.a2"
    ],
    "provenance": {
-    "run": "x"
+    "distillation_run_id": "run.demo.synthetic-distillation"
    },
    "status": "approved",
    "interpretation_boundary": "within the text",
@@ -273,7 +301,10 @@
    "temporal_answer": "established",
    "valid_from": null,
    "valid_to": null,
-   "recorded_at": "2026-01-05T10:00:00+00:00"
+   "recorded_at": "2026-01-05T10:00:00+00:00",
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "aliases": []
   },
   {
    "id": "candidate.demo.alpha-cites-beta.r1",
@@ -313,14 +344,17 @@
    ],
    "provenance": {},
    "status": "approved",
-   "interpretation_boundary": "",
+   "interpretation_boundary": "synthetic fixture: no interpretation beyond the statement",
    "visibility": "public_allowed",
    "rights_class": "PUBLIC_DOMAIN",
    "public_export_allowed": true,
    "temporal_answer": "established",
    "valid_from": null,
    "valid_to": null,
-   "recorded_at": "2026-01-05T10:00:00+00:00"
+   "recorded_at": "2026-01-05T10:00:00+00:00",
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "aliases": []
   },
   {
    "id": "candidate.demo.beta-corresponds-gamma.r2",
@@ -344,7 +378,7 @@
     }
    ],
    "claim_type": "interpretive",
-   "reading_layer": "symbolic",
+   "reading_layer": "symbolic_allegorical",
    "grounding_mode": "symbolic_analogical",
    "axes": {
     "lens_relevance": "HIGH",
@@ -354,7 +388,7 @@
     "historical_evidence": "LOW",
     "perennial_resonance": "MEDIUM"
    },
-   "noetic_facet": "symbolic",
+   "noetic_facet": "symbolic_analogical",
    "evidence": [
     "citation.b1"
    ],
@@ -367,7 +401,10 @@
    "temporal_answer": "established",
    "valid_from": null,
    "valid_to": null,
-   "recorded_at": "2026-01-06T10:00:00+00:00"
+   "recorded_at": "2026-01-06T10:00:00+00:00",
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "aliases": []
   },
   {
    "id": "candidate.demo.beta-corresponds-gamma.r1",
@@ -391,7 +428,7 @@
     }
    ],
    "claim_type": "interpretive",
-   "reading_layer": "symbolic",
+   "reading_layer": "symbolic_allegorical",
    "grounding_mode": "symbolic_analogical",
    "axes": {
     "lens_relevance": "UNKNOWN",
@@ -401,18 +438,21 @@
     "historical_evidence": "UNKNOWN",
     "perennial_resonance": "UNKNOWN"
    },
-   "noetic_facet": "symbolic",
+   "noetic_facet": "symbolic_analogical",
    "evidence": [],
    "provenance": {},
    "status": "approved",
-   "interpretation_boundary": "",
+   "interpretation_boundary": "synthetic fixture: no interpretation beyond the statement",
    "visibility": "private",
    "rights_class": "LICENSED",
    "public_export_allowed": false,
    "temporal_answer": "established",
    "valid_from": null,
    "valid_to": null,
-   "recorded_at": "2026-01-05T09:00:00+00:00"
+   "recorded_at": "2026-01-05T09:00:00+00:00",
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "aliases": []
   },
   {
    "id": "candidate.demo.record-encodes-formula.r1",
@@ -431,7 +471,7 @@
     }
    ],
    "claim_type": "mathematical",
-   "reading_layer": "formal",
+   "reading_layer": "technical_design",
    "grounding_mode": "formal_computation",
    "axes": {
     "lens_relevance": "MEDIUM",
@@ -454,7 +494,10 @@
    "temporal_answer": "established",
    "valid_from": null,
    "valid_to": null,
-   "recorded_at": "2026-01-07T10:00:00+00:00"
+   "recorded_at": "2026-01-07T10:00:00+00:00",
+   "valid_from_text": null,
+   "valid_to_text": null,
+   "aliases": []
   }
  ]
 }
