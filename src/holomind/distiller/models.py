@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 from typing import Literal, get_args
 
 from ..corpus.storage import StorageUri
-from .candidates import contains_path_marker
+from .path_markers import contains_path_marker
 
 NodeName = Literal[
     "nigredo_acquire",

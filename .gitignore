@@ -1,26 +1,49 @@
-# private configuration and environments
+# Defence in depth for the public HoloMind repository. The published history was filtered and audited before release;
+# these patterns only stop new, untracked local files from being added by mistake.
+
+# environments, credentials and keys
 .env
 .env.*
 !.env.example
-.venv/
-# data lives outside the tree; these guards catch an accidental local copy
-data/raw/
-data/derived/
-data/quarantine/
-# generated
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# local databases, dumps and exports
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+*.bak
+exports/
+
+# local data, source material and research notes kept outside version control
+data/
+private/
+notes/
+
+# logs, caches and generated output
+*.log
+logs/
+tmp/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-*.egg-info/
+.mypy_cache/
 .coverage
+*.egg-info/
+.venv/
 node_modules/
 dist/
-# the advisory lock beside the internal specification index
-fixtures/specifications/internal_index.json.lock
-# operating-system residue
-.DS_Store
+build/
 
-# The NousOS graph page package: materialized by scripts/materialize_graph_nousos.py, never committed (ADR-011 section 12).
-ui/graph-nousos/
-# Its temporary build directory, beside any target, while the script runs.
-.graph-nousos-staging.*/
+# machine and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

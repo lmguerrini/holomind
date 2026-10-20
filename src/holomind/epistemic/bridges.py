@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ..distiller.policy_validator import IDENTITY_OPERATORS, _normalise_operator
+from .identity_operators import IDENTITY_OPERATORS, _normalise_operator
 from ..domain.epistemic import Assertion
 
 
