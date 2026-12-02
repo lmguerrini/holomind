@@ -16,6 +16,9 @@ dependencies = [
   "pydantic>=2.5",
 ]
 
+[project.scripts]
+holomind = "holomind.api.cli:main"
+
 [dependency-groups]
 dev = [
   "onnxruntime>=1.18",
