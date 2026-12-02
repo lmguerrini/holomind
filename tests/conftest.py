@@ -18,10 +18,12 @@ alone, and a run that selects it (``-m database``) still fails, never skips, whe
 The ``stored_*_id`` fixtures write one row each of a table a repository checks references against
 (``holomind.persistence.repositories._refuse_absent``) and hand back its id, so a test can build a
 record whose references the store actually holds.
+Collected test order can be shuffled with ``--shuffle-seed`` for reproducible runs.
 """
 
 from __future__ import annotations
 
+import random
 import secrets
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
@@ -38,10 +40,56 @@ from holomind.persistence.migrate import apply
 from holomind.persistence.repositories import ManifestationRepository
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+_SHUFFLE_SEED = pytest.StashKey[int]()
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    group = parser.getgroup("holomind")
+    group.addoption(
+        "--shuffle-seed",
+        dest="shuffle_seed",
+        default=None,
+        metavar="SEED",
+        help="Shuffle the collected tests with a reproducible seed (an integer, or 'random' to draw one).",
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    value = config.getoption("shuffle_seed")
+    if value is None:
+        return
+    if value == "random":
+        seed = secrets.randbelow(2**32)
+    else:
+        try:
+            seed = int(value)
+        except ValueError:
+            raise pytest.UsageError("--shuffle-seed must be a non-negative integer or 'random'") from None
+        if seed < 0:
+            raise pytest.UsageError("--shuffle-seed must be a non-negative integer or 'random'")
+    config.stash[_SHUFFLE_SEED] = seed
+
+
+def pytest_report_header(config: pytest.Config) -> str | None:
+    seed = config.stash.get(_SHUFFLE_SEED, None)
+    if seed is None:
+        return None
+    return f"holomind: test order shuffled, shuffle seed={seed}"
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     for item in items:
         if "database" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.database)
+    seed = config.stash.get(_SHUFFLE_SEED, None)
+    if seed is not None:
+        random.Random(seed).shuffle(items)
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config: pytest.Config) -> None:
+    seed = config.stash.get(_SHUFFLE_SEED, None)
+    if seed is not None and exitstatus != 0:
+        terminalreporter.write_line(f"holomind: reproduce this order with --shuffle-seed={seed}")
 
 
 @contextmanager
