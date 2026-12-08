@@ -100,7 +100,7 @@ The interactive viewer in the screenshots is a separate TypeScript package, also
 
 ## Public Repository — Contents
 
-This partial public showcase preserves HoloMind’s authentic development history, including the original dates of published commits; each filtered commit states how many of its files are published. It contains published Python modules, an earlier graph explorer, documentation, contracts, synthetic fixtures, golden expectations, test files, this README and four screenshots. The published modules import successfully. Without a database, 1,179 published Python tests pass (1 is skipped) locally with `pytest -m "not database"` (Python 3.12), and 287 viewer tests pass with `node --test` in `ui/graph-explorer/` (Node 24; 5 are skipped); the 422 database tests need a local PostgreSQL and were not run for this release. These results apply to the latest commit only: earlier commits are not runnable snapshots, and in 93 of the 99 earlier commits published modules import parts of the distillation pipeline that are not published. No continuous-integration workflow is published. The private corpus, distillation sources, most of the distillation pipeline’s implementation, integration implementation and associated tests remain outside this release; the complete private system is not runnable from this repository.
+This partial public showcase preserves HoloMind’s authentic development history, including the original dates of published commits; each filtered commit states how many of its files are published. It contains published Python modules, an earlier graph explorer, documentation, contracts, synthetic fixtures, golden expectations, test files, this README and four screenshots. The published modules import successfully. Without a database, 1,257 published Python tests pass (1 is skipped) locally with `pytest -m "not database"` (Python 3.12), and 287 viewer tests pass with `node --test` in `ui/graph-explorer/` (Node 24; 5 are skipped); the 422 database tests need a local PostgreSQL and were not run for this release. These results apply to the latest commit only: earlier commits are not runnable snapshots, and in 93 of the 103 earlier commits published modules import parts of the distillation pipeline that are not published. No continuous-integration workflow is published. The private corpus, distillation sources, most of the distillation pipeline’s implementation, integration implementation and associated tests remain outside this release; the complete private system is not runnable from this repository.
 
 ```text
 .
@@ -131,6 +131,8 @@ In the current release, **4,087 engine tests** pass, alongside contract tests, g
 
 All four images are real renders of the application on the public projection, with labels and controls hidden.
 
+The installed `holomind` command offers `version`, `layers`, `verify-spec`, `verify-snapshot`, `golden-gates` and `snapshot-controls`. In this public repository `verify-spec`, `golden-gates` and `snapshot-controls` have no implementation, because the code they call is private: they exit with status 2, also in a clone of this repository. `verify-snapshot` needs the pinned contract verifier to be located through `HOLOCONTRACTS_ROOT`; without it, it exits with status 2.
+
 The following work remains:
 
 - Holographic Path replay and its timeline in the viewer. The engine can derive paths over existing approved relations, but the viewer does not show them yet.
@@ -142,3 +144,5 @@ The following work remains:
 ## HoloVision
 
 HoloMind is a software project in its own right and forms part of the wider HoloVision ecosystem of artistic research. HoloVision provides the vision; HoloMind develops knowledge, sources, relations and meaning; HoloGenesis concerns transmodal translation and generation; and HOLOiVERSE is the artistic and experiential horizon. HoloMind’s source-grounded artifact specifications offer a way for knowledge to inform generative systems within that wider ambition.
+
+© 2026 Lorenzo Guerrini. All rights reserved.
